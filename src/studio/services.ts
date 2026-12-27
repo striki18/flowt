@@ -1,10 +1,11 @@
 export type Track = 'train' | 'flow'
 export type Accent = 'us' | 'uk' | 'au'
 export type Settings = { accent: Accent; reminder: boolean; time: string; dismissedOn: string; notifiedOn: string; record: boolean; readAloud: boolean }
-export type Turn = { speaker: 'user' | 'coach'; text: string }
-export type Skill = { name: string; value: number; evidence?: string[] }
-export type Assessment = { source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean }
-export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string }
+export type Turn = { speaker: 'user' | 'coach'; text: string; startMs?: number; endMs?: number }
+export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
+export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; pauses?: { count: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; source: 'transcript' | 'mic-estimate' }
+export type Assessment = { source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; notAssessed?: string[]; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
+export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
 export type Connection = { workspace: Workspace; geminiConfigured: boolean; liveModel: string; assessModel: string }
@@ -35,7 +36,7 @@ export const cloud = {
   settings: (settings:Settings) => call({action:'settings',settings}),
   tools: (used:Workspace['used']) => call({action:'tools',used}),
   start: (config:SessionConfig, accent:Accent) => call<LiveSetup>({action:'start',config,accent}),
-  finish: (id:string,duration:number,turns:Turn[],audio?:Blob) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns},{audio}),
+  finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:{ speakingMs:number; listeningMs:number; pausesMs:number[] }) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity},{audio}),
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string}>({action:'recording',id}),
 }

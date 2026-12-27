@@ -91,7 +91,7 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
   const tracks: Track[] = track ? [track] : ['flow', 'train']
   const values = data.map(period => ({
     ...period, data: tracks.map(kind => {
-      const list = period.sessions.filter(item => item.config.track === kind && (!track || item.score.overall !== null))
+      const list = period.sessions.filter(item => item.config.track === kind && (!track || item.score.overall !== null && !item.config.benchmark))
       return { kind, count: list.length, value: track ? average(list.flatMap(item => item.score.overall === null ? [] : [item.score.overall])) : list.length }
     }),
   }))
@@ -106,7 +106,7 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
 }
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
-  const relevant = sessions.filter(item => item.config.track === track && item.score.status === 'scored')
+  const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && item.score.status === 'scored' && item.score.rubricVersion === 'flowt-v2')
   const skills = [...new Set(relevant.flatMap(item => item.score.skills.map(skill => skill.name)))]
   return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
     {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
@@ -121,15 +121,28 @@ export function TrackPage() {
   const { workspace } = useStudio()
   const [range, setRange] = useState<Range>('day')
   const [filter, setFilter] = useState<Track | 'all'>('all')
+  const [skillFilter,setSkillFilter]=useState('all')
+  const [exerciseFilter,setExerciseFilter]=useState('all')
   const [expanded, setExpanded] = useState<string | null>(null)
   const today = new Date()
   const sessions = workspace.sessions
-  const latest = sessions.find(item => item.score.status === 'scored')
+  const latest = sessions.find(item => !item.config.benchmark && item.score.status === 'scored')
   const { drill, weakest } = recommend(latest)
   const streak = streaks(sessions, today)
   const sevenDays = periods(sessions, 'day', today)
   const trend = periods(sessions, range, today)
-  const history = sessions.filter(item => filter === 'all' || item.config.track === filter)
+  const history = sessions.filter(item => (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
+  const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
+  const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
+  const benchmarks=sessions.filter(s=>s.config.benchmark&&s.score.status==='scored'&&s.score.rubricVersion==='flowt-v2')
+  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.score.status==='scored'&&s.score.rubricVersion==='flowt-v2')
+  const loop=flowSessions.flatMap(first=>{
+    const weakness=[...first.score.skills].sort((a,b)=>a.value-b.value)[0]
+    if(!weakness)return []
+    const follow=flowSessions.find(s=>s.finishedAt>first.finishedAt&&s.config.itemId===first.config.itemId&&s.config.mode===first.config.mode&&s.config.scenarioId===first.config.scenarioId&&s.score.skills.some(x=>x.name===weakness.name))
+    const training=sessions.find(s=>s.finishedAt>first.finishedAt&&(!follow||s.finishedAt<follow.finishedAt)&&s.config.track==='train'&&s.config.itemId===recommend(first).drill.id)
+    return training?[{first,follow,training,weakness}]:[]
+  })[0]
   const metrics = [
     ['Daily streak', `${streak.daily} ${streak.daily === 1 ? 'day' : 'days'}`],
     ['Weekly streak', `${streak.weekly} ${streak.weekly === 1 ? 'week' : 'weeks'}`],
@@ -159,6 +172,17 @@ export function TrackPage() {
         <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
       </section>
       <section className={panel}>
+        <h2 className={h2}>Speaking benchmark</h2>
+        <p className="mt-1 text-sm text-muted">Repeat the same prompt weekly or monthly. Benchmarks are kept out of everyday skill averages.</p>
+        <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
+        {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
+      </section>
+      <section className={panel}>
+        <h2 className={h2}>Train → Flow check</h2>
+        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode and scenario to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Flow call, do its recommended Train drill, then repeat the same buyer and scenario to measure improvement.</p>}
+        {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}`}>Repeat comparable call</Link>}
+      </section>
+      <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Flow vs Train</p></div>
           <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
         </div>
@@ -167,11 +191,11 @@ export function TrackPage() {
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Flow</option><option value="train">Train</option></select></label></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Flow</option><option value="train">Train</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
         {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Flow call or a Train drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
-              <span><span className="block text-sm font-semibold">{item.config.title}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
+              <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
               <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} {expanded === item.id ? '−' : '+'}</span>
             </button>
             {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={sessions.find(old => old.finishedAt < item.finishedAt && old.config.track === item.config.track && old.config.itemId === item.config.itemId && old.config.mode === item.config.mode && old.config.scenarioId === item.config.scenarioId && old.score.status === 'scored')} /></div>}

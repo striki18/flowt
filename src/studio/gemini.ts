@@ -1,7 +1,7 @@
 import type { LiveSetup, Turn } from './services'
 // Browser uses a one-session token, never the permanent Gemini API key.
 type Events = { onTurns: (turns: Turn[]) => void; onError: (error: Error) => void }
-export type VoiceConnection = { pause: () => void; resume: () => void; prompt: () => void; finish: () => Promise<Turn[]>; close: () => void }
+export type VoiceConnection = { pause: () => void; resume: () => void; prompt: () => void; finish: () => Promise<{ turns: Turn[]; activity: { speakingMs: number; listeningMs: number; pausesMs: number[] } }>; close: () => void }
 function encode(bytes:Uint8Array) { let s='';for(let i=0;i<bytes.length;i+=0x4000)s+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(s) }
 export function pcm16(input:Float32Array,rate:number) {
   const count=Math.floor(input.length*16000/rate), data=new Uint8Array(count*2),view=new DataView(data.buffer)
@@ -18,6 +18,8 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   let paused=false,closed=false,ready=false,settled=false,ending=false
   let current:Turn|undefined
   let playAt=0
+  let sessionStart=performance.now(), speechMs=0, listeningMs=0, samplePower=0, sampleCount=0, lastSpeech=-1, wasSpeaking=false
+  const pausesMs:number[]=[]
   const playback=new Set<AudioBufferSourceNode>()
   const url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(ticket.token)
   const ws=new WebSocket(url);ws.binaryType='arraybuffer'
@@ -30,9 +32,10 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   function flush(){current=undefined}
   function caption(speaker:Turn['speaker'],text:string) {
     if(!text.trim())return
-    if(current?.speaker!==speaker){current={speaker,text};turns.push(current)}
-    else if(text.startsWith(current.text))current.text=text
-    else if(!current.text.endsWith(text)) current.text+=text
+    const at=Math.max(0,Math.round(performance.now()-sessionStart))
+    if(current?.speaker!==speaker){current={speaker,text,startMs:at,endMs:at};turns.push(current)}
+    else if(text.startsWith(current.text)){current.text=text;current.endMs=at}
+    else if(!current.text.endsWith(text)){current.text+=text;current.endMs=at}
     events.onTurns(snapshot())
   }
   function close() {
@@ -60,7 +63,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               const rate=Number(p.inlineData.mimeType.match(/rate=(\d+)/)?.[1]||24000)
               if(!Number.isFinite(rate)||rate<8000||rate>96000)continue
               const buffer=playbackBuffer(context,p.inlineData.data,rate),node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination)
-              playAt=Math.max(context.currentTime+0.03,playAt);node.start(playAt);playAt+=buffer.duration;playback.add(node);node.onended=()=>{playback.delete(node);node.disconnect()}
+               playAt=Math.max(context.currentTime+0.03,playAt);node.start(playAt);playAt+=buffer.duration;listeningMs+=buffer.duration*1000;playback.add(node);node.onended=()=>{playback.delete(node);node.disconnect()}
             }
           }
           if(msg.goAway&&!ending)events.onError(new Error('Gemini Live is about to disconnect. End and score this session.'))
@@ -77,15 +80,24 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     source.connect(capture);capture.connect(silence);silence.connect(context.destination)
     capture.port.onmessage=(event:MessageEvent<Float32Array>)=>{
       if(!ready||paused||closed||ending||ws.bufferedAmount>512000)return
+      for(const sample of event.data)samplePower+=sample*sample
+      sampleCount+=event.data.length
+      if(sampleCount>=context.sampleRate/10){
+        const speaking=Math.sqrt(samplePower/sampleCount)>0.018
+        const now=performance.now()-sessionStart
+        if(speaking){speechMs+=sampleCount/context.sampleRate*1000;if(!wasSpeaking&&lastSpeech>=0){const gap=now-lastSpeech;if(gap>=350&&gap<10000)pausesMs.push(Math.round(gap))}lastSpeech=now}
+        wasSpeaking=speaking;samplePower=0;sampleCount=0
+      }
       send({realtimeInput:{audio:{data:encode(pcm16(event.data,context.sampleRate)),mimeType:'audio/pcm;rate=16000'}}})
     }
     await configured
+    sessionStart=performance.now()
     send({realtimeInput:{text:'Begin the practice now with your opening line.'}})
     return {
       pause(){paused=true;stream.getAudioTracks().forEach(t=>t.enabled=false);send({realtimeInput:{audioStreamEnd:true}});stopAudio()},
       resume(){paused=false;stream.getAudioTracks().forEach(t=>t.enabled=true)},
       prompt(){if(!paused&&ready)send({realtimeInput:{text:'Continue with the next appropriate coaching prompt or buyer objection.'}})},
-      async finish(){ending=true;stopAudio();send({realtimeInput:{audioStreamEnd:true}});if(ready)await new Promise(resolve=>setTimeout(resolve,1200));const value=snapshot();close();return value},
+       async finish(){ending=true;stopAudio();send({realtimeInput:{audioStreamEnd:true}});if(ready)await new Promise(resolve=>setTimeout(resolve,1200));const value={turns:snapshot(),activity:{speakingMs:Math.round(speechMs),listeningMs:Math.round(listeningMs),pausesMs}};close();return value},
       close,
     }
   }catch(e){close();throw e}

@@ -9,11 +9,12 @@ const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds 
 const selection = (active: boolean) => `rounded-xl border transition-colors ${active ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'}`
 export const textField = 'min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-base md:text-sm'
 
-export function RecordingPlayer({ id }: { id: string }) {
+export function RecordingPlayer({ id, transcript = [] }: { id: string; transcript?: Turn[] }) {
   const [url, setUrl] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
+  const player = useRef<HTMLAudioElement>(null)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   async function open() {
     setBusy(true);setMessage('')
@@ -24,13 +25,16 @@ export function RecordingPlayer({ id }: { id: string }) {
     finally { if (alive.current) setBusy(false) }
   }
   return <div className="mt-3">
-    {url ? <audio controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" /> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
+    {url ? <><audio ref={player} controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" />
+      {transcript.some(t=>t.speaker==='user'&&t.startMs!=null)&&<div className="mt-2 max-h-44 space-y-2 overflow-auto text-sm"><p className="text-xs text-muted">Approximate caption times; tap to jump in your microphone recording.</p>{transcript.filter(t=>t.speaker==='user'&&t.startMs!=null).map((t,i)=><button key={i} className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left" onClick={()=>{if(player.current&&t.startMs!=null){player.current.currentTime=t.startMs/1000;void player.current.play().catch(()=>{})}}}><span className="font-semibold">{time(Math.floor((t.startMs||0)/1000))}</span> · {t.text.slice(0,100)}</button>)}</div>}</> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
     {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
   </div>
 }
 
 const nextDrillBySkill: Record<string, string> = {
   Clarity: 'crisp-consonants', Flow: 'no-fillers', Vocabulary: 'upgrade-plain-words', Presence: 'one-minute-talk',
+  Articulation:'crisp-consonants', Pace:'pause-practice', Fluency:'no-fillers', Storytelling:'story-with-a-point', Structure:'story-start-to-finish', Control:'steer-the-conversation',
+  Opener:'hook-practice', Discovery:'show-your-thinking', Objections:'handle-the-derail', Close:'persuade-me', Persuasion:'persuade-me',
 }
 export function recommend(result?: Result) {
   const relevant = result?.score.skills.filter(skill => skill.name in nextDrillBySkill) ?? []
@@ -46,20 +50,24 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
   const change = sameCoverage && previous?.score.overall != null && score.overall != null ? Math.round((score.overall - previous.score.overall) * 10) / 10 : undefined
   return <section className={panel}>
     <div className="flex flex-wrap justify-between gap-3">
-      <div><p className={eyebrow}>{score.status === 'scored' ? 'Gemini assessment' : score.status === 'insufficient_evidence' ? 'Insufficient evidence' : 'Assessment unavailable'}</p><h2 className={`${h2} mt-2`}>Session scorecard</h2><p className="mt-1 text-sm text-muted">{result.config.title} · {time(result.duration)}</p></div>
+      <div><p className={eyebrow}>{result.config.benchmark?'Benchmark':score.status === 'scored' ? 'Exercise assessment' : score.status === 'insufficient_evidence' ? 'Insufficient evidence' : 'Assessment unavailable'}</p><h2 className={`${h2} mt-2`}>Session scorecard</h2><p className="mt-1 text-sm text-muted">{result.config.title} · {time(result.duration)} · {score.rubricVersion||'Earlier rubric'}</p></div>
       <div className="text-right"><p className="font-display text-3xl font-semibold tabular-nums">{score.overall === null ? '—' : score.overall.toFixed(1)}{score.overall !== null && <span className="text-lg text-muted"> / 10</span>}</p>{change !== undefined && <p className="text-sm text-muted">Change: {change > 0 ? '+' : ''}{change.toFixed(1)}</p>}</div>
     </div>
     <p className="mt-4 text-sm text-muted">{score.status === 'scored' ? (score.audioAnalyzed ? 'Based on the actual transcript and microphone recording. Only observed skills are scored.' : 'Transcript-based assessment. Acoustic delivery and vocal presence are not scored without audio.') : 'No score was fabricated. This attempt remains in your history.'}</p>
+    {previous?.score.rubricVersion===score.rubricVersion&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers??'—'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers??'—'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
     {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 break-words text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
+    {score.skills.some(s=>s.issue)&&<div className="mt-4 space-y-2">{score.skills.filter(s=>s.issue).map(skill=><div className="rounded-xl border border-border p-3 text-sm" key={skill.name}><h3 className="font-semibold">{skill.name}: {skill.issue}</h3><p className="mt-1">Evidence: “{skill.evidence?.[0]}”</p><p className="mt-1">Why it matters: {skill.impact}</p><p className="mt-1">Correction: {skill.correction}</p><p className="mt-1 text-muted">Next drill: {drills.find(d=>d.id===skill.nextDrill)?.name||drill.name}</p></div>)}</div>}
+    {!!score.notAssessed?.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Not assessed ({score.notAssessed.length})</summary><p className="mt-1">{score.notAssessed.join(', ')}</p></details>}
+    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers</dt><dd className="font-semibold">{score.analytics.fillers} ({score.analytics.fillerRate}%)</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
     <p className="mt-4 text-sm">{score.feedback}</p>
-    {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} /></>}
+    {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} transcript={result.transcript} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
       {score.quote && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
       <p><strong>Repeated words:</strong> {score.repeated?.join(', ') || 'None identified.'}</p>
       {score.alternatives?.length ? <p><strong>Alternatives:</strong> {score.alternatives.join('; ')}</p> : null}
       <p><strong>Practise this:</strong> {score.exercise}</p>
     </div></details>}
-    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}><strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
+    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link><Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
   </section>
 }
@@ -67,7 +75,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
 type Run = { config: SessionConfig; status: 'starting' | 'live' | 'paused' | 'finishing' | 'save_failed'; duration: number }
 type Recorder = { media: MediaRecorder; done: Promise<Blob> }
 type Wake = { release(): Promise<void> }
-type PendingSave = { id: string; duration: number; turns: Turn[]; audio?: Blob }
+type PendingSave = { id: string; duration: number; turns: Turn[]; audio?: Blob; activity?: { speakingMs:number; listeningMs:number; pausesMs:number[] } }
 
 function usePractice() {
   const { workspace, update } = useStudio()
@@ -116,11 +124,9 @@ function usePractice() {
   useEffect(() => {
     if (run?.status !== 'live') return
     const interval=window.setInterval(()=>setRun(old=>old?.status==='live'?{...old,duration:Math.min(1200,old.duration+1)}:old),1000)
-    const visibility=()=>{if(document.hidden)pause()}
-    document.addEventListener('visibilitychange',visibility);if(document.hidden)pause()
     let active=true
     void navigator.wakeLock?.request('screen').then(lock=>{if(active)wake.current=lock;else void lock.release().catch(()=>{})}).catch(()=>{})
-    return ()=>{active=false;releaseWake();clearInterval(interval);document.removeEventListener('visibilitychange',visibility)}
+    return ()=>{active=false;releaseWake();clearInterval(interval)}
   }, [run?.status,pause])
   useEffect(()=>{
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
@@ -178,7 +184,7 @@ function usePractice() {
     const request=pending.current
     setRun(old=>old?{...old,status:'finishing'}:old)
     try{
-      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio)
+       const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity)
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
@@ -190,12 +196,13 @@ function usePractice() {
     setRun({...run,status:'finishing'});releaseWake()
     const request=pending.current,active=stopRecorder(),id=sessionId.current
     let actualTurns=transcript.current
-    try{if(voice.current)actualTurns=await voice.current.finish()}catch{}
+    let activity:PendingSave['activity']
+    try{if(voice.current){const captured=await voice.current.finish();actualTurns=captured.turns;activity=captured.activity}}catch{}
     cleanup()
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
-    pendingSave.current={id,duration:run.duration,turns:actualTurns,audio};await save()
+    pendingSave.current={id,duration:run.duration,turns:actualTurns,audio,activity};await save()
   }
   return {run,result,message,start,pause,resume,finish,discard,save,turns,recording,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
 }
@@ -262,6 +269,9 @@ export function PracticePage({ track }: { track: Track }) {
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
+  const comparable = workspace.sessions.filter(s=>s.config.track===track&&s.config.itemId===(isFlow?buyer.id:drill.id)&&s.config.mode===(isFlow?mode.id:undefined)&&!s.config.benchmark&&s.score.status==='scored').slice(0,2)
+  const recentMean = comparable.length===2 ? comparable.reduce((n,s)=>n+(s.score.overall??0),0)/2 : 0
+  const level = drill.id==='benchmark-speaking'&&!isFlow ? 'beginner' : recentMean>=7?'advanced':recentMean>=5?'intermediate':'beginner'
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
@@ -270,13 +280,13 @@ export function PracticePage({ track }: { track: Track }) {
   }
   function begin() {
     const config: SessionConfig = isFlow ? {
-      track, mode: mode.id, scenarioId: scenario.id, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
+      track, mode: mode.id, scenarioId: scenario.id, level, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
       prompts: mode.id === 'opener' ? [`${buyer.name} speaking. ${scenario.brief} You have thirty seconds.`, `${buyer.pushback} Try the opener again with a narrower point.`, 'One last try: start with the reason for calling, then ask one question.']
         : mode.id === 'objection' ? [`${scenario.brief} ${buyer.pushback}`, 'I don’t have time to make this a priority. Why now?', 'Send me something instead. What exactly would you send?']
           : [`${buyer.name} speaking. ${scenario.id === 'no-show' ? 'Sorry I missed you earlier. What did you want to cover?' : 'I have a minute. What’s this about?'}`, buyer.pushback, 'What would you need to know about how we work today?', 'What exactly are you asking me to do next?'],
     } : {
-      track, context: `${drill.tagline} Exercise: ${drill.prompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: 'Coach',
-      prompts: [drill.prompt, 'Try it again. This time, pause between complete thoughts and make your key word clear.', 'One more pass. Make the final line shorter and more deliberate.'],
+      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${drill.prompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: 'Coach',
+      prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[drill.prompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
     void practice.start(config)
   }
@@ -316,6 +326,7 @@ export function PracticePage({ track }: { track: Track }) {
           </>}
         </> : <>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-xs text-muted">{drills.length} drills</p></div>
+          <p className="mt-2 text-sm text-muted">{drill.id==='benchmark-speaking'?'Benchmark · fixed task for weekly or monthly comparison':`Difficulty: ${level}. Two comparable scored attempts advance the challenge.`}</p>
           <div className="mt-3 md:hidden">
             <label className="sr-only" htmlFor="mobile-category">Drill category</label>
             <select id="mobile-category" className={`${textField} w-full font-medium`} value={drill.category} onChange={e=>{const first=drills.find(d=>d.category===e.target.value);if(first)choose('drill',first.id)}}>
