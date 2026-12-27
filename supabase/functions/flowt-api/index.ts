@@ -160,7 +160,7 @@ export async function handle(req:Request) {
         // Cap sessions minted by this single-owner API; tokens expire and cannot be reused.
         const recent=await db('flowt_sessions',where+'&select=id&started_at=gte.'+encodeURIComponent(new Date(Date.now()-86_400_000).toISOString())+'&limit=50')
         requireValue(recent.length<50,'Daily Flowt session limit reached. Try tomorrow.',429)
-        const setup={model:'models/'+liveModel,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.track==='train'?'Kore':'Puck'}}}},systemInstruction:{parts:[{text:instructions(c,accent)}]},inputAudioTranscription:{},outputAudioTranscription:{}}
+        const setup={model:'models/'+liveModel,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.track==='train'?'Kore':'Puck'}}}},systemInstruction:{parts:[{text:instructions(c,accent)}]},inputAudioTranscription:{},outputAudioTranscription:{},realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:1500}}}
         requireValue(apiKey.length>=20&&apiKey.length<=256,'Save your Gemini API key in Settings.',400)
         const token=await gemini('auth_tokens',{uses:1,expireTime:new Date(Date.now()+20*60_000).toISOString(),newSessionExpireTime:new Date(Date.now()+60_000).toISOString(),bidiGenerateContentSetup:setup},apiKey)
         requireValue(str(token.name,4000),'Gemini did not return a Live token.',502)

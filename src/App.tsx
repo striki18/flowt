@@ -40,8 +40,8 @@ const tracks = [
     icon: 'phone', name: 'Flow', subtitle: 'Professional · cold calls',
     title: 'Flow — cold-call practice', label: 'Professional track',
     description: "Pick a buyer and a scenario, then talk like it's a real cold call. The buyer answers in character, listens, objects and pushes back.",
-    summary: ['15 AI buyers with 30 scenarios', 'Full call, opener drill and objection drill', 'The buyer picks up, listens, objects and pushes back'],
-    details: ['15 buyer personas, each with 2 scenarios — 30 in total', 'Three modes: Full call, Opener drill, Objection drill', 'Hands-free live voice with live captions and auto-recording', 'Scored on opener, discovery, objections and close', 'Your side of the call is recorded so you can play it back'],
+    summary: ['15 AI buyers with 40 scenarios', 'Full call, opener drill and objection drill', 'The buyer picks up, listens, objects and pushes back'],
+    details: ['15 buyer personas, with 2–4 scenarios each — 40 in total', 'Three modes: Full call, Opener drill, Objection drill', 'Hands-free live voice with live captions and auto-recording', 'Scored on opener, discovery, objections and close', 'Your side of the call is recorded so you can play it back'],
   },
   {
     icon: 'mic', name: 'Train', subtitle: 'Personal · speaking drills',

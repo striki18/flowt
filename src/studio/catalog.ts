@@ -52,22 +52,32 @@ export const buyers = [
   buyer('skeptic', 'Dana Whitfield', 'VP of Operations', 'Halden Logistics (200 staff)', 'Busy, skeptical, interrupts rambling pitches.', 'Can you be more specific about what this would save us?', [
     scene('bad-quarter', 'Cold call in a bad quarter', 'She answered an unknown number between meetings, stressed about a delayed shipment.'),
     scene('no-show', 'Follow-up after a no-show', 'She missed a call she had agreed to earlier and is annoyed at herself.'),
+    scene('handoff-delay', 'Delayed handoff', 'A customer handoff slipped and she needs a concrete recovery plan.'),
+    scene('renewal-pressure', 'Renewal under pressure', 'Her current vendor is up for renewal but she distrusts vague savings claims.'),
   ]),
   buyer('founder', 'Rohan Mehta', 'Founder', 'Loopwise (12-person SaaS)', 'Friendly and talkative — asks the price early.', 'Before we get too far, what does this cost?', [
     scene('busy-morning', 'Busy morning between tickets', 'Scattered, friendly, and asks the price early.'),
     scene('third-call', 'Third cold call of the day', 'Thin patience — price first, script-reading gets shut down.'),
+    scene('trial-expiring', 'Trial ending this week', 'A product trial is ending and he needs to justify another spend.'),
+    scene('founder-handoff', 'Founder delegating sales', 'He is handing sales to a first hire and wants a practical next step.'),
   ]),
   buyer('gatekeeper', 'Angela Price', 'Front desk', 'Bright Smile Dental', "Protects the team's time — you must earn the transfer.", 'The manager is with a patient. What should I tell her this is about?', [
     scene('busy-morning', 'Busy morning at the clinic', 'Patients checking in, manager with a patient.'),
     scene('closing-time', 'Five minutes before closing', 'Tired and tidying up — make it quick or call back tomorrow.'),
+    scene('manager-away', 'Manager unavailable', 'The decision maker is away; earn a useful callback without pushing.'),
+    scene('returning-vendor', 'Returning vendor', 'A previous vendor call went badly and she wants the reason for this one.'),
   ]),
   buyer('owner', 'Marcus Hill', 'Owner', 'Hill & Co. Restaurants (3 locations)', 'Price-sensitive, already has a competitor.', 'We already pay for something like that. Why switch?', [
     scene('existing-provider', 'Slow afternoon, existing provider', 'He already pays for a competitor and pushes hard on price.'),
     scene('before-rush', 'Just before the dinner rush', 'Ten minutes before service — blunt and impatient.'),
+    scene('staff-turnover', 'Staff turnover problem', 'New staff need training but he has little time or budget.'),
+    scene('three-locations', 'Three locations, three needs', 'Each restaurant operates differently; he rejects a one-size-fits-all pitch.'),
   ]),
   buyer('it-manager', 'Priya Nair', 'IT Manager', 'Northwind Manufacturing (500 staff)', 'Security-first — wants specifics, not features.', 'Where is the data stored, and who gets access?', [
     scene('security-review', 'Security-first evaluation', 'Asks about data storage, SSO and security documentation.'),
     scene('shadow-it', 'Shadow IT request', 'Someone else mentioned the tool — she has to check it.'),
+    scene('integration-risk', 'Integration risk', 'A past rollout failed; she wants a test plan and clear responsibilities.'),
+    scene('vendor-review', 'Vendor review', 'She is comparing vendors and expects precise data handling answers.'),
   ]),
   buyer('finance', 'Daniel Okafor', 'Finance Controller', 'Kestrel Group', 'Numbers first — no payback, no meeting.', 'What is the payback period? Give me a number.', [
     scene('no-budget', 'No budget this quarter', 'Budget is locked — he wants numbers and a payback period.'),
