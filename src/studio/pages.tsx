@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { tools } from './catalog'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
-import { type Accent, type Result, type Track } from './services'
+import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
@@ -188,6 +188,8 @@ export function SettingsPage() {
   const { workspace: { settings }, connected, connecting, geminiConfigured, connect, patchSettings } = useStudio()
   const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission)
   const [message,setMessage]=useState('')
+  const [geminiKey,setGeminiKey]=useState('')
+  const [keySaved,setKeySaved]=useState(()=>!!getGeminiKey())
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
   const checkClass='size-4 accent-primary'
   async function notifications() {
@@ -199,9 +201,10 @@ export function SettingsPage() {
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
         <h2 className={h2}>Connection</h2>
-        <p className="mt-3 text-sm text-muted">{connecting?'Loading your workspace…':connected?'Supabase connected':message||'Could not load your workspace.'} {connected && (geminiConfigured?'Gemini configured':'Gemini key missing')}</p>
+        <p className="mt-3 text-sm text-muted">{connecting?'Loading your workspace…':connected?'Supabase connected':message||'Could not load your workspace.'} {connected && (geminiConfigured?'Gemini configured':'Gemini key needed')}</p>
         <button className={`${secondary} mt-4`} disabled={connecting} onClick={()=>void connect()}>{connecting?'Refreshing…':'Refresh connection'}</button>
       </section>
+      <section className={panel}><h2 className={h2}>Gemini API key</h2><p className="mt-2 text-sm text-muted">Save your Google AI Studio key on this device. It stays in this browser and is sent to Flowt’s Supabase backend when you practise. Anyone using this browser can use it.</p><form className="mt-4 flex flex-col gap-3" onSubmit={e=>{e.preventDefault();saveGeminiKey(geminiKey.trim());setKeySaved(true);setGeminiKey('');void connect()}}><label className="text-sm font-medium" htmlFor="gemini-key">Your Gemini key</label><input id="gemini-key" className={textField} type="password" autoComplete="off" spellCheck={false} placeholder={keySaved?'Key saved on this device':'Paste your key'} value={geminiKey} onChange={e=>setGeminiKey(e.target.value)} /><div className="flex flex-wrap gap-2"><button className={button} disabled={!geminiKey.trim()} type="submit">Save key</button>{keySaved&&<button className={secondary} type="button" onClick={()=>{saveGeminiKey('');setKeySaved(false);setGeminiKey('');void connect()}}>Remove saved key</button>}</div></form></section>
       <fieldset disabled={!connected} className="space-y-5 disabled:opacity-60">
       <section className={panel}>
         <p className={eyebrow}>Voice preferences</p>

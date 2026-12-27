@@ -5,7 +5,7 @@ Flowt Studio uses the dedicated Supabase database and a private Edge Function,
 
 **Access:** This single-user test deployment has no login or device-key gate.
 Anyone who knows the public URL can view all practice history, change settings,
-start sessions using your Gemini quota, and access stored recordings.
+access stored recordings, and start sessions using any Gemini key stored in that visitor’s browser.
 Do not use it for confidential material.
 
 ## First-time setup
@@ -16,26 +16,8 @@ Do not use it for confidential material.
 2. Deploy `supabase/functions/flowt-api/index.ts` as `flowt-api`. The function
    has no authentication, so `verify_jwt = false` is intentional for this
    explicitly public test deployment.
-3. In the Supabase project's Edge Functions > Secrets, add:
-   - `GEMINI_API_KEY`: your Google AI Studio API key, from a free-tier project.
-4. Run `npm ci && npm run dev` for local development, or host the
-   frontend on **Cloudflare Pages Free**. Connect GitHub, grant access to
-   only the Flowt repository, and import the repository with these settings:
-   - Production branch: `main`
-   - Framework preset: React (Vite)
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Root directory: repository root (leave blank)
-   The committed `.node-version` pins a compatible Node.js version.
-   Cloudflare Pages automatically serves the SPA for unmatched URLs, including
-   direct Studio links. Both public and private GitHub repositories work.
-   The public API endpoint defaults to the existing Flowt project; to use a
-   different dedicated project, set `VITE_FLOWT_API_URL` as described by
-   `.env.example`. Only a publishable key may use
-   `VITE_SUPABASE_PUBLISHABLE_KEY`, if needed. Do not set private secrets in
-   Cloudflare build variables.
-5. Open Studio directly. There is no login or unlock. Keep the Gemini API key
-   and Supabase service-role key out of the frontend, Git and chat.
+3. Connect GitHub repository `striki18/flowt` to Cloudflare Workers Free. Build with `npm run build` and deploy with `npx wrangler deploy`; `wrangler.jsonc` serves `./dist` as a single-page app. The site is at `https://flowt.vasnt1808.workers.dev/`.
+4. Open Studio Settings on your device and save your Google AI Studio Gemini key. It is kept in that browser's local storage and sent over HTTPS to the Supabase function only for practice and assessment. It is not stored in Supabase. Never commit the key or paste it into chat. Clearing browser storage removes it.
 
 ## Runtime behavior
 

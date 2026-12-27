@@ -14,8 +14,12 @@ export const defaultSettings: Settings = { accent: 'uk', reminder: false, time: 
 export const emptyWorkspace = (): Workspace => ({ sessions: [], used: {}, settings: { ...defaultSettings } })
 const endpoint = import.meta.env.VITE_FLOWT_API_URL || 'https://fupjihyuizrovtuipkro.supabase.co/functions/v1/flowt-api'
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
+const geminiStorage = 'flowt.gemini-key.v1'
+export function getGeminiKey() { try { return localStorage.getItem(geminiStorage) || '' } catch { return '' } }
+export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
 async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
+  if (data.action === 'start' || data.action === 'finish') { const key = getGeminiKey(); if (!key) throw new Error('Save your Gemini API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }

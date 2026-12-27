@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { cloud, emptyWorkspace, type Workspace, type Settings } from './services'
+import { cloud, emptyWorkspace, getGeminiKey, type Workspace, type Settings } from './services'
 
 export const panel = 'min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6'
 export const button = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60'
@@ -87,7 +87,7 @@ export function StudioLayout() {
       const data = await cloud.load()
       if (id !== generation.current) return
       last.current = { settings: JSON.stringify(data.workspace.settings), used: JSON.stringify(data.workspace.used) }
-      setWorkspace(data.workspace); setConnected(true); setGeminiConfigured(data.geminiConfigured)
+      setWorkspace(data.workspace); setConnected(true); setGeminiConfigured(data.geminiConfigured || !!getGeminiKey())
     } catch (e) {
       if (id !== generation.current) return
       setConnected(false); setGeminiConfigured(false)

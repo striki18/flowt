@@ -5,7 +5,7 @@ const liveModel = 'gemini-live-1'
 const assessModel = 'gemini-3.5-flash-lite'
 const bucket = 'flowt-recordings'
 const maxAudio = 8_000_000
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, apikey', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' }
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, apikey, x-flowt-gemini-key', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' }
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status=status } }
 function json(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } }) }
 function requireValue(ok: unknown, message: string, status = 400): asserts ok { if (!ok) throw new HttpError(status, message) }
@@ -63,9 +63,8 @@ function instructions(c: Json, accent:string) {
     : 'Act as a buyer presenting one realistic objection at a time, listen to the reply, briefly coach and present another objection.'
   return role+' Speak conversational English with a natural '+accentName+' accent. Keep replies short, practical and relevant; never invent user history. Start with the first prompt, then adapt to what the learner actually says. Never give a numeric final score during the call.\nExercise: '+c.title+' — '+c.subtitle+'\n'+c.context+'\nStarting prompt: '+c.prompts[0]
 }
-async function gemini(path: string, input: unknown) {
-  const apiKey = env('GEMINI_API_KEY')
-  requireValue(apiKey,'Gemini API key has not been configured in Supabase Edge Function secrets.',503)
+async function gemini(path: string, input: unknown, apiKey: string) {
+  requireValue(apiKey,'Save your Gemini API key in Flowt Settings first.',503)
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/'+path,{ method:'POST',headers:{'x-goog-api-key':apiKey,'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(90_000) })
   if (!res.ok) {
     console.error('Gemini request failed',res.status)
@@ -90,7 +89,7 @@ const allowedSkills = (c:Json, acoustic:boolean) => [
 ]
 const norm = (s:string) => s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
 function assessmentUnscored(status:string,feedback:string,audioAnalyzed=false) { return {status,overall:null,skills:[],feedback,exercise:'',repeated:[],alternatives:[],audioAnalyzed,model:assessModel} }
-async function assess(c:Json,turns:Json[],audio?:Blob) {
+async function assess(c:Json,turns:Json[],apiKey:string,audio?:Blob) {
   const utterances=turns.filter(t=>t.speaker==='user').map(t=>t.text).join('\n')
   if (utterances.trim().split(/\s+/).filter(Boolean).length<5) return assessmentUnscored('insufficient_evidence','Too little transcribed speech for a reliable assessment. Try the exercise again.')
   const mime=audio?audioMime(audio):''
@@ -104,7 +103,7 @@ async function assess(c:Json,turns:Json[],audio?:Blob) {
   const parts:Json[]=[{text:prompt}]
   if(acoustic && audio)parts.push({inlineData:{mimeType:mime==='audio/mp4'?'audio/m4a':mime==='audio/x-wav'?'audio/wav':mime,data:b64(new Uint8Array(await audio.arrayBuffer()))}})
   try {
-    const response = await gemini('models/'+assessModel+':generateContent',{contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,maxOutputTokens:2500}})
+    const response = await gemini('models/'+assessModel+':generateContent',{contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,maxOutputTokens:2500}},apiKey)
     const raw=JSON.parse(response.candidates?.[0]?.content?.parts?.filter((p:Json)=>p.text && !p.thought).map((p:Json)=>p.text).join('') || '{}')
     const seen=new Set<string>()
     const skills:{name:string;value:number;evidence:string[]}[]=(array(raw.skills)?raw.skills:[]).flatMap((x:Json)=>{
@@ -140,11 +139,12 @@ export async function handle(req:Request) {
     if(multipart){ const form=await req.formData();data=JSON.parse(String(form.get('payload')||'{}'));const f=form.get('audio');if(f instanceof Blob)file=f }
     else { const raw=await req.text();requireValue(raw.length<=500_000,'Request too large.',413);data=JSON.parse(raw) }
     requireValue(data && typeof data.action==='string','Missing action.')
+    const apiKey=req.headers.get('x-flowt-gemini-key') || ''
     const w=await workspaceId(), where=eq('workspace_id',w)
     switch(data.action){
       case 'workspace': {
         const [settings,used, sessions]=await Promise.all([db('flowt_settings',where),db('flowt_tool_usage',where),db('flowt_sessions',joinSelect+'&'+where+'&status=eq.completed&order=finished_at.desc&limit=500')])
-        return json({workspace:{settings:settingsOut(settings[0]),used:Object.fromEntries(used.map((x:Json)=>[x.tool_id,x.used_at.slice(0,7)])),sessions:sessions.map(resultOut)},geminiConfigured:!!env('GEMINI_API_KEY'),liveModel,assessModel})
+        return json({workspace:{settings:settingsOut(settings[0]),used:Object.fromEntries(used.map((x:Json)=>[x.tool_id,x.used_at.slice(0,7)])),sessions:sessions.map(resultOut)},geminiConfigured:false,liveModel,assessModel})
       }
       case 'settings': {
         const s=data.settings; requireValue(s && ['us','uk','au'].includes(s.accent) && typeof s.reminder==='boolean' && typeof s.record==='boolean' && typeof s.readAloud==='boolean' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time) && [s.dismissedOn,s.notifiedOn].every(x=>x===''||/^\d{4}-\d{2}-\d{2}$/.test(x)),'Invalid settings.')
@@ -161,7 +161,8 @@ export async function handle(req:Request) {
         const recent=await db('flowt_sessions',where+'&select=id&started_at=gte.'+encodeURIComponent(new Date(Date.now()-86_400_000).toISOString())+'&limit=50')
         requireValue(recent.length<50,'Daily Flowt session limit reached. Try tomorrow.',429)
         const setup={model:'models/'+liveModel,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.track==='train'?'Kore':'Puck'}}}},systemInstruction:{parts:[{text:instructions(c,accent)}]},inputAudioTranscription:{},outputAudioTranscription:{}}
-        const token=await gemini('auth_tokens',{uses:1,expireTime:new Date(Date.now()+20*60_000).toISOString(),newSessionExpireTime:new Date(Date.now()+60_000).toISOString(),bidiGenerateContentSetup:setup})
+        requireValue(apiKey.length>=20&&apiKey.length<=256,'Save your Gemini API key in Settings.',400)
+        const token=await gemini('auth_tokens',{uses:1,expireTime:new Date(Date.now()+20*60_000).toISOString(),newSessionExpireTime:new Date(Date.now()+60_000).toISOString(),bidiGenerateContentSetup:setup},apiKey)
         requireValue(str(token.name,4000),'Gemini did not return a Live token.',502)
         const rows=await db('flowt_sessions','','POST',{workspace_id:w,track:c.track,item_id:c.itemId,title:c.title,session_mode:c.mode||null,scenario_id:c.scenarioId||null,config:c})
         return json({id:rows[0].id, token:token.name, setup})
@@ -176,7 +177,7 @@ export async function handle(req:Request) {
         const turns=validateTurns(data.turns)
         let warning='';let audio:Blob|undefined
         if(file?.size){if(file.size<=maxAudio&&supportedAudio.has(audioMime(file))){audio=file;try{await saveAudio(w,s,file)}catch{warning='Recording storage failed; assessment will still use the captured audio.'}}else warning='Recording exceeds the 8 MB test limit or has an unsupported format; using transcript only.'}
-        const score=await assess(s.config,turns,audio)
+        const score=await assess(s.config,turns,apiKey,audio)
         await persistResult(w,s,turns,score,data.duration)
         return json({result:await getResult(w,s.id),warning})
       }
