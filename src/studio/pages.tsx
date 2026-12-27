@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { tools } from './catalog'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
-import { getDeviceKey, type Accent, type Result, type Track } from './services'
+import { type Accent, type Result, type Track } from './services'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
@@ -185,38 +185,22 @@ export function TrackPage() {
 const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' }, { id: 'uk', name: 'UK English' }, { id: 'au', name: 'Australian' }]
 
 export function SettingsPage() {
-  const { workspace: { settings }, connected, connecting, geminiConfigured, connect, disconnect, patchSettings } = useStudio()
+  const { workspace: { settings }, connected, connecting, geminiConfigured, connect, patchSettings } = useStudio()
   const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission)
   const [message,setMessage]=useState('')
-  const [deviceKey,setDeviceKey]=useState('')
-  const [showKey,setShowKey]=useState(false)
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
   const checkClass='size-4 accent-primary'
   async function notifications() {
     try {if(typeof Notification!=='undefined')setPermission(await Notification.requestPermission())}
     catch{setMessage('This browser couldn’t open a notification prompt.')}
   }
-  function generateKey() {
-    const bytes=crypto.getRandomValues(new Uint8Array(32));setDeviceKey(Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''));setShowKey(true);setMessage('Copy this value into FLOWT_DEVICE_KEY in Supabase Edge Function Secrets, then unlock this device.')
-  }
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
-        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="key" /> Connection</p>
-        <h2 className={`${h2} mt-3`}>Your personal workspace</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">{connected?'This device has access to your private cloud workspace. No account login needed.':'Enter the private device key you set in Supabase. Flowt remembers it on this device; never use your Gemini or Supabase API key here.'}</p>
-        {connected ? <>
-          <div className="mt-4 flex flex-wrap gap-2"><span className={badge}>Supabase connected</span><span className={badge}>{geminiConfigured?'Gemini key configured':'Gemini key missing'}</span></div>
-          <p className="mt-3 text-sm text-muted">Your API key is stored only in the backend. Live voice and assessments start when Gemini accepts the configured key.</p>
-          <div className="mt-4 flex flex-wrap gap-2"><button className={secondary} disabled={connecting} onClick={()=>void connect(getDeviceKey())}>{connecting?'Refreshing…':'Refresh connection'}</button><button className={secondary} disabled={connecting} onClick={()=>{disconnect();setDeviceKey('');setMessage('Device disconnected. Cloud data is unchanged.')}}>Disconnect device</button></div>
-        </> : <form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void connect(deviceKey.trim())}}>
-          <label className="block text-sm font-medium">Flowt device key<input type={showKey?'text':'password'} autoComplete="off" spellCheck={false} className={`${textField} mt-2 block w-full`} value={deviceKey} onChange={e=>setDeviceKey(e.target.value)} minLength={32} maxLength={256} required placeholder="Your private device key" /></label>
-          <label className={toggleClass}><input type="checkbox" className={checkClass} checked={showKey} onChange={e=>setShowKey(e.target.checked)} /> Show device key</label>
-          <div className="flex flex-wrap gap-2"><button type="submit" className={button} disabled={connecting||deviceKey.trim().length<32}>{connecting?'Connecting…':'Unlock device'}</button><button type="button" className={secondary} onClick={generateKey}>Generate a device key</button></div>
-          <p className="text-xs text-muted">First setup: add GEMINI_API_KEY and FLOWT_DEVICE_KEY in your Supabase project's Edge Function Secrets. The device key is separate from your Google API key.</p>
-        </form>}
-        {message&&<p role="status" className="mt-3 text-sm">{message}</p>}
+        <h2 className={h2}>Connection</h2>
+        <p className="mt-3 text-sm text-muted">{connecting?'Loading your workspace…':connected?'Supabase connected':message||'Could not load your workspace.'} {connected && (geminiConfigured?'Gemini configured':'Gemini key missing')}</p>
+        <button className={`${secondary} mt-4`} disabled={connecting} onClick={()=>void connect()}>{connecting?'Refreshing…':'Refresh connection'}</button>
       </section>
       <fieldset disabled={!connected} className="space-y-5 disabled:opacity-60">
       <section className={panel}>

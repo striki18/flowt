@@ -14,14 +14,8 @@ export const defaultSettings: Settings = { accent: 'uk', reminder: false, time: 
 export const emptyWorkspace = (): Workspace => ({ sessions: [], used: {}, settings: { ...defaultSettings } })
 const endpoint = import.meta.env.VITE_FLOWT_API_URL || 'https://fupjihyuizrovtuipkro.supabase.co/functions/v1/flowt-api'
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
-const deviceKeyName = 'flowt.device-key.v1'
-
-export function getDeviceKey() { try { return localStorage.getItem(deviceKeyName) || '' } catch { return '' } }
-export function persistDeviceKey(key: string) { if (key) localStorage.setItem(deviceKeyName, key); else localStorage.removeItem(deviceKeyName) }
-async function call<T>(data: Record<string, unknown>, options: { deviceKey?: string; audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
-  const deviceKey = options.deviceKey ?? getDeviceKey()
-  if (!deviceKey) throw new Error('Unlock this device using your Flowt device key in Settings.')
-  const headers: Record<string,string> = { 'x-flowt-device-key': deviceKey, ...(publishableKey ? { apikey:publishableKey } : {}) }
+async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
+  const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
@@ -33,7 +27,7 @@ async function call<T>(data: Record<string, unknown>, options: { deviceKey?: str
   return value as T
 }
 export const cloud = {
-  load: (deviceKey?: string) => call<Connection>({action:'workspace'},{deviceKey}),
+  load: () => call<Connection>({action:'workspace'}),
   settings: (settings:Settings) => call({action:'settings',settings}),
   tools: (used:Workspace['used']) => call({action:'tools',used}),
   start: (config:SessionConfig, accent:Accent) => call<LiveSetup>({action:'start',config,accent}),

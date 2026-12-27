@@ -67,7 +67,7 @@ const tracks = [
 ] as const
 
 const questions = [
-  ['Do I need an account?', 'No account is required. Unlock your personal device once in Settings to access the private workspace.'],
+  ['Do I need an account?', 'No account or device key is required. Open Studio and start practising. Anyone with the URL can access the same workspace.'],
   ['What does it cost?', 'Studio uses your own Gemini API key and Supabase project. Free-tier quotas apply; there is no paid model fallback.'],
   ['Does it work on my phone?', 'Yes — open Studio in your phone browser. Audio recording requires microphone permission. Switching away from the tab pauses your session.'],
   ['How am I scored?', 'Gemini assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
@@ -157,7 +157,7 @@ function HomePage() {
         <div className="max-w-3xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Flowt Studio</p>
           <h1 className={`${heading} mt-4 text-4xl leading-[1.05] sm:text-6xl sm:leading-[1.05]`}>Speak better, out loud. Every single day.</h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg sm:leading-relaxed">Studio is a hands-free speaking gym: practise cold calls with AI buyers, run short speaking drills, and get scored the moment you stop talking. No account sign-up or install — unlock your device and talk.</p>
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg sm:leading-relaxed">Studio is a hands-free speaking gym: practise cold calls with AI buyers, run short speaking drills, and get scored the moment you stop talking. No account sign-up or install — open Studio and talk.</p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <StudioLink />
             <Link to="/features" className={`${pill} min-h-12 border border-input px-6 shadow-xs hover:bg-accent`}>See what's inside</Link>

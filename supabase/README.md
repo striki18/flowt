@@ -3,20 +3,21 @@
 Flowt Studio uses the dedicated Supabase database and a private Edge Function,
 `flowt-api`. The frontend is a Vite/React application. There is no Base44 dependency.
 
+**Access:** This single-user test deployment has no login or device-key gate.
+Anyone who knows the public URL can view all practice history, change settings,
+start sessions using your Gemini quota, and access stored recordings.
+Do not use it for confidential material.
+
 ## First-time setup
 
 1. Apply the two migrations in `supabase/migrations` in timestamp order to a
    **dedicated Flowt project**. The project's applied versions must match the
    files in Git. Do not reapply a migration to an already-migrated database.
 2. Deploy `supabase/functions/flowt-api/index.ts` as `flowt-api`. The function
-   uses its own owner-device authorization, so `verify_jwt = false` is intentional.
-   It refuses every data and AI request unless the owner secret is configured
-   and verified first.
+   has no authentication, so `verify_jwt = false` is intentional for this
+   explicitly public test deployment.
 3. In the Supabase project's Edge Functions > Secrets, add:
    - `GEMINI_API_KEY`: your Google AI Studio API key, from a free-tier project.
-   - `FLOWT_DEVICE_KEY`: a separate, high-entropy random device key (at least 32
-     characters; use a password manager, `openssl rand -hex 32`, or Studio
-     Settings' Generate a device key button). Keep it privately.
 4. Run `npm ci && npm run dev` for local development, or host the
    frontend on **Cloudflare Pages Free**. Connect GitHub, grant access to
    only the Flowt repository, and import the repository with these settings:
@@ -33,10 +34,8 @@ Flowt Studio uses the dedicated Supabase database and a private Edge Function,
    `.env.example`. Only a publishable key may use
    `VITE_SUPABASE_PUBLISHABLE_KEY`, if needed. Do not set private secrets in
    Cloudflare build variables.
-5. Open Studio > Settings, enter the same **device key**, and unlock once.
-   The browser remembers the device key; disconnecting removes it locally.
-   The Gemini API key and the Supabase secret/service role key must never be
-   entered into the frontend, committed, or pasted into a chat.
+5. Open Studio directly. There is no login or unlock. Keep the Gemini API key
+   and Supabase service-role key out of the frontend, Git and chat.
 
 ## Runtime behavior
 
@@ -57,7 +56,7 @@ Flowt Studio uses the dedicated Supabase database and a private Edge Function,
   screen-locked/background audio and automatic session resumption are not
   implemented yet.
 - The eight RLS-protected tables are writable only by the trusted service
-  role. The two RPC functions atomically finalize sessions and replace
+  role, but the public Edge Function can operate on them for any visitor. The two RPC functions atomically finalize sessions and replace
   tool usage. Both RPCs are security-invoker and executable only by the
   service role. No direct browser table access or storage policies exist.
 - Free-tier Gemini data can be used by Google to improve its products.
@@ -69,7 +68,7 @@ Flowt Studio uses the dedicated Supabase database and a private Edge Function,
 
 ## Verification
 
-`npm test` exercises API authorization, session creation, token scope, quota
+`npm test` exercises session creation, token scope, quota
 rejection, evidence validation and unscored outcomes using local test doubles
 only. `npm exec tsc -- --noEmit` and `npm run build` verify the frontend.
 
@@ -77,4 +76,4 @@ After setting secrets, test a real Train drill and Flow call on the target
 device, confirm captions, audio playback, saved score and persistence after
 refresh, and verify the database rows without exposing transcript contents.
 Passing mock tests and an active Edge Function is not proof of a live Gemini
-session; the owner's key and actual device must be tested.
+session; the configured Gemini key and actual device must be tested.

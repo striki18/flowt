@@ -5,19 +5,13 @@ const liveModel = 'gemini-live-1'
 const assessModel = 'gemini-3.5-flash-lite'
 const bucket = 'flowt-recordings'
 const maxAudio = 8_000_000
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, apikey, x-flowt-device-key', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' }
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, apikey', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store' }
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status=status } }
 function json(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } }) }
 function requireValue(ok: unknown, message: string, status = 400): asserts ok { if (!ok) throw new HttpError(status, message) }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const str = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 const array = (v: unknown): v is any[] => Array.isArray(v)
-async function sameSecret(a: string, b: string) {
-  const enc = new TextEncoder()
-  const [x, y] = await Promise.all([a,b].map(s => crypto.subtle.digest('SHA-256',enc.encode(s)).then(v => new Uint8Array(v))))
-  let diff = 0; for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i]
-  return diff === 0
-}
 const key = () => {
   let modern = ''; try { modern = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default || '' } catch {}
   return modern || env('SUPABASE_SERVICE_ROLE_KEY')
@@ -140,9 +134,6 @@ export async function handle(req:Request) {
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors})
   try {
     requireValue(req.method==='POST','Use POST.',405)
-    const expected=env('FLOWT_DEVICE_KEY'), supplied=req.headers.get('x-flowt-device-key') || ''
-    requireValue(expected.length>=32,'Flowt is not configured yet. Set FLOWT_DEVICE_KEY in the Supabase secrets dashboard.',503)
-    requireValue(supplied.length>=32 && supplied.length<=256 && await sameSecret(expected,supplied),'Device not unlocked. Check your Flowt device key.',401)
     const len=Number(req.headers.get('content-length')||0);requireValue(len<=maxAudio+1_500_000,'Request too large.',413)
     const multipart=req.headers.get('content-type')?.startsWith('multipart/form-data')
     let data:Json, file:Blob|undefined

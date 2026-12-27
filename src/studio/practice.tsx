@@ -283,7 +283,7 @@ export function PracticePage({ track }: { track: Track }) {
   const previous = workspace.sessions.find(item => item.id !== practice.result?.id && item.config.track === track && item.config.itemId === practice.result?.config.itemId && item.config.mode === practice.result?.config.mode && item.config.scenarioId === practice.result?.config.scenarioId && item.score.status === 'scored')
   return <div className={active?'':'pb-24 md:pb-0'}>
     {!active && <><PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />
-    {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Preview the catalog · connect your device to practise.':'Add your Gemini key in Supabase, then refresh Settings.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">{connected?'Settings':'Connect'}</Link></div>}</>}
+    {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Add your Gemini key in Supabase, then refresh Settings.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       <LivePanel practice={practice} />
       {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
@@ -330,7 +330,7 @@ export function PracticePage({ track }: { track: Track }) {
     {!active && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{isFlow?buyer.name:drill.name}</p><p className="mt-0.5 truncate text-xs text-muted">{isFlow?(mode.id==='call'?scenario.title:mode.name):categories.find(c=>c.id===drill.category)?.name}</p></div>
-        <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Connect <Icon name="arrow"/></Link>}</div>
+        <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>
       </div>
     </div>}
     <LeaveDialog practice={practice} />
