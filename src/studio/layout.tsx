@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { browserRepository, emptyWorkspace, type Workspace, type Settings } from './services'
+import { cloud, emptyWorkspace, getDeviceKey, persistDeviceKey, type Workspace, type Settings } from './services'
 
 export const panel = 'rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6'
 export const button = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60'
@@ -35,7 +35,7 @@ export function daysFrom(date: Date, offset: number) {
   return day
 }
 
-const StudioContext = createContext<{ workspace: Workspace; update: (f: (old: Workspace) => Workspace) => void; patchSettings: (data: Partial<Settings>) => void } | null>(null)
+const StudioContext = createContext<{ workspace: Workspace; connected: boolean; geminiConfigured: boolean; connecting: boolean; connect: (key: string) => Promise<void>; disconnect: () => void; update: (f: (old: Workspace) => Workspace) => void; patchSettings: (data: Partial<Settings>) => void } | null>(null)
 export function useStudio() {
   const studio = useContext(StudioContext)
   if (!studio) throw new Error('Studio context is missing')
@@ -72,22 +72,49 @@ function Reminder() {
 
 export function StudioLayout() {
   const [workspace, setWorkspace] = useState(emptyWorkspace)
-  const [loaded, setLoaded] = useState(false)
+  const [connected, setConnected] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+  const [geminiConfigured, setGeminiConfigured] = useState(false)
   const [error, setError] = useState('')
   const { pathname } = useLocation()
+  const last = useRef({ settings: '', used: '' })
+  const queue = useRef(Promise.resolve())
+  const generation = useRef(0)
+  async function connect(key: string) {
+    const id = ++generation.current
+    setConnecting(true); setError('')
+    try {
+      const data = await cloud.load(key)
+      if (id !== generation.current) return
+      persistDeviceKey(key)
+      last.current = { settings: JSON.stringify(data.workspace.settings), used: JSON.stringify(data.workspace.used) }
+      setWorkspace(data.workspace); setConnected(true); setGeminiConfigured(data.geminiConfigured)
+    } catch (e) {
+      if (id !== generation.current) return
+      setConnected(false); setGeminiConfigured(false)
+      setError(e instanceof Error ? e.message : 'Could not connect to Flowt.')
+    } finally { if (id === generation.current) setConnecting(false) }
+  }
+  function disconnect() {
+    generation.current++; persistDeviceKey(''); setConnected(false); setGeminiConfigured(false); setConnecting(false); setWorkspace(emptyWorkspace()); setError('')
+  }
+  useEffect(() => { const key = getDeviceKey(); if (key) void connect(key); return () => { generation.current++ } }, [])
   useEffect(() => {
-    let cancelled = false
-    browserRepository.load().then(value => { if (!cancelled) setWorkspace(value) }).catch(() => {
-      if (!cancelled) setError('Saved data could not be opened. New practice will stay in this session until storage is available.')
-    }).finally(() => { if (!cancelled) setLoaded(true) })
-    return () => { cancelled = true }
-  }, [])
-  useEffect(() => {
-    if (loaded && !error) void browserRepository.save(workspace).catch(() => setError('This browser could not save changes. Keep the tab open to retain this session.'))
-  }, [loaded, workspace, error])
+    if (!connected) return
+    const next = { settings: JSON.stringify(workspace.settings), used: JSON.stringify(workspace.used) }
+    const previous = last.current
+    const id = generation.current
+    if (next.settings === previous.settings && next.used === previous.used) return
+    last.current = next
+    queue.current = queue.current.catch(() => {}).then(async () => {
+      if (id !== generation.current) return
+      if (next.settings !== previous.settings) await cloud.settings(workspace.settings)
+      if (next.used !== previous.used) await cloud.tools(workspace.used)
+    }).catch(() => { if (id === generation.current) setError('Preferences could not be synced. Reconnect in Settings to reload the cloud copy.') })
+  }, [connected, workspace.settings, workspace.used])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
-  const patchSettings = (data: Partial<Settings>) => setWorkspace(old => ({ ...old, settings: { ...old.settings, ...data } }))
-  return <StudioContext.Provider value={{ workspace, update: setWorkspace, patchSettings }}>
+  const patchSettings = (data: Partial<Settings>) => { if (connected) setWorkspace(old => ({ ...old, settings: { ...old.settings, ...data } })) }
+  return <StudioContext.Provider value={{ workspace, connected, connecting, geminiConfigured, connect, disconnect, update: setWorkspace, patchSettings }}>
     <div className="flex min-h-screen flex-col bg-background pb-[calc(68px+env(safe-area-inset-bottom))] sm:pb-0">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
@@ -99,10 +126,10 @@ export function StudioLayout() {
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-10">
         {error && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
-        <Reminder />
-        <Outlet />
+        {connected && <Reminder />}
+        {!connected && !pathname.endsWith('/settings') ? <section className={panel}><p className={eyebrow}>Personal workspace</p><h1 className="mt-2 font-display text-3xl font-semibold">Connect Flowt</h1><p className="mt-3 text-sm text-muted">{connecting ? 'Opening your secure workspace…' : 'Unlock this device once to access your Gemini coach, recordings and practice history.'}</p><Link className={`${button} mt-5`} to="/studio/settings">Open Settings</Link></section> : <Outlet />}
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practice data is stored on this device.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — personal workspace · private cloud storage.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
       <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden">
         {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
       </nav>

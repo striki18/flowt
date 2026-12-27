@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { tools } from './catalog'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
-import { browserRecordings, emptyWorkspace, type Accent, type Result, type Track } from './services'
+import { getDeviceKey, type Accent, type Result, type Track } from './services'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
@@ -91,8 +91,8 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
   const tracks: Track[] = track ? [track] : ['flow', 'train']
   const values = data.map(period => ({
     ...period, data: tracks.map(kind => {
-      const list = period.sessions.filter(item => item.config.track === kind)
-      return { kind, count: list.length, value: track ? average(list.map(item => item.score.overall)) : list.length }
+      const list = period.sessions.filter(item => item.config.track === kind && (!track || item.score.overall !== null))
+      return { kind, count: list.length, value: track ? average(list.flatMap(item => item.score.overall === null ? [] : [item.score.overall])) : list.length }
     }),
   }))
   const max = track ? 10 : Math.max(1, ...values.flatMap(item => item.data.map(entry => entry.value)))
@@ -106,8 +106,8 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
 }
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
-  const relevant = sessions.filter(item => item.config.track === track)
-  const skills = relevant[0]?.score.skills.map(item => item.name) ?? []
+  const relevant = sessions.filter(item => item.config.track === track && item.score.status === 'scored')
+  const skills = [...new Set(relevant.flatMap(item => item.score.skills.map(skill => skill.name)))]
   return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
     {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
       const values = relevant.flatMap(item => item.score.skills.filter(entry => entry.name === skill).map(entry => entry.value))
@@ -124,7 +124,7 @@ export function TrackPage() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const today = new Date()
   const sessions = workspace.sessions
-  const latest = sessions[0]
+  const latest = sessions.find(item => item.score.status === 'scored')
   const { drill, weakest } = recommend(latest)
   const streak = streaks(sessions, today)
   const sevenDays = periods(sessions, 'day', today)
@@ -137,12 +137,12 @@ export function TrackPage() {
     ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
   ]
   return <>
-    <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. All shown scores are simulated." />
+    <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. Only real, evidence-backed assessments contribute to your scores." />
     <div className="space-y-5">
       <section className={panel}>
         <p className={eyebrow}>Recommended next practice</p>
         <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Train: ${drill.name}` : 'Start with a Flow call'}</h2>
-        <p className="mt-2 text-sm text-muted">{weakest ? `Your last simulated assessment put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>
+        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
       </section>
       <section className={panel}>
@@ -155,7 +155,7 @@ export function TrackPage() {
         <ol className="mt-4 grid grid-cols-7 gap-1.5">{sevenDays.map(item => <li key={item.key} className={`rounded-lg border p-1.5 text-center sm:p-3 ${item.sessions.length ? 'border-primary/40 bg-accent' : 'border-border bg-background'}`}><span className="block text-xs leading-tight text-muted">{item.label}</span><span className="mt-1 block text-sm font-semibold" aria-label={`${item.sessions.length} sessions`}>{item.sessions.length}</span></li>)}</ol>
       </section>
       <section className={panel}>
-        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Flow and Train measure different abilities. Compare each track on its own 10-point scale.</p>
+        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Only observed skills are included. Different exercises and audio availability can affect which skills are scored.</p>
         <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
       </section>
       <section className={panel}>
@@ -164,7 +164,7 @@ export function TrackPage() {
         </div>
         <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
         <TrendChart data={trend} />
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average overall (own scale)</h3><TrendChart data={trend} track={track} /></div>)}</div>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Flow</option><option value="train">Train</option></select></label></div>
@@ -172,9 +172,9 @@ export function TrackPage() {
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
               <span><span className="block text-sm font-semibold">{item.config.title}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
-              <span className={badge}>{item.score.overall.toFixed(1)} / 10 · Simulated {expanded === item.id ? '−' : '+'}</span>
+              <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} {expanded === item.id ? '−' : '+'}</span>
             </button>
-            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={sessions.find(old => old.finishedAt < item.finishedAt && old.config.track === item.config.track && old.config.itemId === item.config.itemId)} /></div>}
+            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={sessions.find(old => old.finishedAt < item.finishedAt && old.config.track === item.config.track && old.config.itemId === item.config.itemId && old.config.mode === item.config.mode && old.config.scenarioId === item.config.scenarioId && old.score.status === 'scored')} /></div>}
           </li>)}
         </ul>}
       </section>
@@ -185,65 +185,65 @@ export function TrackPage() {
 const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' }, { id: 'uk', name: 'UK English' }, { id: 'au', name: 'Australian' }]
 
 export function SettingsPage() {
-  const { workspace: { settings }, update, patchSettings } = useStudio()
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
-  const [message, setMessage] = useState('')
-  const confirm = useRef<HTMLDialogElement>(null)
-  const [clearing, setClearing] = useState(false)
-  const toggleClass = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
-  const checkClass = 'size-4 accent-primary'
-  async function clear() {
-    setClearing(true)
-    try {
-      await browserRecordings.clear()
-      update(emptyWorkspace)
-      setMessage('Local practice data was cleared.')
-    } catch { setMessage('Could not clear your recordings. No workspace data was changed.') }
-    finally { setClearing(false); confirm.current?.close() }
-  }
+  const { workspace: { settings }, connected, connecting, geminiConfigured, connect, disconnect, patchSettings } = useStudio()
+  const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission)
+  const [message,setMessage]=useState('')
+  const [deviceKey,setDeviceKey]=useState('')
+  const [showKey,setShowKey]=useState(false)
+  const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
+  const checkClass='size-4 accent-primary'
   async function notifications() {
-    try { if (typeof Notification !== 'undefined') setPermission(await Notification.requestPermission()) }
-    catch { setMessage('This browser couldn’t open a notification prompt.') }
+    try {if(typeof Notification!=='undefined')setPermission(await Notification.requestPermission())}
+    catch{setMessage('This browser couldn’t open a notification prompt.')}
+  }
+  function generateKey() {
+    const bytes=crypto.getRandomValues(new Uint8Array(32));setDeviceKey(Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''));setShowKey(true);setMessage('Copy this value into FLOWT_DEVICE_KEY in Supabase Edge Function Secrets, then unlock this device.')
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
-        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="key" /> Gemini key</p>
-        <h2 className={`${h2} mt-3`}>Voice service</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Live Gemini is not connected. Studio uses scripted responses and simulated scores, so there is no key to enter or save.</p>
-        <span className={`${badge} mt-4`}>Simulation mode</span>
+        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="key" /> Connection</p>
+        <h2 className={`${h2} mt-3`}>Your personal workspace</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">{connected?'This device has access to your private cloud workspace. No account login needed.':'Enter the private device key you set in Supabase. Flowt remembers it on this device; never use your Gemini or Supabase API key here.'}</p>
+        {connected ? <>
+          <div className="mt-4 flex flex-wrap gap-2"><span className={badge}>Supabase connected</span><span className={badge}>{geminiConfigured?'Gemini key configured':'Gemini key missing'}</span></div>
+          <p className="mt-3 text-sm text-muted">Your API key is stored only in the backend. Live voice and assessments start when Gemini accepts the configured key.</p>
+          <div className="mt-4 flex flex-wrap gap-2"><button className={secondary} disabled={connecting} onClick={()=>void connect(getDeviceKey())}>{connecting?'Refreshing…':'Refresh connection'}</button><button className={secondary} disabled={connecting} onClick={()=>{disconnect();setDeviceKey('');setMessage('Device disconnected. Cloud data is unchanged.')}}>Disconnect device</button></div>
+        </> : <form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void connect(deviceKey.trim())}}>
+          <label className="block text-sm font-medium">Flowt device key<input type={showKey?'text':'password'} autoComplete="off" spellCheck={false} className={`${textField} mt-2 block w-full`} value={deviceKey} onChange={e=>setDeviceKey(e.target.value)} minLength={32} maxLength={256} required placeholder="Your private device key" /></label>
+          <label className={toggleClass}><input type="checkbox" className={checkClass} checked={showKey} onChange={e=>setShowKey(e.target.checked)} /> Show device key</label>
+          <div className="flex flex-wrap gap-2"><button type="submit" className={button} disabled={connecting||deviceKey.trim().length<32}>{connecting?'Connecting…':'Unlock device'}</button><button type="button" className={secondary} onClick={generateKey}>Generate a device key</button></div>
+          <p className="text-xs text-muted">First setup: add GEMINI_API_KEY and FLOWT_DEVICE_KEY in your Supabase project's Edge Function Secrets. The device key is separate from your Google API key.</p>
+        </form>}
+        {message&&<p role="status" className="mt-3 text-sm">{message}</p>}
       </section>
+      <fieldset disabled={!connected} className="space-y-5 disabled:opacity-60">
       <section className={panel}>
         <p className={eyebrow}>Voice preferences</p>
         <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Choose the accent for scripted prompts. Read-aloud depends on the local voices installed in your browser or device.</p>
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item => <button key={item.id} className={settings.accent === item.id ? button : secondary} aria-pressed={settings.accent === item.id} onClick={() => patchSettings({ accent: item.id })}>{item.name}</button>)}</div>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Choose a preferred accent for Gemini's voice. Accent reproduction depends on the model.</p>
+        <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
         <div className="mt-2">
-          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.readAloud} onChange={event => patchSettings({ readAloud: event.target.checked })} /> Read scripted prompts aloud</label>
-          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.record} onChange={event => patchSettings({ record: event.target.checked })} /> Record my side when the microphone is available</label>
+          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.readAloud} onChange={e=>patchSettings({readAloud:e.target.checked})} /> Play Gemini's voice aloud</label>
+          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.record} onChange={e=>patchSettings({record:e.target.checked})} /> Save my microphone recording for feedback and playback</label>
         </div>
+        <p className="mt-3 text-sm text-muted">Voice is sent to Gemini during practice. When recording is off, assessments use the actual transcript rather than stored audio. Google's free tier may use inputs and outputs for product improvement.</p>
       </section>
       <section className={panel}>
         <p className={`${eyebrow} flex items-center gap-2`}><Icon name="bell" /> Daily reminder</p>
         <h2 className={`${h2} mt-3`}>Articulation &amp; Flow drills</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">A daily nudge to do your Articulation and Flow drills in Train.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={event => patchSettings({ reminder: event.target.checked, dismissedOn: '', notifiedOn: '' })} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={event => patchSettings({ time: event.target.value || '18:00', dismissedOn: '', notifiedOn: '' })} /></div>
-        {settings.reminder && permission === 'default' && <button className={`${secondary} mt-4`} onClick={() => void notifications()}>Allow notifications</button>}
-        {settings.reminder && (permission === 'denied' || permission === 'unsupported') && <p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
+        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
+        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
+        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
         <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
       </section>
+      </fieldset>
       <section className={panel}>
-        <p className={eyebrow}>On this device</p>
-        <h2 className={`${h2} mt-3`}>Practice data</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Sessions, recordings, tool allowances and settings stay in this browser. They are not uploaded or synced.</p>
-        <button className={`${secondary} mt-4`} onClick={() => { setMessage(''); confirm.current?.showModal() }}>Clear local data</button>
-        {message && <p role="status" className="mt-3 text-sm">{message}</p>}
+        <p className={eyebrow}>Private cloud</p><h2 className={`${h2} mt-3`}>Practice data</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">History, transcripts, opted-in recordings, settings and tool status are saved in your dedicated Supabase workspace. Disconnecting a device never deletes cloud data. Old simulated scores are not imported.</p>
       </section>
     </div>
-    <dialog ref={confirm} aria-labelledby="clear-local-title" onCancel={event => { if (clearing) event.preventDefault() }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-foreground/40">
-      <h2 className={h2} id="clear-local-title">Clear local practice data?</h2><p className="mt-2 text-sm text-muted">This removes your history, recordings, tool status, and settings from this browser.</p>
-      <div className="mt-4 flex flex-wrap gap-2"><button autoFocus className={secondary} disabled={clearing} onClick={() => confirm.current?.close()}>Cancel</button><button className={button} disabled={clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear local data'}</button></div>
-    </dialog>
   </>
 }

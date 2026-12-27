@@ -67,9 +67,9 @@ const tracks = [
 
 const questions = [
   ['Do I need an account?', 'No. Open Studio and start — there is no login anywhere.'],
-  ['What does it cost?', 'Studio is free to try. Practice uses simulated coaching and scores in this standalone version; no API key is required.'],
+  ['What does it cost?', 'Studio uses your own Gemini API key and Supabase project. Free-tier quotas apply; there is no paid model fallback.'],
   ['Does it work on my phone?', 'Yes — open Studio in your phone browser. Audio recording requires microphone permission. Switching away from the tab pauses your session.'],
-  ['How am I scored?', 'This standalone version shows a simulated scorecard for clarity, flow, vocabulary and presence (plus opener, discovery, objections and close for cold calls). It does not score your voice.'],
+  ['How am I scored?', 'Gemini assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
   ['Does Flow feed Train?', 'Yes. If a cold call shows filler words or weak vocabulary, Studio recommends the exact Train drill that targets it.'],
 ]
 

@@ -9,7 +9,7 @@ function NotFound() {
 }
 
 function AccountPreview() {
-  return <main className="mx-auto max-w-lg px-5 py-20"><h1 className="font-display text-4xl font-semibold">Flowt Studio</h1><p className="mt-4 text-muted">This standalone version does not use accounts. You can practice right away; your sessions are stored on this device.</p><Link to="/studio" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-medium text-white">Open Studio</Link></main>
+  return <main className="mx-auto max-w-lg px-5 py-20"><h1 className="font-display text-4xl font-semibold">Flowt Studio</h1><p className="mt-4 text-muted">Flowt is a private personal workspace. Unlock your device in Studio Settings to access your cloud history and Gemini coach.</p><Link to="/studio" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-medium text-white">Open Studio</Link></main>
 }
 
 const router = createBrowserRouter([
