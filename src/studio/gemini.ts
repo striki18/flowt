@@ -18,7 +18,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   let paused=false,closed=false,ready=false,settled=false,ending=false
   let current:Turn|undefined
   let playAt=0
-  let sessionStart=performance.now(), speechMs=0, listeningMs=0, samplePower=0, sampleCount=0, lastSpeech=-1, wasSpeaking=false
+  let sessionStart=performance.now(), speechMs=0, listeningMs=0, samplePower=0, sampleCount=0, lastSpeech=-1, utteranceStart=0, wasSpeaking=false
   const pausesMs:number[]=[]
   const playback=new Set<AudioBufferSourceNode>()
   const url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(ticket.token)
@@ -33,7 +33,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   function caption(speaker:Turn['speaker'],text:string) {
     if(!text.trim())return
     const at=Math.max(0,Math.round(performance.now()-sessionStart))
-    if(current?.speaker!==speaker){current={speaker,text,startMs:at,endMs:at};turns.push(current)}
+    if(current?.speaker!==speaker){current={speaker,text,startMs:speaker==='user'?Math.max(0,Math.round(utteranceStart)):at,endMs:at};turns.push(current)}
     else if(text.startsWith(current.text)){current.text=text;current.endMs=at}
     else if(!current.text.endsWith(text)){current.text+=text;current.endMs=at}
     events.onTurns(snapshot())
@@ -85,7 +85,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
       if(sampleCount>=context.sampleRate/10){
         const speaking=Math.sqrt(samplePower/sampleCount)>0.018
         const now=performance.now()-sessionStart
-        if(speaking){speechMs+=sampleCount/context.sampleRate*1000;if(!wasSpeaking&&lastSpeech>=0){const gap=now-lastSpeech;if(gap>=350&&gap<10000)pausesMs.push(Math.round(gap))}lastSpeech=now}
+        if(speaking){speechMs+=sampleCount/context.sampleRate*1000;if(!wasSpeaking){const gap=lastSpeech<0?Infinity:now-lastSpeech;if(gap>=1500)utteranceStart=now;if(gap>=350&&gap<10000)pausesMs.push(Math.round(gap))}lastSpeech=now}
         wasSpeaking=speaking;samplePower=0;sampleCount=0
       }
       send({realtimeInput:{audio:{data:encode(pcm16(event.data,context.sampleRate)),mimeType:'audio/pcm;rate=16000'}}})

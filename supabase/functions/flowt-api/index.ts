@@ -40,7 +40,7 @@ function settingsOut(s: Json) { return { accent:s.accent, reminder:s.reminder_en
 function resultOut(s: Json) {
   const a = Array.isArray(s.flowt_assessments) ? s.flowt_assessments[0] : s.flowt_assessments
   const scores = a?.flowt_assessment_scores || [], d = a?.details || {}
-  return { id:s.id, config:s.config, finishedAt:Date.parse(s.finished_at), duration:Math.round(s.duration_ms/1000), turns:s.flowt_session_turns?.filter((t:Json)=>t.speaker==='user').length || 0, transcript:(s.flowt_session_turns || []).sort((a:Json,b:Json)=>a.ordinal-b.ordinal).map((t:Json)=>({speaker:t.speaker,text:t.text,...(t.start_ms!=null?{startMs:t.start_ms}:{}),...(t.end_ms!=null?{endMs:t.end_ms}:{})})), recording:!!(Array.isArray(s.flowt_recordings)?s.flowt_recordings.length:s.flowt_recordings), score:{source:'gemini',status:a?.status || 'failed',overall:a?.overall==null?null:Number(a.overall),skills:scores.map((x:Json)=>({name:x.skill_label,value:Number(x.score),evidence:x.evidence,...(d.skillDetail?.[x.skill_label]||{})})),notAssessed:d.notAssessed || [],feedback:a?.feedback || a?.failure_reason || 'Assessment unavailable.',exercise:d.exercise || '',repeated:d.repeated || [],alternatives:d.alternatives || [],quote:d.quote,model:a?.model,audioAnalyzed:!!d.audioAnalyzed,analytics:d.analytics,rubricVersion:a?.rubric_version} }
+  return { id:s.id, config:s.config, finishedAt:Date.parse(s.finished_at), duration:Math.round(s.duration_ms/1000), turns:s.flowt_session_turns?.filter((t:Json)=>t.speaker==='user').length || 0, transcript:(s.flowt_session_turns || []).sort((a:Json,b:Json)=>a.ordinal-b.ordinal).map((t:Json)=>({speaker:t.speaker,text:t.text,...(t.start_ms!=null?{startMs:t.start_ms}:{}),...(t.end_ms!=null?{endMs:t.end_ms}:{})})), recording:!!(Array.isArray(s.flowt_recordings)?s.flowt_recordings.length:s.flowt_recordings), score:{source:'gemini',status:a?.status || 'failed',overall:a?.overall==null?null:Number(a.overall),skills:scores.map((x:Json)=>({name:x.skill_label,value:Number(x.score),evidence:x.evidence,...(d.skillDetail?.[x.skill_label]||{})})),notAssessed:d.notAssessed || [],criteria:d.criteria,feedback:a?.feedback || a?.failure_reason || 'Assessment unavailable.',exercise:d.exercise || '',repeated:d.repeated || [],alternatives:d.alternatives || [],quote:d.quote,model:a?.model,audioAnalyzed:!!d.audioAnalyzed,analytics:d.analytics,rubricVersion:a?.rubric_version} }
 }
 const joinSelect = 'select=*,flowt_assessments(*,flowt_assessment_scores(*)),flowt_recordings(id),flowt_session_turns(ordinal,speaker,text,start_ms,end_ms)'
 async function getResult(w:string,id:string) {
@@ -146,7 +146,7 @@ async function assess(c:Json,turns:Json[],apiKey:string,audio?:Blob,activity?:Js
   const mime=audio?audioMime(audio):''
   const acoustic=!!audio && supportedAudio.has(mime) && audio.size<=maxAudio
   const r=rubric(c,acoustic), dimensions=r.skills, measured=analytics(c,turns,activity,acoustic)
-  const unscored=(status:string,feedback:string)=>({...assessmentUnscored(status,feedback,acoustic),notAssessed:allSkills,analytics:measured})
+  const unscored=(status:string,feedback:string)=>({...assessmentUnscored(status,feedback,acoustic),notAssessed:allSkills,criteria:r.focus,analytics:measured})
   if (wordTokens(utterances).length<5) return unscored('insufficient_evidence','Too little transcribed speech for a reliable assessment. Try the exercise again.')
   if(!dimensions.length)return unscored('insufficient_evidence','This exercise needs a saved microphone recording for its acoustic target. The transcript and measurable counts are saved.')
   const schema={type:'object',properties:{
@@ -169,7 +169,7 @@ async function assess(c:Json,turns:Json[],apiKey:string,audio?:Blob,activity?:Js
     if(!skills.length || !str(raw.feedback,5000))return unscored('insufficient_evidence','Gemini could not produce an evidence-backed score for this attempt.')
     const strings=(x:unknown)=>array(x)?x.filter(v=>str(v,300)).slice(0,12):[]
     const quote=str(raw.quote,500)&&norm(utterances).includes(norm(raw.quote))?raw.quote:undefined
-    return {status:'scored',overall:Math.round(skills.reduce((s,x)=>s+x.value,0)/skills.length*10)/10,skills,notAssessed:allSkills.filter(x=>!skills.some(s=>s.name===x)),analytics:measured,feedback:raw.feedback,exercise:str(raw.exercise,1500)?raw.exercise:'Repeat the drill using the feedback above.',repeated:strings(raw.repeated),alternatives:strings(raw.alternatives),quote,audioAnalyzed:acoustic,model:assessModel}
+    return {status:'scored',overall:Math.round(skills.reduce((s,x)=>s+x.value,0)/skills.length*10)/10,skills,notAssessed:allSkills.filter(x=>!skills.some(s=>s.name===x)),criteria:r.focus,analytics:measured,feedback:raw.feedback,exercise:str(raw.exercise,1500)?raw.exercise:'Repeat the drill using the feedback above.',repeated:strings(raw.repeated),alternatives:strings(raw.alternatives),quote,audioAnalyzed:acoustic,model:assessModel}
   } catch(e) { return unscored('failed',e instanceof HttpError?e.message:'Gemini assessment failed. Your transcript is saved; no score was fabricated.') }
 }
 async function persistResult(w:string,s:Json,turns:Json[],score:Json,duration:number) {
