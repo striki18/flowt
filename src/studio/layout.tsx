@@ -125,7 +125,7 @@ export function StudioLayout() {
         {connected && <Reminder />}
         <Outlet />
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — personal workspace · private cloud storage.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Open Train or Flow and practise.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
       <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
       </nav>

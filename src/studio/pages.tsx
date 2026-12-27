@@ -185,37 +185,36 @@ export function TrackPage() {
 const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' }, { id: 'uk', name: 'UK English' }, { id: 'au', name: 'Australian' }]
 
 export function SettingsPage() {
-  const { workspace: { settings }, connected, connecting, geminiConfigured, connect, patchSettings } = useStudio()
+  const { workspace: { settings }, connected, connect, patchSettings } = useStudio()
   const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission)
-  const [message,setMessage]=useState('')
   const [geminiKey,setGeminiKey]=useState('')
   const [keySaved,setKeySaved]=useState(()=>!!getGeminiKey())
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
   const checkClass='size-4 accent-primary'
   async function notifications() {
     try {if(typeof Notification!=='undefined')setPermission(await Notification.requestPermission())}
-    catch{setMessage('This browser couldn’t open a notification prompt.')}
+    catch{/* Browser notification permission unavailable. */}
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
-        <h2 className={h2}>Connection</h2>
-        <p className="mt-3 text-sm text-muted">{connecting?'Loading your workspace…':connected?'Supabase connected':message||'Could not load your workspace.'} {connected && (geminiConfigured?'Gemini configured':'Gemini key needed')}</p>
-        <button className={`${secondary} mt-4`} disabled={connecting} onClick={()=>void connect()}>{connecting?'Refreshing…':'Refresh connection'}</button>
+        <p className={eyebrow}>Gemini key</p>
+        <h2 className={`${h2} mt-3`}>Your free Gemini key</h2>
+        <p className="mt-1 text-sm text-muted">Use your own free key from Google AI Studio. Saved on this device.</p>
+        {keySaved&&<div className="mt-4 flex flex-wrap items-center gap-3"><span className="text-sm">Key saved — ending in {getGeminiKey().slice(-4)}</span><button type="button" className={secondary} onClick={()=>{saveGeminiKey('');setKeySaved(false);setGeminiKey('');void connect()}}>Remove</button></div>}
+        <form className="mt-4 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();saveGeminiKey(geminiKey.trim());setKeySaved(true);setGeminiKey('');void connect()}}>
+          <input aria-label="Gemini API key" className={`${textField} min-w-0 flex-1`} type="password" autoComplete="off" spellCheck={false} placeholder="Paste Gemini API key" value={geminiKey} onChange={e=>setGeminiKey(e.target.value)} />
+          <button className={button} disabled={!geminiKey.trim()} type="submit">{keySaved?'Replace key':'Save key'}</button>
+        </form>
+        <p className="mt-3 text-xs text-muted">Get a free key at aistudio.google.com/apikey.</p>
       </section>
-      <section className={panel}><h2 className={h2}>Gemini API key</h2><p className="mt-2 text-sm text-muted">Save your Google AI Studio key on this device. It stays in this browser and is sent to Flowt’s Supabase backend when you practise. Anyone using this browser can use it.</p><form className="mt-4 flex flex-col gap-3" onSubmit={e=>{e.preventDefault();saveGeminiKey(geminiKey.trim());setKeySaved(true);setGeminiKey('');void connect()}}><label className="text-sm font-medium" htmlFor="gemini-key">Your Gemini key</label><input id="gemini-key" className={textField} type="password" autoComplete="off" spellCheck={false} placeholder={keySaved?'Key saved on this device':'Paste your key'} value={geminiKey} onChange={e=>setGeminiKey(e.target.value)} /><div className="flex flex-wrap gap-2"><button className={button} disabled={!geminiKey.trim()} type="submit">Save key</button>{keySaved&&<button className={secondary} type="button" onClick={()=>{saveGeminiKey('');setKeySaved(false);setGeminiKey('');void connect()}}>Remove saved key</button>}</div></form></section>
       <fieldset disabled={!connected} className="space-y-5 disabled:opacity-60">
       <section className={panel}>
-        <p className={eyebrow}>Voice preferences</p>
+        <p className={eyebrow}>Voice accent</p>
         <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Choose a preferred accent for Gemini's voice. Accent reproduction depends on the model.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Pick the accent the AI speaks with in every Train drill and Flow call.</p>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
-        <div className="mt-2">
-          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.readAloud} onChange={e=>patchSettings({readAloud:e.target.checked})} /> Play Gemini's voice aloud</label>
-          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.record} onChange={e=>patchSettings({record:e.target.checked})} /> Save my microphone recording for feedback and playback</label>
-        </div>
-        <p className="mt-3 text-sm text-muted">Voice is sent to Gemini during practice. When recording is off, assessments use the actual transcript rather than stored audio. Google's free tier may use inputs and outputs for product improvement.</p>
       </section>
       <section className={panel}>
         <p className={`${eyebrow} flex items-center gap-2`}><Icon name="bell" /> Daily reminder</p>
@@ -227,10 +226,6 @@ export function SettingsPage() {
         <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
       </section>
       </fieldset>
-      <section className={panel}>
-        <p className={eyebrow}>Private cloud</p><h2 className={`${h2} mt-3`}>Practice data</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">History, transcripts, opted-in recordings, settings and tool status are saved in your dedicated Supabase workspace. Disconnecting a device never deletes cloud data. Old simulated scores are not imported.</p>
-      </section>
     </div>
   </>
 }
