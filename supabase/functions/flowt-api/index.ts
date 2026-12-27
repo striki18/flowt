@@ -49,7 +49,7 @@ async function getResult(w:string,id:string) {
 function validateConfig(c: Json) {
   requireValue(c && ['train','flow'].includes(c.track) && str(c.itemId,100) && str(c.title,200) && str(c.subtitle,300) && str(c.other,100) && str(c.context,4000),'Invalid exercise configuration.')
   requireValue(array(c.prompts) && c.prompts.length>0 && c.prompts.length<=10 && c.prompts.every((p:unknown)=>str(p,1000)),'Invalid exercise prompts.')
-  requireValue(c.track==='train' ? !c.mode && !c.scenarioId : ['call','opener','objection'].includes(c.mode) && (c.mode==='call'?str(c.scenarioId,100):!c.scenarioId),'Invalid session mode or scenario.')
+  requireValue(c.track==='train' ? !c.mode && !c.scenarioId : ['call','opener','objection'].includes(c.mode) && str(c.scenarioId,100),'Invalid session mode or scenario.')
   return {track:c.track,itemId:c.itemId,title:c.title,subtitle:c.subtitle,other:c.other,context:c.context,prompts:c.prompts,...(c.track==='flow'?{mode:c.mode,...(c.scenarioId?{scenarioId:c.scenarioId}:{})}:{})}
 }
 function instructions(c: Json, accent:string) {

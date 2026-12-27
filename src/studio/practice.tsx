@@ -270,9 +270,9 @@ export function PracticePage({ track }: { track: Track }) {
   }
   function begin() {
     const config: SessionConfig = isFlow ? {
-      track, mode: mode.id, scenarioId: mode.id === 'call' ? scenario.id : undefined, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Pushback: ${buyer.pushback}. ${mode.id === 'call' ? scenario.brief : mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name}${mode.id === 'call' ? ` · ${scenario.title}` : ''}`, other: buyer.name,
-      prompts: mode.id === 'opener' ? [`${buyer.name} speaking. You have thirty seconds.`, `${buyer.pushback} Try the opener again with a narrower point.`, 'One last try: start with the reason for calling, then ask one question.']
-        : mode.id === 'objection' ? [buyer.pushback, 'I don’t have time to make this a priority. Why now?', 'Send me something instead. What exactly would you send?']
+      track, mode: mode.id, scenarioId: scenario.id, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
+      prompts: mode.id === 'opener' ? [`${buyer.name} speaking. ${scenario.brief} You have thirty seconds.`, `${buyer.pushback} Try the opener again with a narrower point.`, 'One last try: start with the reason for calling, then ask one question.']
+        : mode.id === 'objection' ? [`${scenario.brief} ${buyer.pushback}`, 'I don’t have time to make this a priority. Why now?', 'Send me something instead. What exactly would you send?']
           : [`${buyer.name} speaking. ${scenario.id === 'no-show' ? 'Sorry I missed you earlier. What did you want to cover?' : 'I have a minute. What’s this about?'}`, buyer.pushback, 'What would you need to know about how we work today?', 'What exactly are you asking me to do next?'],
     } : {
       track, context: `${drill.tagline} Exercise: ${drill.prompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: 'Coach',
@@ -290,8 +290,8 @@ export function PracticePage({ track }: { track: Track }) {
       {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {!active && <section className={panel}>
         {isFlow ? <>
-          <p className={eyebrow}>Step {Math.min(flowStep+1,mode.id==='call'?4:3)} of {mode.id==='call'?4:3}</p>
-          {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>old===3&&mode.id!=='call'?1:Math.max(0,old-1))}>Back</button>}
+          <p className={eyebrow}>Step {flowStep+1} of 4</p>
+          {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
@@ -300,18 +300,18 @@ export function PracticePage({ track }: { track: Track }) {
             <h2 className={`${h2} mt-4`}>Pick your buyer</h2>
             <p className="mt-1 text-sm text-muted">Who would you like to practise with?</p>
             <label className="sr-only" htmlFor="flow-buyer">Buyer</label>
-            <select id="flow-buyer" className={`${textField} mt-3 w-full font-medium`} value={buyer.id} onChange={e=>{choose('buyer',e.target.value);setFlowStep(mode.id==='call'?2:3)}}>{buyers.map(item=><option key={item.id} value={item.id}>{item.name} — {item.role}</option>)}</select>
+            <select id="flow-buyer" className={`${textField} mt-3 w-full font-medium`} value={buyer.id} onChange={e=>{choose('buyer',e.target.value);setFlowStep(2)}}>{buyers.map(item=><option key={item.id} value={item.id}>{item.name} — {item.role}</option>)}</select>
             <div className="mt-3 rounded-xl border border-border bg-background p-3"><p className="font-semibold">{buyer.name}</p><p className="text-sm text-muted">{buyer.role} · {buyer.company}</p><p className="mt-2 text-sm text-muted">{buyer.tagline}</p></div>
-            <button type="button" className={`${button} mt-3`} onClick={()=>setFlowStep(mode.id==='call'?2:3)}>Continue</button>
+            <button type="button" className={`${button} mt-3`} onClick={()=>setFlowStep(2)}>Continue</button>
           </>}
-          {flowStep===2&&mode.id==='call'&&<>
+          {flowStep===2&&<>
             <h2 className={`${h2} mt-4`}>Pick a scenario</h2>
             <p className="mt-1 text-sm text-muted">{buyer.name} · {buyer.scenarios.length} situations</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">{buyer.scenarios.map(item=><Choice key={item.id} active={scenario.id===item.id} disabled={active} title={item.title} detail={item.brief} onClick={()=>{choose('scenario',item.id);setFlowStep(3)}} />)}</div>
           </>}
           {flowStep===3&&<>
             <h2 className={`${h2} mt-4`}>Ready to practise</h2>
-            <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name}{mode.id==='call'?` · ${scenario.title}`:''}</p>
+            <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name} · {scenario.title}</p>
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
         </> : <>
@@ -332,7 +332,7 @@ export function PracticePage({ track }: { track: Track }) {
     </div>
     {!active && (!isFlow || flowStep===3) && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{isFlow?buyer.name:drill.name}</p><p className="mt-0.5 truncate text-xs text-muted">{isFlow?(mode.id==='call'?scenario.title:mode.name):categories.find(c=>c.id===drill.category)?.name}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{isFlow?buyer.name:drill.name}</p><p className="mt-0.5 truncate text-xs text-muted">{isFlow?scenario.title:categories.find(c=>c.id===drill.category)?.name}</p></div>
         <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>
       </div>
     </div>}
