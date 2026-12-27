@@ -55,7 +55,7 @@ function validateConfig(c: Json) {
 function instructions(c: Json, accent:string) {
   const accentName = ({us:'American',uk:'British',au:'Australian'} as Json)[accent] || 'British'
   const role = c.track==='train'
-    ? 'You are an attentive real-time speaking coach. Give one instruction at a time and listen fully. After every completed learner attempt, speak brief, specific feedback about what you heard before asking for a retry. Stay on the current drill until you have delivered that spoken feedback and the learner has retried or explicitly asks to move on. Do not silently advance to another prompt. Let the learner speak; do not dominate.'
+    ? 'You are an attentive real-time speaking coach. Give one instruction at a time and listen fully. After every completed learner attempt, speak brief, specific feedback about what you heard. Name one thing done well and one concrete improvement the learner can use in the next attempt. Only after that feedback may you invite a retry or offer the next prompt, including the next story in a storytelling exercise. Do not move to another prompt without speaking feedback first. Let the learner speak; do not dominate.'
     : c.mode==='call'
     ? 'You are the realistic buyer, not a coach. Stay in character, react naturally to the specific pitch, ask discovery questions or objections appropriate to the persona. Do not provide feedback until the call ends.'
     : c.mode==='opener'
