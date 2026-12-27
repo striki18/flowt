@@ -23,6 +23,7 @@ export function NotesPage() {
   const [busy,setBusy]=useState(false)
   const recorder=useRef<MediaRecorder|null>(null)
   const stream=useRef<MediaStream|null>(null)
+  const pendingAudio=useRef<Blob|null>(null)
   const active=notes.find(n=>n.id===selected)
   useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(notes))}catch{setStatus('Storage is unavailable. Keep this page open until you can copy your notes.')}},[notes])
   useEffect(()=>()=>{if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop())},[])
@@ -34,9 +35,20 @@ export function NotesPage() {
     setNotes(old=>[note,...old]);setSelected(note.id)
     return note.id
   }
+  async function transcribe(audio:Blob) {
+    setBusy(true);setStatus('Transcribing…')
+    try{
+      const result=await cloud.transcribeNote(audio)
+      const id=selected||create()
+      setNotes(old=>old.map(n=>n.id===id?{...n,body:[n.body.trim(),result.text].filter(Boolean).join('\n\n'),updatedAt:Date.now()}:n))
+      pendingAudio.current=null;setStatus('Transcribed and saved on this device.')
+    }catch(e){setStatus((e instanceof Error?e.message:'Could not transcribe.')+' Your recording is still here; tap Retry transcription.')}
+    finally{setBusy(false)}
+  }
   async function startVoice() {
     if(recording||busy)return
     try{
+      if(!getGeminiKey())throw new Error('Save your Gemini key in Settings before dictating. Typed notes still work.')
       if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')throw new Error('Microphone recording is unavailable in this browser.')
       const mic=await navigator.mediaDevices.getUserMedia({audio:true})
       const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))
@@ -48,14 +60,8 @@ export function NotesPage() {
         const audio=new Blob(parts,{type:media.mimeType})
         if(!audio.size)return
         if(audio.size>8_000_000){setStatus('This note is too long. Please dictate it in shorter parts.');return}
-        setBusy(true);setStatus('Transcribing…')
-        try{
-          const result=await cloud.transcribeNote(audio)
-          const id=selected||create()
-          setNotes(old=>old.map(n=>n.id===id?{...n,body:[n.body.trim(),result.text].filter(Boolean).join('\n\n'),updatedAt:Date.now()}:n))
-          setStatus('Transcribed and saved on this device.')
-        }catch(e){setStatus(e instanceof Error?e.message:'Could not transcribe. Please try again.')}
-        finally{setBusy(false)}
+        pendingAudio.current=audio
+        await transcribe(audio)
       }
       media.onerror=()=>setStatus('Recording failed. Please try again.')
       media.start(1000);stream.current=mic;recorder.current=media;setRecording(true);setStatus('Listening… Tap Stop when you are done.')
@@ -67,7 +73,7 @@ export function NotesPage() {
     <div className="flex items-center justify-between gap-3"><div><p className={eyebrow}>Your notes</p><h1 className="mt-1 font-display text-3xl font-semibold">Take notes</h1></div><Link className={secondary} to="/studio/train">Practice <Icon name="arrow" /></Link></div>
     <section className={panel}>
       <p className="text-sm text-muted">Speak first, or type. Notes save automatically on this device under the category you choose.</p>
-      <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={recording?stopVoice:()=>void startVoice()}><Icon name="mic" />{recording?'Stop and save voice note':busy?'Transcribing…':'Speak a note'}</button><button type="button" className={secondary} onClick={()=>{create();setStatus('New note ready. Start speaking or type below.')}}>New note</button></div>
+      <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={recording?stopVoice:()=>void startVoice()}><Icon name="mic" />{recording?'Stop and save voice note':busy?'Transcribing…':'Speak a note'}</button>{pendingAudio.current&&!busy&&<button type="button" className={secondary} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Retry transcription</button>}<button type="button" className={secondary} onClick={()=>{create();setStatus('New note ready. Start speaking or type below.')}}>New note</button></div>
       <p className="mt-3 text-sm text-muted" role="status">{status}</p>
       {!getGeminiKey()&&<p className="mt-2 text-sm">Voice transcription uses your saved Gemini key. <Link className="text-primary underline" to="/studio/settings">Add it in Settings</Link>. Typed notes work without a key.</p>}
     </section>
