@@ -93,6 +93,8 @@ function usePractice() {
   const transcript = useRef<Turn[]>([])
   const pendingSave = useRef<PendingSave | null>(null)
   const pending = useRef(0)
+  const elapsed = useRef(0)
+  const liveSince = useRef(0)
   const wake = useRef<Wake | null>(null)
   const blocker = useBlocker(run !== null)
   const runPanel = useRef<HTMLElement>(null)
@@ -111,19 +113,20 @@ function usePractice() {
   }
   function abandon() { const id=sessionId.current;sessionId.current='';if(id)void cloud.abandon(id).catch(()=>{}) }
   const discard = () => {
-    pending.current++;cleanup();abandon();pendingSave.current=null;setRun(null);setRecording(false);setTurns([])
+    pending.current++;cleanup();abandon();pendingSave.current=null;elapsed.current=0;liveSince.current=0;setRun(null);setRecording(false);setTurns([])
   }
   useEffect(() => () => { pending.current++;cleanup();abandon() }, [])
   useEffect(() => { if (run?.status === 'starting') runPanel.current?.focus() }, [run?.status])
   useEffect(() => { if (result) scorePanel.current?.focus() }, [result])
   const pause = useCallback(() => {
+    if(liveSince.current){elapsed.current+=Date.now()-liveSince.current;liveSince.current=0}
     try { if (recorder.current?.media.state === 'recording') recorder.current.media.pause() } catch {}
     voice.current?.pause();releaseWake()
     setRun(old => old?.status === 'live' ? { ...old, status: 'paused' } : old)
   }, [])
   useEffect(() => {
     if (run?.status !== 'live') return
-    const interval=window.setInterval(()=>setRun(old=>old?.status==='live'?{...old,duration:Math.min(1200,old.duration+1)}:old),1000)
+    const interval=window.setInterval(()=>setRun(old=>old?.status==='live'?{...old,duration:Math.min(1200,Math.floor((elapsed.current+Date.now()-liveSince.current)/1000))}:old),1000)
     let active=true
     void navigator.wakeLock?.request('screen').then(lock=>{if(active)wake.current=lock;else void lock.release().catch(()=>{})}).catch(()=>{})
     return ()=>{active=false;releaseWake();clearInterval(interval)}
@@ -139,6 +142,7 @@ function usePractice() {
 
   async function start(config:SessionConfig) {
     const request=++pending.current
+    elapsed.current=0;liveSince.current=0
     setResult(null);setMessage('');setRecording(false);setShowCaptions(true);setTurns([]);transcript.current=[]
     setRun({config,status:'starting',duration:0})
     let mic:MediaStream|undefined
@@ -167,7 +171,7 @@ function usePractice() {
         onError:error=>{if(request===pending.current)setMessage(error.message)},
       })
       if(request!==pending.current){connection.close();return}
-      voice.current=connection;setRun(old=>old?{...old,status:'live'}:old)
+       voice.current=connection;liveSince.current=Date.now();setRun(old=>old?{...old,status:'live'}:old)
     }catch(e){
       mic?.getTracks().forEach(t=>t.stop())
       if(ticketId)void cloud.abandon(ticketId).catch(()=>{})
@@ -177,7 +181,7 @@ function usePractice() {
   function resume() {
     if(run?.duration===1200)return
     if(recorder.current?.media.state==='paused')recorder.current.media.resume()
-    voice.current?.resume();setRun(old=>old?.status==='paused'?{...old,status:'live'}:old)
+    voice.current?.resume();liveSince.current=Date.now();setRun(old=>old?.status==='paused'?{...old,status:'live'}:old)
   }
   async function save() {
     const data=pendingSave.current;if(!data)return
@@ -193,6 +197,7 @@ function usePractice() {
   }
   async function finish() {
     if(!run || !['live','paused'].includes(run.status))return
+    if(liveSince.current){elapsed.current+=Date.now()-liveSince.current;liveSince.current=0}
     setRun({...run,status:'finishing'});releaseWake()
     const request=pending.current,active=stopRecorder(),id=sessionId.current
     let actualTurns=transcript.current
@@ -202,7 +207,7 @@ function usePractice() {
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
-    pendingSave.current={id,duration:run.duration,turns:actualTurns,audio,activity};await save()
+    pendingSave.current={id,duration:Math.min(1200,Math.floor(elapsed.current/1000)),turns:actualTurns,audio,activity};await save()
   }
   return {run,result,message,start,pause,resume,finish,discard,save,turns,recording,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
 }
