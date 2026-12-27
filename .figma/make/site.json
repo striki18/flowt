@@ -1,0 +1,10 @@
+{
+  "description": "Recreates websites from a provided URL, helping users quickly create a familiar design and experience for their own projects.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

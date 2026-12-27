@@ -1,0 +1,249 @@
+import { useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { tools } from './catalog'
+import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
+import { recommend, Scorecard, textField } from './practice'
+import { browserRecordings, emptyWorkspace, type Accent, type Result, type Track } from './services'
+
+const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
+const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
+const displayScore = (value: number, count: number) => count ? value.toFixed(1) : '—'
+
+export function ToolsPage() {
+  const { workspace, update } = useStudio()
+  const month = dateKey(new Date()).slice(0, 7)
+  const used = (item: typeof tools[number]) => item.monthly ? workspace.used[item.id] === month : Boolean(workspace.used[item.id])
+  const available = tools.filter(item => !used(item))
+  const next = available[0]
+  function toggle(item: typeof tools[number]) {
+    update(old => {
+      const entries = { ...old.used }
+      if (item.monthly ? entries[item.id] === month : entries[item.id]) delete entries[item.id]
+      else entries[item.id] = month
+      return { ...old, used: entries }
+    })
+  }
+  return <>
+    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Every free tool with its allowance. When one runs out, mark it used and the hub points you to the next one." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
+    <section className={panel}>
+      <p className={`${eyebrow} flex items-center gap-2`}><Icon name="phone" /> Next up</p>
+      <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight">{next ? next.name : 'Free minutes are used up'}</h2>
+      {next ? <>
+        <p className="mt-1 text-sm text-muted">{next.allowance} · {next.monthly ? 'resets every month' : 'one-time free allowance'}</p>
+        <p className="mt-3 text-sm leading-relaxed text-muted">{next.note}</p>
+        <a className={`${button} mt-5`} href={next.url} target="_blank" rel="noopener noreferrer">Open {next.name} <Icon name="arrow" /></a>
+      </> : <p className="mt-2 text-sm text-muted">Restore a tool, or start a practice session in Flow.</p>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted" role="status">{available.length} of {tools.length} tools available</p><button className={secondary} disabled={available.length === tools.length} onClick={() => update(old => ({ ...old, used: {} }))}>Restore all tools</button></div>
+    </section>
+    <section className="mt-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>All free tools</h2><p className="text-sm text-muted">Allowances change — check each tool’s page</p></div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {tools.map(item => <article className={`${panel} flex flex-col`} key={item.id}>
+          <div className="flex items-start justify-between gap-2"><h3 className={h2}>{item.name}</h3><span className={badge}>{used(item) ? 'Used up' : 'Available'}</span></div>
+          <p className="mt-2 text-sm font-medium">{item.allowance}</p>
+          <p className="mt-1 text-sm text-muted">{item.monthly ? 'Monthly reset' : 'One-time allowance'}</p>
+          <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{item.note}</p>
+          <div className="mt-4 flex flex-wrap gap-2"><a className={secondary} href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.name} in a new tab`}>Open <span aria-hidden="true">↗</span></a><button className={secondary} aria-label={`${used(item) ? 'Restore' : 'Mark used'} ${item.name}`} onClick={() => toggle(item)}>{used(item) ? 'Restore' : 'Mark used up'}</button></div>
+        </article>)}
+      </div>
+    </section>
+  </>
+}
+
+function weekStart(date: Date) { return daysFrom(date, -((date.getDay() + 6) % 7)) }
+
+function streaks(sessions: Result[], today: Date) {
+  const dateFor = (result: Result) => new Date(result.finishedAt)
+  const activeDays = new Set(sessions.map(result => dateKey(dateFor(result))))
+  const activeWeeks = new Set(sessions.map(result => dateKey(weekStart(dateFor(result)))))
+  let daily = 0, weekly = 0, best = 0, current = 0, last: Date | undefined
+  let cursor = activeDays.has(dateKey(today)) ? today : daysFrom(today, -1)
+  while (activeDays.has(dateKey(cursor))) { daily++; cursor = daysFrom(cursor, -1) }
+  cursor = weekStart(today)
+  if (!activeWeeks.has(dateKey(cursor))) cursor = daysFrom(cursor, -7)
+  while (activeWeeks.has(dateKey(cursor))) { weekly++; cursor = daysFrom(cursor, -7) }
+  for (const day of [...activeDays].sort()) {
+    current = last && dateKey(daysFrom(last, 1)) === day ? current + 1 : 1
+    best = Math.max(best, current)
+    last = new Date(`${day}T12:00:00`)
+  }
+  const week = dateKey(weekStart(today))
+  return { daily, weekly, best, thisWeek: sessions.filter(result => dateKey(weekStart(dateFor(result))) === week).length, practised: activeDays.has(dateKey(today)) }
+}
+
+type Range = 'day' | 'week' | 'month'
+const ranges: { id: Range; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Month' }]
+const trackName = (track: Track) => track === 'flow' ? 'Flow' : 'Train'
+const trackClass = (track: Track) => track === 'flow' ? 'bg-primary' : 'bg-[#a66823]'
+
+function periods(sessions: Result[], range: Range, today: Date) {
+  const formatter = new Intl.DateTimeFormat(undefined, range === 'month' ? { month: 'short' } : { month: 'short', day: 'numeric' })
+  const bucket = (date: Date) => range === 'week' ? dateKey(weekStart(date)) : range === 'month' ? dateKey(date).slice(0, 7) : dateKey(date)
+  return Array.from({ length: 7 }, (_, i) => {
+    const offset = i - 6
+    const date = range === 'month' ? new Date(today.getFullYear(), today.getMonth() + offset, 1) : range === 'week' ? daysFrom(weekStart(today), offset * 7) : daysFrom(today, offset)
+    const key = bucket(date)
+    return { key, label: formatter.format(date), sessions: sessions.filter(item => bucket(new Date(item.finishedAt)) === key) }
+  })
+}
+
+function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?: Track }) {
+  const tracks: Track[] = track ? [track] : ['flow', 'train']
+  const values = data.map(period => ({
+    ...period, data: tracks.map(kind => {
+      const list = period.sessions.filter(item => item.config.track === kind)
+      return { kind, count: list.length, value: track ? average(list.map(item => item.score.overall)) : list.length }
+    }),
+  }))
+  const max = track ? 10 : Math.max(1, ...values.flatMap(item => item.data.map(entry => entry.value)))
+  return <figure className="mt-3">
+    <div className="grid grid-cols-7 gap-1" aria-hidden="true">{values.map(item => <div key={item.key} className="min-w-0 text-center">
+      <div className="flex h-24 items-end justify-center gap-0.5 rounded-t bg-background">{item.data.map(entry => <span key={entry.kind} className={`w-2.5 rounded-t ${trackClass(entry.kind)} ${entry.value ? '' : 'opacity-20'}`} style={{ height: `${entry.value ? entry.value / max * 100 : 2}%` }} />)}</div>
+      <span className="mt-1 block text-xs leading-tight text-muted">{item.label}</span>
+    </div>)}</div>
+    <figcaption className="sr-only">{values.map(item => `${item.label}: ${item.data.map(entry => `${trackName(entry.kind)} ${track ? entry.count ? `${entry.value.toFixed(1)} out of 10` : 'no scores' : `${entry.value} sessions`}`).join(', ')}`).join('; ')}</figcaption>
+  </figure>
+}
+
+function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
+  const relevant = sessions.filter(item => item.config.track === track)
+  const skills = relevant[0]?.score.skills.map(item => item.name) ?? []
+  return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
+    {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
+      const values = relevant.flatMap(item => item.score.skills.filter(entry => entry.name === skill).map(entry => entry.value))
+      const mean = average(values)
+      return <div key={skill} className="grid grid-cols-[minmax(5rem,1fr)_2fr_auto] items-center gap-2 text-sm"><dt>{skill}</dt><dd className="contents"><span className="h-2 rounded-full bg-secondary" aria-hidden="true"><span className={`block h-full rounded-full ${trackClass(track)}`} style={{ width: `${mean * 10}%` }} /></span><span className="tabular-nums text-muted">{displayScore(mean, values.length)} / 10</span></dd></div>
+    })}</dl>}
+  </div>
+}
+
+export function TrackPage() {
+  const { workspace } = useStudio()
+  const [range, setRange] = useState<Range>('day')
+  const [filter, setFilter] = useState<Track | 'all'>('all')
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const today = new Date()
+  const sessions = workspace.sessions
+  const latest = sessions[0]
+  const { drill, weakest } = recommend(latest)
+  const streak = streaks(sessions, today)
+  const sevenDays = periods(sessions, 'day', today)
+  const trend = periods(sessions, range, today)
+  const history = sessions.filter(item => filter === 'all' || item.config.track === filter)
+  const metrics = [
+    ['Daily streak', `${streak.daily} ${streak.daily === 1 ? 'day' : 'days'}`],
+    ['Weekly streak', `${streak.weekly} ${streak.weekly === 1 ? 'week' : 'weeks'}`],
+    ['This week', `${streak.thisWeek} ${streak.thisWeek === 1 ? 'session' : 'sessions'}`],
+    ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
+  ]
+  return <>
+    <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. All shown scores are simulated." />
+    <div className="space-y-5">
+      <section className={panel}>
+        <p className={eyebrow}>Recommended next practice</p>
+        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Train: ${drill.name}` : 'Start with a Flow call'}</h2>
+        <p className="mt-2 text-sm text-muted">{weakest ? `Your last simulated assessment put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>
+        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
+      </section>
+      <section className={panel}>
+        <h2 className={h2}>Practice streaks</h2>
+        <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Train drill or Flow call to keep your streak going.'}</p>
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(([label, value]) => <div className="rounded-xl border border-border bg-background p-3" key={label}><dt className="text-sm text-muted">{label}</dt><dd className="mt-1 font-display text-xl font-semibold">{value}</dd></div>)}</dl>
+      </section>
+      <section className={panel}>
+        <h2 className={h2}>Activity</h2><p className="mt-1 text-sm text-muted">Sessions per day · last 7 days</p>
+        <ol className="mt-4 grid grid-cols-7 gap-1.5">{sevenDays.map(item => <li key={item.key} className={`rounded-lg border p-1.5 text-center sm:p-3 ${item.sessions.length ? 'border-primary/40 bg-accent' : 'border-border bg-background'}`}><span className="block text-xs leading-tight text-muted">{item.label}</span><span className="mt-1 block text-sm font-semibold" aria-label={`${item.sessions.length} sessions`}>{item.sessions.length}</span></li>)}</ol>
+      </section>
+      <section className={panel}>
+        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Flow and Train measure different abilities. Compare each track on its own 10-point scale.</p>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
+      </section>
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Flow vs Train</p></div>
+          <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
+        <TrendChart data={trend} />
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average overall (own scale)</h3><TrendChart data={trend} track={track} /></div>)}</div>
+      </section>
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Flow</option><option value="train">Train</option></select></label></div>
+        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Flow call or a Train drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
+          {history.map(item => <li key={item.id} className="py-3">
+            <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
+              <span><span className="block text-sm font-semibold">{item.config.title}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
+              <span className={badge}>{item.score.overall.toFixed(1)} / 10 · Simulated {expanded === item.id ? '−' : '+'}</span>
+            </button>
+            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={sessions.find(old => old.finishedAt < item.finishedAt && old.config.track === item.config.track && old.config.itemId === item.config.itemId)} /></div>}
+          </li>)}
+        </ul>}
+      </section>
+    </div>
+  </>
+}
+
+const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' }, { id: 'uk', name: 'UK English' }, { id: 'au', name: 'Australian' }]
+
+export function SettingsPage() {
+  const { workspace: { settings }, update, patchSettings } = useStudio()
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
+  const [message, setMessage] = useState('')
+  const confirm = useRef<HTMLDialogElement>(null)
+  const [clearing, setClearing] = useState(false)
+  const toggleClass = 'flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
+  const checkClass = 'size-4 accent-primary'
+  async function clear() {
+    setClearing(true)
+    try {
+      await browserRecordings.clear()
+      update(emptyWorkspace)
+      setMessage('Local practice data was cleared.')
+    } catch { setMessage('Could not clear your recordings. No workspace data was changed.') }
+    finally { setClearing(false); confirm.current?.close() }
+  }
+  async function notifications() {
+    try { if (typeof Notification !== 'undefined') setPermission(await Notification.requestPermission()) }
+    catch { setMessage('This browser couldn’t open a notification prompt.') }
+  }
+  return <>
+    <PageTitle label="Settings" title="Settings" />
+    <div className="max-w-2xl space-y-5">
+      <section className={panel}>
+        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="key" /> Gemini key</p>
+        <h2 className={`${h2} mt-3`}>Voice service</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Live Gemini is not connected. Studio uses scripted responses and simulated scores, so there is no key to enter or save.</p>
+        <span className={`${badge} mt-4`}>Simulation mode</span>
+      </section>
+      <section className={panel}>
+        <p className={eyebrow}>Voice preferences</p>
+        <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Choose the accent for scripted prompts. Read-aloud depends on the local voices installed in your browser or device.</p>
+        <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item => <button key={item.id} className={settings.accent === item.id ? button : secondary} aria-pressed={settings.accent === item.id} onClick={() => patchSettings({ accent: item.id })}>{item.name}</button>)}</div>
+        <div className="mt-2">
+          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.readAloud} onChange={event => patchSettings({ readAloud: event.target.checked })} /> Read scripted prompts aloud</label>
+          <label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.record} onChange={event => patchSettings({ record: event.target.checked })} /> Record my side when the microphone is available</label>
+        </div>
+      </section>
+      <section className={panel}>
+        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="bell" /> Daily reminder</p>
+        <h2 className={`${h2} mt-3`}>Articulation &amp; Flow drills</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">A daily nudge to do your Articulation and Flow drills in Train.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={event => patchSettings({ reminder: event.target.checked, dismissedOn: '', notifiedOn: '' })} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={event => patchSettings({ time: event.target.value || '18:00', dismissedOn: '', notifiedOn: '' })} /></div>
+        {settings.reminder && permission === 'default' && <button className={`${secondary} mt-4`} onClick={() => void notifications()}>Allow notifications</button>}
+        {settings.reminder && (permission === 'denied' || permission === 'unsupported') && <p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
+        <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
+      </section>
+      <section className={panel}>
+        <p className={eyebrow}>On this device</p>
+        <h2 className={`${h2} mt-3`}>Practice data</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Sessions, recordings, tool allowances and settings stay in this browser. They are not uploaded or synced.</p>
+        <button className={`${secondary} mt-4`} onClick={() => { setMessage(''); confirm.current?.showModal() }}>Clear local data</button>
+        {message && <p role="status" className="mt-3 text-sm">{message}</p>}
+      </section>
+    </div>
+    <dialog ref={confirm} aria-labelledby="clear-local-title" onCancel={event => { if (clearing) event.preventDefault() }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-foreground/40">
+      <h2 className={h2} id="clear-local-title">Clear local practice data?</h2><p className="mt-2 text-sm text-muted">This removes your history, recordings, tool status, and settings from this browser.</p>
+      <div className="mt-4 flex flex-wrap gap-2"><button autoFocus className={secondary} disabled={clearing} onClick={() => confirm.current?.close()}>Cancel</button><button className={button} disabled={clearing} onClick={() => void clear()}>{clearing ? 'Clearing…' : 'Clear local data'}</button></div>
+    </dialog>
+  </>
+}
