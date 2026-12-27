@@ -7,7 +7,7 @@ import { cloud, type Result, type SessionConfig, type Track, type Turn } from '.
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 const selection = (active: boolean) => `rounded-xl border transition-colors ${active ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'}`
-export const textField = 'min-h-11 rounded-xl border border-input bg-card px-3 py-2 text-sm'
+export const textField = 'min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-base md:text-sm'
 
 export function RecordingPlayer({ id }: { id: string }) {
   const [url, setUrl] = useState('')
@@ -50,7 +50,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
       <div className="text-right"><p className="font-display text-3xl font-semibold tabular-nums">{score.overall === null ? '—' : score.overall.toFixed(1)}{score.overall !== null && <span className="text-lg text-muted"> / 10</span>}</p>{change !== undefined && <p className="text-sm text-muted">Change: {change > 0 ? '+' : ''}{change.toFixed(1)}</p>}</div>
     </div>
     <p className="mt-4 text-sm text-muted">{score.status === 'scored' ? (score.audioAnalyzed ? 'Based on the actual transcript and microphone recording. Only observed skills are scored.' : 'Transcript-based assessment. Acoustic delivery and vocal presence are not scored without audio.') : 'No score was fabricated. This attempt remains in your history.'}</p>
-    {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
+    {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 break-words text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
     <p className="mt-4 text-sm">{score.feedback}</p>
     {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
@@ -59,8 +59,8 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
       {score.alternatives?.length ? <p><strong>Alternatives:</strong> {score.alternatives.join('; ')}</p> : null}
       <p><strong>Practise this:</strong> {score.exercise}</p>
     </div></details>}
-    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}><strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
-    <div className="mt-4 flex flex-wrap gap-2"><Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link><Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
+    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}><strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
+    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link><Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
   </section>
 }
 
@@ -215,6 +215,8 @@ function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> })
 
 function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const { run,message }=practice
+  const captions=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
   if(!run)return message&&!practice.result?<p role="alert" className="mb-3 rounded-xl border border-border bg-card p-4 text-sm">{message}</p>:null
   const started=run.status==='live'||run.status==='paused'
   return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session">
@@ -226,11 +228,11 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your Gemini coach or buyer.</p>}
     {started && <>
       <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='paused'?'Recording paused':'Recording microphone':'Live mic · recording off'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
-      <div className="mt-4 max-h-72 overflow-auto rounded-xl border border-border bg-background p-4" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
+      <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
     </>}
-    <div className="mt-4 flex flex-wrap gap-2">
-      {started && <><button className={button} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.duration===1200&&run.status==='paused'} onClick={run.status==='live'?practice.pause:practice.resume}>{run.status==='live'?'Pause':'Resume'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.duration===1200&&run.status==='paused'} onClick={run.status==='live'?practice.pause:practice.resume}>{run.status==='live'?'Pause':'Resume'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
       {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and requesting a real Gemini assessment…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
@@ -240,19 +242,19 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
 
 function Choice({ active, disabled, onClick, title, detail, extra, action }: { active: boolean; disabled: boolean; onClick: () => void; title: string; detail?: string; extra?: string; action?: ReactNode }) {
   return <div className={`${selection(active)} flex min-w-0 flex-col`}>
-    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="min-h-11 flex-1 cursor-pointer rounded-xl p-3.5 text-left disabled:cursor-not-allowed">
+    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="min-h-12 flex-1 cursor-pointer rounded-xl p-3 text-left disabled:cursor-not-allowed">
       <span className="block text-sm font-semibold leading-snug">{title}</span>
       {detail && <span className={`mt-1 block text-sm leading-snug ${active ? 'text-primary' : 'text-muted'}`}>{detail}</span>}
       {extra && <span className="mt-2 block text-sm leading-relaxed text-muted">{extra}</span>}
     </button>
-    {active && action && <div className="px-3.5 pb-3">{action}</div>}
+    {active && action && <div className="hidden px-3.5 pb-3 md:block">{action}</div>}
   </div>
 }
 
 export function PracticePage({ track }: { track: Track }) {
   const [search, setSearch] = useSearchParams()
   const practice = usePractice()
-  const { workspace, geminiConfigured } = useStudio()
+  const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
   const active = practice.run !== null
   const drill = drills.find(item => item.id === search.get('drill')) ?? drills[0]
@@ -279,32 +281,58 @@ export function PracticePage({ track }: { track: Track }) {
   }
   const startButton = <button className={`${button} w-full`} disabled={active || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = workspace.sessions.find(item => item.id !== practice.result?.id && item.config.track === track && item.config.itemId === practice.result?.config.itemId && item.config.mode === practice.result?.config.mode && item.config.scenarioId === practice.result?.config.scenarioId && item.score.status === 'scored')
-  return <>
-    <PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-accent px-4 py-2 text-sm"><p>{geminiConfigured ? "Gemini Live · real voice and evidence-based assessment" : "Gemini key not configured. Add it in Supabase, then reconnect in Settings."}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>
+  return <div className={active?'':'pb-24 md:pb-0'}>
+    {!active && <><PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />
+    {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Preview the catalog · connect your device to practise.':'Add your Gemini key in Supabase, then refresh Settings.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">{connected?'Settings':'Connect'}</Link></div>}</>}
     <div className="space-y-5">
       <LivePanel practice={practice} />
       {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
-      <section className={panel}>
+      {!active && <section className={panel}>
         {isFlow ? <>
-          <h2 className={h2}>What are we practising?</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">{modes.map(item => <Choice key={item.id} active={mode.id === item.id} disabled={active} title={item.name} detail={item.blurb} onClick={() => choose('mode', item.id)} />)}</div>
-          <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick your buyer</h2><p className="text-sm text-muted">{buyers.length} buyers · professional track</p></div>
-          <p className="mt-1 text-sm text-muted">Each one has a different personality, situation and path through the call.</p>
-          <p className="mt-2 text-sm text-muted">{mode.id === 'call' ? 'Pick a buyer and a scenario, then press Start on the selected scenario.' : 'Pick a buyer, then press Start on their card.'}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">{buyers.map(item => <Choice key={item.id} active={buyer.id === item.id} disabled={active} title={item.name} detail={`${item.role} · ${item.company}`} extra={item.tagline} action={mode.id !== 'call' ? startButton : undefined} onClick={() => choose('buyer', item.id)} />)}</div>
-          {mode.id === 'call' && <><h2 className={`${h2} mt-6`}>Pick a scenario</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{buyer.scenarios.map(item => <Choice key={item.id} active={scenario.id === item.id} disabled={active} title={item.title} detail={item.brief} onClick={() => choose('scenario', item.id)} action={startButton} />)}</div></>}
+          <h2 className={h2}>Practice mode</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2 md:hidden" aria-label="Practice mode">
+            {modes.map(item=><button type="button" key={item.id} className={`${selection(mode.id===item.id)} min-h-12 px-1.5 py-2 text-xs font-semibold leading-tight`} aria-pressed={mode.id===item.id} onClick={()=>choose('mode',item.id)}>{item.id==='call'?'Full call':item.id==='opener'?'Opener':'Objection'}</button>)}
+          </div>
+          <p className="mt-2 text-sm text-muted md:hidden">{mode.blurb}</p>
+          <div className="mt-3 hidden gap-3 md:grid md:grid-cols-3">{modes.map(item => <Choice key={item.id} active={mode.id === item.id} disabled={active} title={item.name} detail={item.blurb} onClick={() => choose('mode', item.id)} />)}</div>
+          <div className="mt-5 flex flex-wrap items-baseline gap-2 justify-between"><h2 className={h2}>Pick your buyer</h2><p className="text-xs text-muted">{buyers.length} buyers</p></div>
+          <div className="mt-3 md:hidden">
+            <label className="sr-only" htmlFor="mobile-buyer">Buyer</label>
+            <select id="mobile-buyer" className={`${textField} w-full font-medium`} value={buyer.id} onChange={e=>choose('buyer',e.target.value)}>
+              {buyers.map(item=><option key={item.id} value={item.id}>{item.name} — {item.role}</option>)}
+            </select>
+            <div className="mt-2 rounded-xl border border-border bg-background p-3">
+              <p className="text-sm font-semibold">{buyer.role} · {buyer.company}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{buyer.tagline}</p>
+            </div>
+          </div>
+          <div className="hidden md:block">
+            <p className="mt-1 text-sm text-muted">Each one has a different personality, situation and path through the call.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">{buyers.map(item => <Choice key={item.id} active={buyer.id === item.id} disabled={active} title={item.name} detail={`${item.role} · ${item.company}`} extra={item.tagline} action={mode.id !== 'call' ? startButton : undefined} onClick={() => choose('buyer', item.id)} />)}</div>
+          </div>
+          {mode.id === 'call' && <><h2 className={`${h2} mt-5`}>Pick a scenario</h2><div className="mt-3 grid gap-2 md:grid-cols-2">{buyer.scenarios.map(item => <Choice key={item.id} active={scenario.id === item.id} disabled={active} title={item.title} detail={item.brief} onClick={() => choose('scenario', item.id)} action={startButton} />)}</div></>}
         </> : <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-sm text-muted">{drills.length} drills · personal track</p></div>
-          <p className="mt-1 text-sm text-muted">Everyday speaking — delivery, presence and confidence. Each drill is a short session with a coach who keeps it moving.</p>
-          <p className="mt-2 text-sm text-muted">Tap a drill, then press Start on its card.</p>
-          {categories.map(category => <section key={category.id} className="mt-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-xs text-muted">{drills.length} drills</p></div>
+          <div className="mt-3 md:hidden">
+            <label className="sr-only" htmlFor="mobile-category">Drill category</label>
+            <select id="mobile-category" className={`${textField} w-full font-medium`} value={drill.category} onChange={e=>{const first=drills.find(d=>d.category===e.target.value);if(first)choose('drill',first.id)}}>
+              {categories.map(c=><option key={c.id} value={c.id}>{c.name} ({drills.filter(d=>d.category===c.id).length})</option>)}
+            </select>
+          </div>
+          <p className="mt-1 hidden text-sm text-muted md:block">Everyday speaking — delivery, presence and confidence. Pick a drill and press Start on its card.</p>
+          {categories.map(category => <section key={category.id} className={`mt-4 ${drill.category===category.id?'':'hidden md:block'}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h3 className={h2}>{category.name}</h3><p className="text-sm text-muted">{category.blurb}</p></div>
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{drills.filter(item => item.category === category.id).map(item => <Choice key={item.id} active={drill.id === item.id} disabled={active} title={item.name} detail={item.tagline} onClick={() => choose('drill', item.id)} action={startButton} />)}</div>
           </section>)}
         </>}
-      </section>
+      </section>}
     </div>
+    {!active && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
+      <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{isFlow?buyer.name:drill.name}</p><p className="mt-0.5 truncate text-xs text-muted">{isFlow?(mode.id==='call'?scenario.title:mode.name):categories.find(c=>c.id===drill.category)?.name}</p></div>
+        <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Connect <Icon name="arrow"/></Link>}</div>
+      </div>
+    </div>}
     <LeaveDialog practice={practice} />
-  </>
+  </div>
 }

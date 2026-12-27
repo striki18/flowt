@@ -17,11 +17,22 @@ Flowt Studio uses the dedicated Supabase database and a private Edge Function,
    - `FLOWT_DEVICE_KEY`: a separate, high-entropy random device key (at least 32
      characters; use a password manager, `openssl rand -hex 32`, or Studio
      Settings' Generate a device key button). Keep it privately.
-4. Run `npm ci && npm run dev` or connect this repository to Vercel using the
-   Vite preset, `npm run build`, and the `dist` output directory. The public
-   API endpoint defaults to the existing Flowt project; to use a different
-   dedicated project, set `VITE_FLOWT_API_URL` as described by `.env.example`.
-   Only a publishable key may use `VITE_SUPABASE_PUBLISHABLE_KEY`, if needed.
+4. Run `npm ci && npm run dev` for local development, or host the
+   frontend on **Cloudflare Pages Free**. Connect GitHub, grant access to
+   only the Flowt repository, and import the repository with these settings:
+   - Production branch: `main`
+   - Framework preset: React (Vite)
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Root directory: repository root (leave blank)
+   The committed `.node-version` pins a compatible Node.js version.
+   Cloudflare Pages automatically serves the SPA for unmatched URLs, including
+   direct Studio links. Both public and private GitHub repositories work.
+   The public API endpoint defaults to the existing Flowt project; to use a
+   different dedicated project, set `VITE_FLOWT_API_URL` as described by
+   `.env.example`. Only a publishable key may use
+   `VITE_SUPABASE_PUBLISHABLE_KEY`, if needed. Do not set private secrets in
+   Cloudflare build variables.
 5. Open Studio > Settings, enter the same **device key**, and unlock once.
    The browser remembers the device key; disconnecting removes it locally.
    The Gemini API key and the Supabase secret/service role key must never be

@@ -1,10 +1,11 @@
 {
-  "description": "Recreates websites from a provided URL, helping users quickly create a familiar design and experience for their own projects.",
+  "description": "Your personal speaking gym for cold calls and everyday communication.",
   "robots": {
     "index": false
   },
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": false
-  }
+  },
+  "title": "Flowt Studio"
 }

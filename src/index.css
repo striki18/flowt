@@ -41,3 +41,11 @@
     }
   }
 }
+
+/* Avoid notch/gesture-bar overlap on mobile browsers and installed shortcuts. */
+.studio-header { padding-top: env(safe-area-inset-top, 0px); }
+.practice-dock { bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) {
+  .studio-main { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .practice-dock { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}

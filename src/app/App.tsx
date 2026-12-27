@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link, Navigate, RouterProvider } from 'react-router'
+import { createBrowserRouter, type RouteObject, Link, Navigate, RouterProvider } from 'react-router'
 import Marketing from '../App'
 import { StudioLayout } from '../studio/layout'
 import { PracticePage } from '../studio/practice'
@@ -12,7 +12,7 @@ function AccountPreview() {
   return <main className="mx-auto max-w-lg px-5 py-20"><h1 className="font-display text-4xl font-semibold">Flowt Studio</h1><p className="mt-4 text-muted">Flowt is a private personal workspace. Unlock your device in Studio Settings to access your cloud history and Gemini coach.</p><Link to="/studio" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-medium text-white">Open Studio</Link></main>
 }
 
-const router = createBrowserRouter([
+const routes: RouteObject[] = [
   { path: '/', Component: Marketing },
   { path: '/features', Component: Marketing },
   { path: '/studio', Component: StudioLayout, children: [
@@ -25,7 +25,9 @@ const router = createBrowserRouter([
   ] },
   ...['login', 'register', 'forgot-password', 'reset-password', 'mfa'].map(path => ({ path, Component: AccountPreview })),
   { path: '*', Component: NotFound },
-], { basename: import.meta.env.BASE_URL })
+]
+// Cloudflare Pages serves index.html for unmatched routes, supporting direct links.
+const router = createBrowserRouter(routes)
 
 export default function App() {
   return <RouterProvider router={router} />

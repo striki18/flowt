@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 
 const studioUrl = '/studio'
@@ -66,7 +67,7 @@ const tracks = [
 ] as const
 
 const questions = [
-  ['Do I need an account?', 'No. Open Studio and start — there is no login anywhere.'],
+  ['Do I need an account?', 'No account is required. Unlock your personal device once in Settings to access the private workspace.'],
   ['What does it cost?', 'Studio uses your own Gemini API key and Supabase project. Free-tier quotas apply; there is no paid model fallback.'],
   ['Does it work on my phone?', 'Yes — open Studio in your phone browser. Audio recording requires microphone permission. Switching away from the tab pauses your session.'],
   ['How am I scored?', 'Gemini assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
@@ -85,14 +86,14 @@ function Header({ features }: { features: boolean }) {
   return (
     <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-md">
       <div className={`${wrap} flex items-center justify-between gap-3 py-2.5 sm:py-3`}>
-        <a href="/" className="group flex min-h-11 items-center gap-2.5" aria-current={features ? undefined : 'page'}>
+        <Link to="/" className="group flex min-h-11 items-center gap-2.5" aria-current={features ? undefined : 'page'}>
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" size={16} /></span>
           <span className={`${heading} text-[17px] sm:text-lg`}>Flowt <span className="text-muted">Studio</span></span>
-        </a>
+        </Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-5 text-sm text-muted sm:flex">
-          <a className={linkStyle} href="/features" aria-current={features ? 'page' : undefined}>Features</a>
-          <a className={linkStyle} href="/#how-it-works">How it works</a>
-          <a className={linkStyle} href="/#faq">FAQ</a>
+          <Link className={linkStyle} to="/features" aria-current={features ? 'page' : undefined}>Features</Link>
+          <Link className={linkStyle} to="/#how-it-works">How it works</Link>
+          <Link className={linkStyle} to="/#faq">FAQ</Link>
         </nav>
         <StudioLink compact />
       </div>
@@ -106,7 +107,7 @@ function Footer({ features }: { features: boolean }) {
       <div className={`${wrap} flex flex-wrap items-center justify-between gap-3 py-6 text-[11px] text-muted`}>
         <p>Flowt Studio — speak better, out loud, every day.</p>
         <nav aria-label="Footer navigation" className="flex items-center gap-4">
-          <a className={linkStyle} href="/features" aria-current={features ? 'page' : undefined}>Features</a>
+          <Link className={linkStyle} to="/features" aria-current={features ? 'page' : undefined}>Features</Link>
           <Link className={linkStyle} to={studioUrl}>Open Studio</Link>
         </nav>
       </div>
@@ -156,10 +157,10 @@ function HomePage() {
         <div className="max-w-3xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Flowt Studio</p>
           <h1 className={`${heading} mt-4 text-4xl leading-[1.05] sm:text-6xl sm:leading-[1.05]`}>Speak better, out loud. Every single day.</h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg sm:leading-relaxed">Studio is a hands-free speaking gym: practise cold calls with AI buyers, run short speaking drills, and get scored the moment you stop talking. No sign-up, no install — open it and talk.</p>
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg sm:leading-relaxed">Studio is a hands-free speaking gym: practise cold calls with AI buyers, run short speaking drills, and get scored the moment you stop talking. No account sign-up or install — unlock your device and talk.</p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <StudioLink />
-            <a href="/features" className={`${pill} min-h-12 border border-input px-6 shadow-xs hover:bg-accent`}>See what's inside</a>
+            <Link to="/features" className={`${pill} min-h-12 border border-input px-6 shadow-xs hover:bg-accent`}>See what's inside</Link>
           </div>
           <p className="mt-4 text-xs text-muted">Free · No login · Works in your phone browser</p>
         </div>
@@ -226,7 +227,9 @@ function FeaturesPage() {
 }
 
 export default function App() {
-  const features = /^\/features\/?$/.test(useLocation().pathname)
+  const location = useLocation()
+  const features = /^\/features\/?$/.test(location.pathname)
+  useEffect(() => { if (location.hash) { document.getElementById(location.hash.slice(1))?.scrollIntoView() } else { window.scrollTo(0, 0) } }, [location.pathname, location.hash])
   return (
     <div className="flex min-h-screen flex-col">
       <title>{features ? 'Features — Flowt Studio' : 'Flowt Studio — speak better, out loud, every day'}</title>
