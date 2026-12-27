@@ -122,6 +122,24 @@ export const buyers = [
   ]),
 ]
 
+export const buyerContext: Record<string,{priority:string;approach:string}> = {
+  skeptic:{priority:'A concrete operational result with minimal disruption.',approach:'Lead with one specific problem and a credible next step.'},
+  founder:{priority:'Time and cash runway.',approach:'Be direct about cost and the fastest useful test.'},
+  gatekeeper:{priority:'Protecting the manager and patients from interruptions.',approach:'Give a clear reason for the call and earn a callback or transfer.'},
+  owner:{priority:'Keeping all three restaurants running profitably.',approach:'Respect the rush and explain a practical difference from the current provider.'},
+  'it-manager':{priority:'Security, integration and rollout risk.',approach:'Avoid unsupported claims; ask what evidence a review needs.'},
+  finance:{priority:'Payback, risk and budget timing.',approach:'Use defensible numbers or ask for the inputs needed to estimate them.'},
+  marketing:{priority:'Bookings and measurable campaign lift.',approach:'Offer a small experiment tied to a real metric.'},
+  hr:{priority:'Staff time and privacy.',approach:'Show how the work fits existing routines.'},
+  hardware:{priority:'Simple value for one store.',approach:'Use a concrete shop-floor example without jargon.'},
+  procurement:{priority:'Written terms, references and process.',approach:'Agree on the documents and decision timeline.'},
+  salesmanager:{priority:'Quota and fewer tools.',approach:'Show what could be replaced and how a trial helps close deals.'},
+  principal:{priority:'Teacher time and evidence for the board.',approach:'Connect the idea to classroom workload and a realistic pilot.'},
+  clinic:{priority:'Patient care and fewer no-shows.',approach:'Keep the explanation short and avoid extra admin.'},
+  ecommerce:{priority:'A measurable trial before peak season.',approach:'Define one test and the metric that decides success.'},
+  plant:{priority:'Production uptime across shifts.',approach:'Start with downtime risk and a non-disruptive next step.'},
+}
+
 export const modes = [
   { id: 'call', name: 'Full call', blurb: 'Run the whole cold call, opener to next step.' },
   { id: 'opener', name: 'Opener drill', blurb: 'Your first 30 seconds — three tries, quick feedback.' },

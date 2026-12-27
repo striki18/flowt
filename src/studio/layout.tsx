@@ -114,7 +114,8 @@ export function StudioLayout() {
     <div className="studio-shell flex min-h-dvh flex-col bg-background pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0">
       <header className="studio-header sticky top-0 z-20 border-b border-border/70 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-5 md:py-3">
-          <Link to="/studio" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt Studio home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
+          <Link to="/" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
+          <Link to="/studio/notes" className="ml-auto inline-flex min-h-11 items-center text-sm font-medium text-primary underline md:ml-0">Notes</Link>
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
             {navigation.map(([id, label]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{label}</NavLink>)}
           </nav>

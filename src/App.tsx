@@ -28,7 +28,7 @@ function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) 
   )
 }
 
-const stats = [['15', 'AI buyers to call'], ['31', 'speaking drills'], ['11', 'free practice tools']]
+const stats = [['15', 'AI buyers to call'], ['32', 'speaking drills'], ['11', 'free practice tools']]
 const steps = [
   ['Pick a track', 'Flow for cold calls, Train for everyday speaking, Tools for the free-tool directory.'],
   ['Just talk', 'Hands-free. The AI buyer or coach talks back, and your side is auto-recorded.'],
@@ -46,8 +46,8 @@ const tracks = [
   {
     icon: 'mic', name: 'Train', subtitle: 'Personal · speaking drills',
     title: 'Train — speaking drills', label: 'Personal track',
-    description: 'Short, focused drills with a voice coach who keeps it moving. 31 drills across five categories.',
-    summary: ['31 drills in five categories', 'Articulation, flow, vocabulary, public speaking, story & control', 'A coach who keeps the drill moving and scores it'],
+    description: 'Short, focused drills with a voice coach who gives feedback between attempts. 32 drills across five categories.',
+    summary: ['32 drills in five categories', 'Articulation, flow, vocabulary, public speaking, story & control', 'A coach who gives feedback between attempts'],
     details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought'],
   },
   {
@@ -69,7 +69,7 @@ const tracks = [
 const questions = [
   ['Do I need an account?', 'No account or device key is required. Open Studio and start practising. Anyone with the URL can access the same workspace.'],
   ['What does it cost?', 'Studio uses your own Gemini API key and Supabase project. Free-tier quotas apply; there is no paid model fallback.'],
-  ['Does it work on my phone?', 'Yes — open Studio in your phone browser. Audio recording requires microphone permission. Switching away from the tab pauses your session.'],
+  ['Does it work on my phone?', 'Yes — open Flowt in your phone browser. Microphone access requires permission. Flowt tries to keep the screen awake during practice; manually locked-screen operation depends on Android and the browser.'],
   ['How am I scored?', 'Gemini assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
   ['Does Flow feed Train?', 'Yes. If a cold call shows filler words or weak vocabulary, Studio recommends the exact Train drill that targets it.'],
 ]

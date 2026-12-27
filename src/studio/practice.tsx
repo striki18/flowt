@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
-import { buyers, categories, drills, modes } from './catalog'
+import { buyerContext, buyers, categories, drills, modes } from './catalog'
 import { connectLive, type VoiceConnection } from './gemini'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn } from './services'
@@ -287,7 +287,7 @@ export function PracticePage({ track }: { track: Track }) {
   }
   function begin() {
     const config: SessionConfig = isFlow ? {
-      track, mode: mode.id, scenarioId: scenario.id, level, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
+      track, mode: mode.id, scenarioId: scenario.id, level, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Priority: ${buyerContext[buyer.id]?.priority}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
       prompts: mode.id === 'opener' ? [`${buyer.name} speaking. ${scenario.brief} You have thirty seconds.`, `${buyer.pushback} Try the opener again with a narrower point.`, 'One last try: start with the reason for calling, then ask one question.']
         : mode.id === 'objection' ? [`${scenario.brief} ${buyer.pushback}`, 'I don’t have time to make this a priority. Why now?', 'Send me something instead. What exactly would you send?']
           : [`${buyer.name} speaking. ${scenario.id === 'no-show' ? 'Sorry I missed you earlier. What did you want to cover?' : 'I have a minute. What’s this about?'}`, buyer.pushback, 'What would you need to know about how we work today?', 'What exactly are you asking me to do next?'],
@@ -311,19 +311,21 @@ export function PracticePage({ track }: { track: Track }) {
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
+            <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios. Choose a mode, buyer and situation.</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
+            <details className="mt-4 rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
           </>}
           {flowStep===1&&<>
             <h2 className={`${h2} mt-4`}>Pick your buyer</h2>
             <p className="mt-1 text-sm text-muted">Who would you like to practise with?</p>
             <label className="sr-only" htmlFor="flow-buyer">Buyer</label>
             <select id="flow-buyer" className={`${textField} mt-3 w-full font-medium`} value={buyer.id} onChange={e=>{choose('buyer',e.target.value);setFlowStep(2)}}>{buyers.map(item=><option key={item.id} value={item.id}>{item.name} — {item.role}</option>)}</select>
-            <div className="mt-3 rounded-xl border border-border bg-background p-3"><p className="font-semibold">{buyer.name}</p><p className="text-sm text-muted">{buyer.role} · {buyer.company}</p><p className="mt-2 text-sm text-muted">{buyer.tagline}</p></div>
+            <div className="mt-3 rounded-xl border border-border bg-background p-3"><p className="font-semibold">{buyer.name}</p><p className="text-sm text-muted">{buyer.role} · {buyer.company}</p><p className="mt-2 text-sm">{buyer.tagline}</p><p className="mt-2 text-sm"><strong>What matters:</strong> {buyerContext[buyer.id]?.priority}</p><p className="mt-1 text-sm"><strong>How to approach:</strong> {buyerContext[buyer.id]?.approach}</p><p className="mt-1 text-sm"><strong>Likely objection:</strong> “{buyer.pushback}”</p><p className="mt-2 text-xs text-muted">{buyer.scenarios.length} scenarios: {buyer.scenarios.map(s=>s.title).join(' · ')}</p></div>
             <button type="button" className={`${button} mt-3`} onClick={()=>setFlowStep(2)}>Continue</button>
           </>}
           {flowStep===2&&<>
             <h2 className={`${h2} mt-4`}>Pick a scenario</h2>
-            <p className="mt-1 text-sm text-muted">{buyer.name} · {buyer.scenarios.length} situations</p>
+            <p className="mt-1 text-sm text-muted">{buyer.name} · {buyer.scenarios.length} situations. {buyerContext[buyer.id]?.priority}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">{buyer.scenarios.map(item=><Choice key={item.id} active={scenario.id===item.id} disabled={active} title={item.title} detail={item.brief} onClick={()=>{choose('scenario',item.id);setFlowStep(3)}} />)}</div>
           </>}
           {flowStep===3&&<>
@@ -334,16 +336,14 @@ export function PracticePage({ track }: { track: Track }) {
         </> : <>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-xs text-muted">{drills.length} drills</p></div>
           <p className="mt-2 text-sm text-muted">{drill.id==='benchmark-speaking'?'Benchmark · fixed task for weekly or monthly comparison':`Difficulty: ${level}. Two comparable scored attempts advance the challenge.`}</p>
-          <div className="mt-3 md:hidden">
-            <label className="sr-only" htmlFor="mobile-category">Drill category</label>
-            <select id="mobile-category" className={`${textField} w-full font-medium`} value={drill.category} onChange={e=>{const first=drills.find(d=>d.category===e.target.value);if(first)choose('drill',first.id)}}>
-              {categories.map(c=><option key={c.id} value={c.id}>{c.name} ({drills.filter(d=>d.category===c.id).length})</option>)}
-            </select>
+          <p className="mt-2 text-sm text-muted md:hidden">Choose a skill, then a drill. Your coach gives spoken feedback between attempts.</p>
+          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:hidden" role="group" aria-label="Drill category">
+            {categories.map(c=><button key={c.id} type="button" className={`${drill.category===c.id?button:secondary} shrink-0`} aria-pressed={drill.category===c.id} onClick={()=>{const first=drills.find(d=>d.category===c.id);if(first)choose('drill',first.id)}}>{c.name} <span className="text-xs opacity-70">{drills.filter(d=>d.category===c.id).length}</span></button>)}
           </div>
           <p className="mt-1 hidden text-sm text-muted md:block">Everyday speaking — delivery, presence and confidence. Pick a drill and press Start on its card.</p>
           {categories.map(category => <section key={category.id} className={`mt-4 ${drill.category===category.id?'':'hidden md:block'}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h3 className={h2}>{category.name}</h3><p className="text-sm text-muted">{category.blurb}</p></div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{drills.filter(item => item.category === category.id).map(item => <Choice key={item.id} active={drill.id === item.id} disabled={active} title={item.name} detail={item.tagline} onClick={() => choose('drill', item.id)} action={startButton} />)}</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{drills.filter(item => item.category === category.id).map(item => <Choice key={item.id} active={drill.id === item.id} disabled={active} title={item.name} detail={item.tagline} extra={drill.id===item.id?item.prompt:undefined} onClick={() => choose('drill', item.id)} action={startButton} />)}</div>
           </section>)}
         </>}
       </section>}

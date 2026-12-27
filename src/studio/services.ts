@@ -20,7 +20,7 @@ export function getGeminiKey() { try { return localStorage.getItem(geminiStorage
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
 async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
-  if (data.action === 'start' || data.action === 'finish') { const key = getGeminiKey(); if (!key) throw new Error('Save your Gemini API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
+  if (data.action === 'start' || data.action === 'finish' || data.action === 'transcribeNote') { const key = getGeminiKey(); if (!key) throw new Error('Save your Gemini API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
@@ -39,4 +39,5 @@ export const cloud = {
   finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:{ speakingMs:number; listeningMs:number; pausesMs:number[] }) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity},{audio}),
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string}>({action:'recording',id}),
+  transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
