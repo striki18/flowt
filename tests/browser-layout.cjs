@@ -31,6 +31,7 @@ if(route==='train'){
  await page.setViewportSize({width:360,height:800})
  await page.locator('.exercise-picker summary').click()
  await page.locator('#train-skill').selectOption('business')
+ await page.locator('#train-exercise option[value="business-recap"]').waitFor({state:'attached'})
  if(await page.locator('#train-exercise option').count()!==12)throw Error('Missing business tasks')
  await page.locator('#train-exercise').selectOption('business-recap')
  await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Marketing agreed to draft/}).waitFor()

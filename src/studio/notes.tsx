@@ -167,6 +167,7 @@ export function NotesPage() {
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [attachment, attach] = useState<File>();
+  const [writable, setWritable] = useState(false);
   const shareSeen = useRef(false);
   useEffect(() => {
     const hash = location.hash;
@@ -233,7 +234,7 @@ export function NotesPage() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
-  const [writable, setWritable] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState(() => new Map<string, MemoryItem>());
   const writeQueue = useRef(Promise.resolve());

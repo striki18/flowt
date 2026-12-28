@@ -364,6 +364,7 @@ async function run() {
     assert(!/forbidden/.test(await restored.locator('article').innerText()))
     await upload('My long filename for a book on a narrow phone.txt',Buffer.from('Reading a long story in bright sunshine. '.repeat(40)))
     const pane=restored.locator('article').first()
+    await pane.filter({hasText:'Reading a long story'}).waitFor()
     const paragraphs=await pane.locator('[data-passage]').count()
     assert(paragraphs>4)
     const progress=restored.getByLabel('Reading progress')
@@ -380,6 +381,7 @@ async function run() {
     assert(normal>=restored.viewportSize().height*0.68)
     await click('Next')
     assert.equal((await pane.boundingBox()).height,normal)
+    if(process.env.FLOWT_CAPTURE)await restored.screenshot({path:'../reading.png'})
     await click('Full screen')
     assert((await pane.boundingBox()).height>normal)
     await boundary(true)
@@ -406,10 +408,19 @@ async function run() {
     wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
     wav.write('data',36);wav.writeUInt32LE(48000,40)
     let spoken, requests=0
-    await restored.route(endpoint,r=>{
+    await restored.route(endpoint,async r=>{
       requests++
+      await new Promise(resolve=>setTimeout(resolve,350))
       spoken=r.request().postDataJSON()
       return r.fulfill({json:{steps:[{type:'model_output',content:[{type:'audio',data:wav.toString('base64')}]}]}})
+    })
+    await restored.evaluate(()=>{
+      window.clipTimes=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        window.clipTimes.push({at:this.context.currentTime,duration:this.buffer.duration/this.playbackRate.value})
+        return start.apply(this,args)
+      }
     })
     await voices.selectOption('Kore')
     await click('Play')
@@ -417,10 +428,16 @@ async function run() {
     assert.equal(spoken.generation_config.speech_config[0].voice,'Kore')
     assert.equal(spoken.store,false)
     await click('Pause')
+    await restored.waitForTimeout(450)
     assert.equal(requests,2,'current and next passage requested before the first ends')
     await restored.locator('[data-active-passage][data-passage="1"]').waitFor()
     await click('Resume')
     await restored.locator('[data-active-passage][data-passage="2"]').waitFor()
+    await restored.waitForFunction(()=>window.clipTimes.length>=2)
+    const [one,two]=await restored.evaluate(()=>window.clipTimes)
+    const gap=Math.round((two.at-one.at-one.duration)*1000)
+    console.log('Prepared passage transition (simulated audio) ms',gap)
+    assert(gap>=-30&&gap<300)
     await click('Stop')
     await click('Back')
     await voices.selectOption('')
