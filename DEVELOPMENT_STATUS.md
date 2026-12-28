@@ -29,3 +29,7 @@ Verified 4488488 on production with simulated audio. Current build, 52 tests, br
 ## Learn related search terms from local memory context
 
 a654ac8 live browser checks passed with simulated OAuth and transcription failure/retry. Sparse cosine similarity now finds locally related words with at least three shared context terms. Toggle expansion off for keyword-only search. No external inference. Production build, 53 tests and mobile plus desktop browser suite passed locally.
+
+## Support standalone offline speaking practice and device history downloads
+
+Verified ea7d768 context search on the production URL. Solo audio uses a separate local store with 14-day cleanup and manual deletion. New completed coached results persist locally after server acknowledgment. Older cloud history stays on Supabase. Production build, 53 tests and Playwright solo, archive, recovery and voice checks passed locally.

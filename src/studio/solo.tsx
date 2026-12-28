@@ -1,0 +1,127 @@
+import {useEffect,useRef,useState} from 'react'
+import {button,secondary,panel} from './layout'
+import {expiry,readSolo,removeSolo,saveSolo,readReviews,type Solo} from './practice-local'
+import type {Result} from './services'
+
+function Clip({row}:{row:Solo}){
+  const [url,setUrl]=useState('')
+  useEffect(()=>{
+    if(!row.audio)return
+    const source=URL.createObjectURL(row.audio)
+    setUrl(source)
+    return ()=>URL.revokeObjectURL(source)
+  },[row.audio])
+  if(!row.audio)return <p>Audio expired</p>
+  return <div className="space-y-2">
+    <audio className="w-full" aria-label="Solo playback" controls src={url||undefined}/>
+    <a className="underline" download={'practice-'+row.createdAt+(row.audio.type.includes('mp4')?'.m4a':row.audio.type.includes('ogg')?'.ogg':'.webm')} href={url}>Download recording</a>
+    <p className="text-xs text-muted">Expires {new Date(row.createdAt+expiry).toLocaleString()}</p>
+  </div>
+}
+export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void}){
+  const [recording,setRecording]=useState(false)
+  const [elapsed,setElapsed]=useState(0)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [latest,setLatest]=useState<Solo>()
+  useEffect(()=>{onRecording?.(recording||busy);return ()=>onRecording?.(false)},[busy,recording,onRecording])
+  const recorder=useRef<MediaRecorder|null>(null)
+  const alive=useRef(true)
+  useEffect(()=>{
+    alive.current=true
+    return ()=>{alive.current=false;if(recorder.current?.state==='recording')recorder.current.stop()}
+  },[])
+  useEffect(()=>{
+    if(!latest)return
+    const id=setTimeout(()=>setLatest(undefined),Math.max(0,latest.createdAt+expiry-Date.now()))
+    return ()=>clearTimeout(id)
+  },[latest])
+  async function start(){
+    if(busy||recording||disabled)return
+    setBusy(true);setError('')
+    let stream:MediaStream|undefined
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      if(!alive.current){stream.getTracks().forEach(t=>t.stop());return}
+      const mic=stream, rec=new MediaRecorder(mic)
+      const parts:Blob[]=[]
+      recorder.current=rec
+      rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+      const createdAt=Date.now()
+      let timer=0
+      rec.onstop=async()=>{
+        clearInterval(timer)
+        mic.getTracks().forEach(t=>t.stop())
+        recorder.current=null
+        setRecording(false)
+        const audio=new Blob(parts,{type:rec.mimeType})
+        if(!audio.size){setError('No audio captured. Check your microphone.');return}
+        const row={id:crypto.randomUUID(),title,prompt,createdAt,duration:Date.now()-createdAt,audio}
+        setLatest(row)
+        try{await saveSolo(row);onSaved?.(row)}
+        catch{setError('Local storage failed. Download this recording now.')}
+      }
+      rec.onerror=()=>setError('Recording interrupted. Check the playback before continuing.')
+      rec.start(1000)
+      setElapsed(0);setRecording(true)
+      timer=window.setInterval(()=>{
+        const seconds=Math.floor((Date.now()-createdAt)/1000)
+        setElapsed(seconds)
+        if(seconds>=180&&rec.state==='recording')rec.stop()
+      },500)
+    }catch{stream?.getTracks().forEach(t=>t.stop());setError('Microphone unavailable. Check browser permissions.')}
+    finally{setBusy(false)}
+  }
+  return <details className={panel}>
+    <summary className="cursor-pointer font-medium">Solo practice · offline</summary>
+    <p className="mt-3 text-sm font-medium">{title}</p>
+    <p className="my-2 text-sm">{prompt}</p>
+    <p className="mb-3 text-xs text-muted">Speak for up to 3 minutes. Saved on this device in Track for self-review. No AI score.</p>
+    <div className="flex flex-wrap gap-2">
+      {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
+      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop solo · '+elapsed+'s':'Record solo'}</button>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    {latest&&<div className="mt-4"><Clip row={latest}/></div>}
+  </details>
+}
+
+function download(name:string,text:string,type:string){
+  const url=URL.createObjectURL(new Blob([text],{type}))
+  const a=document.createElement('a')
+  a.href=url;a.download=name;a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+export function PracticeArchive({sessions}:{sessions:Result[]}){
+  const [rows,setRows]=useState<Solo[]>([])
+  const [error,setError]=useState('')
+  const refresh=()=>readSolo().then(setRows).catch(()=>setError('Local practice history unavailable.'))
+  useEffect(()=>{
+    void refresh()
+    const id=setInterval(refresh,60000)
+    window.addEventListener('focus',refresh)
+    return ()=>{clearInterval(id);window.removeEventListener('focus',refresh)}
+  },[])
+  async function exportAll(){
+    try{
+      const solo=(await readSolo()).map(({audio,...r})=>r)
+      const reviews=await readReviews()
+      download('flowt-history.json',JSON.stringify({version:1,sessions,solo,reviews},null,2),'application/json')
+    }catch{setError('Could not export local practice.')}
+  }
+  return <details className={panel}>
+    <summary className="cursor-pointer font-medium">Solo recordings and data downloads</summary>
+    <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Solo attempts do not affect scores.</p>
+    <div className="flex flex-wrap gap-2">
+      <button className={secondary} onClick={()=>void exportAll()}>Download history JSON</button>
+      <button className={secondary} disabled={!sessions.length} onClick={()=>download('flowt-transcripts.txt',sessions.map(r=>[new Date(r.finishedAt).toISOString(),r.config.title,...r.transcript.map(t=>t.speaker+': '+t.text)].join('\n')).join('\n\n'),'text/plain')}>Download transcripts</button>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    {rows.map(row=><article key={row.id} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
+      <h3 className="font-medium">{row.title} · {Math.round(row.duration/1000)}s</h3>
+      <p className="text-xs text-muted">{new Date(row.createdAt).toLocaleString()}</p>
+      <Clip row={row}/>
+      <button className={secondary} onClick={()=>{if(confirm('Permanently delete this solo attempt and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete solo attempt</button>
+    </article>)}
+  </details>
+}

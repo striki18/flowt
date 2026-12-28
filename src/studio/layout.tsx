@@ -1,3 +1,4 @@
+import {combineSessions,readSessions} from './practice-local'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { cloud, emptyWorkspace, getGeminiKey, type Workspace, type Settings } from './services'
@@ -84,12 +85,17 @@ export function StudioLayout() {
     const id = ++generation.current
     setConnecting(true); setError('')
     try {
+      const offline=readSessions().catch(()=>[])
       const data = await cloud.load()
+      const cached=await offline
       if (id !== generation.current) return
       last.current = { settings: JSON.stringify(data.workspace.settings), used: JSON.stringify(data.workspace.used) }
-      setWorkspace(data.workspace); setConnected(true); setGeminiConfigured(data.geminiConfigured || !!getGeminiKey())
+      setWorkspace({...data.workspace,sessions:combineSessions(data.workspace.sessions,cached)}); setConnected(true); setGeminiConfigured(data.geminiConfigured || !!getGeminiKey())
     } catch (e) {
       if (id !== generation.current) return
+      const local=await readSessions().catch(()=>[])
+      if(id!==generation.current)return
+      setWorkspace(old=>({...old,sessions:combineSessions(old.sessions,local)}))
       setConnected(false); setGeminiConfigured(false)
       setError(e instanceof Error ? e.message : 'Could not connect to Flowt.')
     } finally { if (id === generation.current) setConnecting(false) }

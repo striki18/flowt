@@ -1,3 +1,5 @@
+import { SoloPractice } from './solo'
+import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
@@ -30,7 +32,7 @@ export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: stri
     finally { if (alive.current) setBusy(false) }
   }
   return <div className="mt-3">
-    {url ? <><audio ref={player} controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" />
+    {url ? <><audio ref={player} controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" /><a className="text-sm underline" href={url} download target="_blank" rel="noreferrer">Open original audio</a>
       {transcript.some(t=>t.speaker==='user'&&t.startMs!=null)&&<div className="mt-2 max-h-44 space-y-2 overflow-auto text-sm"><p className="text-xs text-muted">Approximate microphone times; tap a coached moment to jump.</p>{skills.flatMap(s=>{const t=transcript.find(t=>t.speaker==='user'&&t.startMs!=null&&s.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())));return t?[{t,s}]:[]}).map(({t,s},i)=><button key={i} className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left" onClick={()=>{if(player.current&&t.startMs!=null){player.current.currentTime=t.startMs/1000;void player.current.play().catch(()=>{})}}}><span className="font-semibold">{time(Math.floor((t.startMs||0)/1000))} · {s.name}</span> — {s.issue}</button>)}</div>}</> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
     {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
   </div>
@@ -316,6 +318,7 @@ function usePractice(track:Track) {
       await removePending(data.config.track,data.id).catch(()=>{})
       if(request!==pending.current)return
       phase.current=null;durableDraft.current=false;setDraftOnDevice(false)
+      void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
       setResult(saved.result);setRun(null);setRecording(false);setMessage(saved.warning||'')
     }catch(e){if(request===pending.current){
@@ -403,6 +406,7 @@ export function PracticePage({ track }: { track: Track }) {
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
+  const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
   const drill = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
@@ -434,7 +438,7 @@ export function PracticePage({ track }: { track: Track }) {
     }
     void practice.start(config)
   }
-  const startButton = <button className={`${button} w-full`} disabled={active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
+  const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
     {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7">
@@ -444,6 +448,7 @@ export function PracticePage({ track }: { track: Track }) {
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       <LivePanel practice={practice} />
+      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
       {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {!active && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
