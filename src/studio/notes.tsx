@@ -6,6 +6,8 @@ import { indexMemories } from './nexus-search'
 import { fetchPageSnapshot } from './nexus-link-extraction'
 import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, updateMemory, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
+import { readPendingVoice, storePendingVoice, clearPendingVoice, type PendingVoice } from './nexus-voice'
+
 type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph'
 const empty: NexusData = { items: [], edges: [] }
 const tabs: { id: View; label: string }[] = [{id:'home',label:'Home'},{id:'notes',label:'Notes'},{id:'links',label:'Links'},{id:'bookmarks',label:'Bookmarks'},{id:'graph',label:'Graph'}]
@@ -39,13 +41,14 @@ export function NotesPage() {
   const db = useRef<IDBDatabase | null>(null)
   const rec = useRef<MediaRecorder | null>(null)
   const stream = useRef<MediaStream | null>(null)
-  const pendingAudio = useRef<Blob | null>(null)
+  const pendingAudio = useRef<PendingVoice | null>(null)
+  const [hasPendingAudio, setHasPendingAudio] = useState(false)
   const [writable, setWritable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [drafts, setDrafts] = useState(() => new Map<string, MemoryItem>())
   const writeQueue = useRef(Promise.resolve())
   const operation = useRef(false)
-  const unsaved = !!(capture.trim() || linkInput.trim() || drafts.size || busy || recording || transcribing || voiceDraft || pendingAudio.current)
+  const unsaved = !!(capture.trim() || linkInput.trim() || drafts.size || busy || recording || transcribing || voiceDraft)
   const blocker = useBlocker(unsaved)
 
   useEffect(() => {
@@ -105,6 +108,11 @@ export function NotesPage() {
           if (!cancelled) setError('Could not migrate the original Notes. Download a copy under Import / export before reloading Nexus.')
         }
         const saved = await loadNexus(opened)
+        try {
+          const pending = await readPendingVoice()
+          if (!cancelled && pending) { pendingAudio.current = pending; setHasPendingAudio(true); setStatus('Saved voice recording ready to transcribe.') }
+        } catch { if (!cancelled) setError('Could not recover pending voice audio.') }
+        if (!cancelled) void navigator.storage?.persist?.().catch(() => {})
         if (!cancelled) { setData(saved); setWritable(true) }
       } catch (e) {
         if (!cancelled) { setWritable(false); report(e) }
@@ -207,44 +215,48 @@ export function NotesPage() {
       if (!controller.signal.aborted) setPageStatus({ id: item.id, text, pending: false })
     }
   }
-  async function transcribe(audio: Blob) {
+  async function transcribe(pending: PendingVoice) {
     setTranscribing(true); setStatus('Transcribing…')
     try {
-      const result = await cloud.transcribeNote(audio)
+      const result = await cloud.transcribeNote(pending.audio)
       const text = result.text.trim()
       if (!text) throw new Error('No words were detected.')
-      const item = makeMemory('note', text)
+      const item = { ...makeMemory('note', text), id: pending.id }
       setVoiceDraft(item)
-      pendingAudio.current = null
       setStatus('')
       await saveVoiceDraft(item)
-    } catch(e) { setStatus((e instanceof Error ? e.message : 'Transcription failed.') + ' You can retry while this page stays open.') }
+    } catch(e) { setStatus((e instanceof Error ? e.message : 'Transcription failed.') + ' Your recording remains on this device. Retry when online.') }
     finally { setTranscribing(false) }
   }
   function saveVoiceDraft(item: MemoryItem) {
     return runAction(async () => {
       await saveItem(item)
+      await clearPendingVoice()
+      pendingAudio.current = null; setHasPendingAudio(false)
       setVoiceDraft(null); setSelected(item.id); setView('notes')
       setStatus('Voice note saved.')
     })
   }
   async function startRecording() {
-    if (recording || transcribing) return
+    if (recording || transcribing || pendingAudio.current) return
     try {
-      if (!getGeminiKey()) throw new Error('Add your Gemini key in Flowt Settings to use voice notes.')
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Microphone is unavailable in this browser.')
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m => MediaRecorder.isTypeSupported(m))
       const recorder = new MediaRecorder(mic, mime ? { mimeType: mime } : undefined)
       const parts: Blob[] = []
       recorder.ondataavailable = e => { if(e.data.size) parts.push(e.data) }
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         mic.getTracks().forEach(t=>t.stop()); rec.current = null; stream.current = null; setRecording(false)
         const audio = new Blob(parts, { type: recorder.mimeType })
         if (!audio.size) return
         if (audio.size > 8_000_000) { setStatus('Recording is too long. Please make a shorter note.'); return }
-        pendingAudio.current = audio
-        void transcribe(audio)
+        const pending = { id: crypto.randomUUID(), audio, createdAt: Date.now() }
+        pendingAudio.current = pending; setHasPendingAudio(true)
+        try { await storePendingVoice(pending) }
+        catch { setStatus('Could not save recording locally. Download it before leaving this page.'); return }
+        if (navigator.onLine && getGeminiKey()) void transcribe(pending)
+        else setStatus('Recording saved locally. Transcribe when online with your Gemini key.')
       }
       recorder.onerror = () => setStatus('Recording failed.')
       recorder.start(1000); rec.current = recorder; stream.current = mic; setRecording(true); setStatus('Listening…')
@@ -337,12 +349,12 @@ export function NotesPage() {
         <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
         <textarea id="nexus-capture" value={capture} onChange={e=>setCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={recording?()=>rec.current?.stop():()=>void startRecording()} disabled={disabled || transcribing || !!voiceDraft} className={quiet}><Icon name="mic" /> <span className="ml-1">{recording?'Stop recording':transcribing?'Transcribing…':'Speak'}</span></button><button type="button" onClick={()=>setShowLink(v=>!v)} className={quiet}>+ Link</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={recording?()=>rec.current?.stop():()=>void startRecording()} disabled={disabled || transcribing || !!voiceDraft || (hasPendingAudio && !recording)} className={quiet}><Icon name="mic" /> <span className="ml-1">{recording?'Stop recording':transcribing?'Transcribing…':'Speak'}</span></button><button type="button" onClick={()=>setShowLink(v=>!v)} className={quiet}>+ Link</button></div>
           <button type="submit" disabled={!capture.trim() || disabled} className={action}>Save memory</button>
         </div>
       </form>
       {showLink&&<form onSubmit={e=>{e.preventDefault();addLink()}} className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4"><input aria-label="Link URL" type="url" disabled={busy} value={linkInput} onChange={e=>setLinkInput(e.target.value)} placeholder="https://example.com" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"/><button type="submit" disabled={disabled} className={quiet}>Save link</button></form>}
-      {pendingAudio.current&&!transcribing&&<button className="mt-3 text-sm underline" onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Retry voice transcription</button>}
+      {hasPendingAudio&&!transcribing&&!voiceDraft&&<div className="mt-3 flex flex-wrap gap-3 text-sm"><button className={quiet} disabled={disabled} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Transcribe saved recording</button><button className={quiet} onClick={()=>{const pending=pendingAudio.current;if(!pending)return;const url=URL.createObjectURL(pending.audio);const a=document.createElement('a');a.href=url;a.download='nexus-voice-'+pending.id+(pending.audio.type.includes('mp4')?'.m4a':pending.audio.type.includes('ogg')?'.ogg':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Download audio</button><button className={quiet} disabled={disabled} onClick={()=>{if(window.confirm('Discard this recording?'))void runAction(async()=>{await clearPendingVoice();pendingAudio.current=null;setHasPendingAudio(false);setStatus('Recording discarded.')})}}>Discard audio</button></div>}
       {voiceDraft&&!busy&&<div className="mt-3 space-y-2"><textarea readOnly aria-label="Unsaved voice transcript" className="w-full rounded-xl border border-border p-2" value={voiceDraft.body}/><button className={quiet} disabled={disabled} onClick={()=>void saveVoiceDraft(voiceDraft)}>Retry saving voice note</button></div>}
       {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
     </div>
