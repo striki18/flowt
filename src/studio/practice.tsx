@@ -1,8 +1,8 @@
-import {Remix,Replay} from './workouts'
+import {CustomConversation,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useBlocker, useSearchParams } from 'react-router'
+import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
@@ -408,6 +408,7 @@ export function PracticePage({ track }: { track: Track }) {
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
+  const custom=useLocation().state?.customConfig as SessionConfig|undefined
   const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
   const drill = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
@@ -449,6 +450,7 @@ export function PracticePage({ track }: { track: Track }) {
     </div>}
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
+      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
       {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />

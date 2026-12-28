@@ -161,3 +161,13 @@ test('unrecognized scenario versions and version tags on Train tasks are rejecte
   assert.equal((await invoke({action:'start',config:{...config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'unknown'},accent:'uk'})).status,400)
   assert.equal(geminiCalls().length,0)
 })
+
+test('custom conversations support realistic pressure without leaking setup into a normal drill',async()=>{
+  reset()
+  const res=await invoke({action:'start',config:{...config,itemId:'custom-conversation',context:'Interview for a design role',level:'advanced'},accent:'uk'})
+  assert.equal(res.status,200)
+  const instruction=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert.match(instruction,/unexpected constraint/)
+  assert.match(instruction,/design role/)
+  assert.match(instruction,/Coach feedback/)
+})

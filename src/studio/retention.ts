@@ -68,6 +68,7 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
 }
 export function repeatPracticePath(config:Result['config']){
   const query=new URLSearchParams()
+  if(config.itemId==='custom-conversation')return '/studio/train?custom=1'
   if(config.track==='flow'){
     if(config.mode)query.set('mode',config.mode)
     query.set('buyer',config.itemId)

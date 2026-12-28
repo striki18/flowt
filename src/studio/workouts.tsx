@@ -4,7 +4,7 @@ import {drills} from './catalog'
 import {useCallback,useState} from 'react'
 import {SoloPractice} from './solo'
 import {panel,secondary} from './layout'
-import type {Result} from './services'
+import type {Result,SessionConfig} from './services'
 import {samePracticeConditions,validScoredAttempt} from './comparison'
 
 const rounds=[
@@ -145,7 +145,28 @@ export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommend
       {error&&<p role="alert">{error}</p>}
       {plan&&<p>{plan.goal} · {daysPractised} coached practice days since starting · Target {plan.days}</p>}
       <p className="text-xs text-muted">Suggested time per exercise. Due reviews take priority. Changing goals starts a new count and keeps your history.</p>
-      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
+      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={step.url.includes("custom=1")?{customConfig:review?.baseline.config}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
+    </div>
+  </details>
+}
+
+export function CustomConversation({previous,disabled,start}:{previous?:SessionConfig;disabled:boolean;start:(config:SessionConfig)=>void}){
+  const [situation,setSituation]=useState(previous?.context||'')
+  const [level,setLevel]=useState<NonNullable<SessionConfig['level']>>(previous?.level||'beginner')
+  const [consent,setConsent]=useState(false)
+  return <details className={panel} open={previous?true:undefined}>
+    <summary className="cursor-pointer font-medium">Rehearse a real conversation</summary>
+    <div className="mt-3 space-y-3 text-sm">
+      <label className="block">Who will you speak to, what is at stake and what outcome do you want?
+        <textarea aria-label="Conversation situation" maxLength={1500} rows={4} className="mt-2 w-full rounded-xl border border-border bg-background p-3" placeholder="I need to ask my manager for a deadline extension. The launch is in two days…" value={situation} onChange={e=>{setSituation(e.target.value);setConsent(false)}}/>
+      </label>
+      <select className="rounded-xl border border-border bg-background p-2" aria-label="Conversation pressure" value={level} onChange={e=>setLevel(e.target.value as typeof level)}>
+        <option value="beginner">Supportive</option><option value="intermediate">Sceptical</option><option value="advanced">Under pressure</option>
+      </select>
+      <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Send this situation to Gemini and store it with the transcript in the shared Flowt workspace. Leave out private details.</label>
+      <button className={secondary} disabled={!consent||situation.trim().length<10||disabled} onClick={()=>start({
+        track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',level,other:'Counterpart',context:situation.trim(),prompts:['Open the exchange in character.']
+      })}>Start live rehearsal</button>
     </div>
   </details>
 }

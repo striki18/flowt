@@ -64,9 +64,13 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
         const audio=new Blob(parts,{type:rec.mimeType})
         if(!audio.size){setError('No audio captured. Check your microphone.');return}
         const row={id:crypto.randomUUID(),title,prompt,createdAt,duration:Date.now()-createdAt,audio}
-        setLatest(row)
-        try{await saveSolo(row);onSaved?.(row)}
-        catch{setError('Local storage failed. Download this recording now.')}
+        setBusy(true)
+        try{
+          await saveSolo(row)
+          window.dispatchEvent(new Event('flowt-solo-updated'))
+          onSaved?.(row)
+        }catch{setError('Local storage failed. Download this recording now.')}
+        finally{setLatest(row);setBusy(false)}
       }
       rec.onerror=()=>setError('Recording interrupted. Check the playback before continuing.')
       rec.start(1000)
@@ -106,8 +110,9 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
   useEffect(()=>{
     void refresh()
     const id=setInterval(refresh,60000)
+    window.addEventListener('flowt-solo-updated',refresh)
     window.addEventListener('focus',refresh)
-    return ()=>{clearInterval(id);window.removeEventListener('focus',refresh)}
+    return ()=>{clearInterval(id);window.removeEventListener('focus',refresh);window.removeEventListener('flowt-solo-updated',refresh)}
   },[])
   async function exportAll(){
     try{

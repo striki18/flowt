@@ -49,3 +49,7 @@ Verified 1b74444 playbook and Nexus round trip using production assets and simul
 ## Add goal-based daily workouts and local reading import
 
 92be985 verified on production with live assets and simulated AI. Track offers optional 7, 30 or 90 practice-day targets and 5, 10 or 20 minute routines. Plans count coached days and prioritize due reviews. Nexus extracts text from PDF, Markdown and TXT for offline search and spoken recall. The PDF module and worker add about 1.7 MB uncompressed to the offline shell. No OCR. Production build, 55 tests, synthetic PDF extraction and plan persistence passed locally.
+
+## Add opt-in custom conversation rehearsals and wait for solo storage
+
+78f1fc5 passed full deployed mobile, desktop, PDF, workout, voice and playback fixtures. Supabase flowt-api v16 matches local source and production workspace returned HTTP 200. Added custom pressure roleplay with explicit shared-workspace notice and scenario-aware repeat checks. 56 tests, production build and local Playwright suites passed after fixing a solo playback storage race. No live Gemini audio conversation or physical phone validation yet.

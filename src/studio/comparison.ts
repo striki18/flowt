@@ -15,6 +15,7 @@ export function validScoredAttempt(result: Result) {
 export function samePracticeConditions(a: Result, b: Result) {
   return validScoredAttempt(a) && validScoredAttempt(b) &&
     a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
+    (a.config.itemId!=='custom-conversation'||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
     a.config.scenarioVersion === b.config.scenarioVersion &&
     !!a.config.benchmark === !!b.config.benchmark &&
