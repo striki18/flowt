@@ -482,12 +482,12 @@ export function NotesPage() {
         <label className={quiet+' inline-block cursor-pointer'}>Import reading material<input type="file" aria-label="Import reading material" className="sr-only" disabled={disabled} accept=".pdf,.txt,.md" onChange={importReading}/></label>
         <p className="text-xs text-muted">PDF, TXT or Markdown · Local text extraction only. Image-only pages are skipped. Original files are not stored.</p>
       </div>
-      <p className="text-sm text-muted">Everything is stored locally on this device. Backups include saved memories. Export one before clearing browser data. Import Nexus or original Notes backups, or browser-exported HTML bookmarks.</p>
+      <p className="text-sm text-muted">Download backup saves your notes, links, bookmarks, saved page text, reminders and connections as JSON. Audio, original files and Reader books stay out of the backup. Keep it private. On another device, choose Import file to merge it. Conflicting edits are kept as copies. You can also import original Notes JSON or browser bookmarks in HTML.</p>
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
     <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
     {view==='graph'?<section className="space-y-4">
-      <h2 className="font-display text-2xl">Connections</h2>
+      <h2 className="font-display text-2xl">Connections</h2><p className="text-sm text-muted">Choose a memory below. Two memories can connect through two shared topics or one distinctive word in both titles. You can also link them yourself from an open memory.</p>
       <input aria-label="Find a graph memory" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a memory to explore" className="w-full rounded-xl border border-border bg-card p-3"/>
       <div className="max-h-44 overflow-y-auto rounded-xl border border-border">
         {visible.map(item=><button key={item.id} aria-pressed={selected===item.id} onClick={()=>focus(item.id)} className="block min-h-11 w-full truncate px-4 text-left text-sm aria-pressed:bg-accent">{titleFor(item)}</button>)}
@@ -521,7 +521,7 @@ export function NotesPage() {
       <section className="min-w-0">
         {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2"><span className="text-xs capitalize tracking-wide text-muted">{active.kind}{active.legacyCategory ? ' · '+active.legacyCategory : ''} · {drafts.has(active.id) ? 'Unsaved edits' : 'Saved locally'}</span><button className="text-xs text-muted underline" disabled={disabled || drafts.has(active.id)} onClick={()=>removeItem(active)}>Delete</button></div>
-          <Link className={quiet+' inline-flex'} to="/studio/train" state={{recallMemory:active.id}}>Practise this memory aloud</Link>
+
           <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
           {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
           <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>

@@ -153,3 +153,5 @@ test('local context retrieval finds substitutes and can be disabled',()=>{
  assert.deepEqual(find('espresso'),[one,two])
  assert.deepEqual(find('espresso',false),[one])
 })
+
+test('two short titles can connect without tags',()=>{assert.equal(related(makeMemory('note','Negotiation tips'),[makeMemory('note','Negotiation tactics'),makeMemory('note','Sleep tips')]).length,1)})

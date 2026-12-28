@@ -33,10 +33,11 @@ export function normalizeUrl(input: string): string | null {
 }
 export function related(item: MemoryItem, others: MemoryItem[], max = 6): { item: MemoryItem; shared: string[] }[] {
   const a = new Set(item.topics)
+  const titles = new Set(textTokens(item.title).filter(t=>/^[a-z]{6,}$/.test(t) && !['untitled','reading','bookmark','meeting','update','project','practice','important','reminder'].includes(t)))
   return others.filter(other => other.id !== item.id).map(other => {
     const shared = other.topics.filter(word => a.has(word))
     return { item: other, shared }
-  }).filter(pair => pair.shared.length >= 2).sort((x, y) => y.shared.length - x.shared.length || y.item.updatedAt - x.item.updatedAt).slice(0, max)
+  }).filter(pair => pair.shared.length >= 2 || pair.shared.some(t=>titles.has(t)&&textTokens(pair.item.title).includes(t))).sort((x, y) => y.shared.length - x.shared.length || y.item.updatedAt - x.item.updatedAt).slice(0, max)
 }
 function request<T>(r: IDBRequest<T>): Promise<T> { return new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error || new Error('Storage error')) }) }
 function transactionDone(tx: IDBTransaction): Promise<void> { return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('Storage failed')); tx.onabort = () => reject(tx.error || new Error('Storage aborted')) }) }
