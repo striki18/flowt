@@ -13,7 +13,7 @@ function Home() {
         <Link className="grid size-11 place-items-center" aria-label="Settings" to="/studio/settings"><Icon name="settings" size={23}/></Link>
       </header>
       {([['train','Flow','Speaking drills','audio'],['flow','Train','Real conversations','chat'],['read','Read','Books & audio','book'],['notes','Notes','Ideas & links','note']] as const).map(([path,label,hint,icon])=>
-        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="flex-1"><strong className="block font-display text-2xl">{label}</strong><span className="text-sm">{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
+        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="launch-label flex-1"><strong className="block font-display text-2xl">{label}</strong><span className="text-sm">{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
     </main>
     <div className="hidden md:block"><Marketing /></div>
   </>

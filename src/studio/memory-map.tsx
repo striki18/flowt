@@ -5,7 +5,7 @@ import { secondary } from "./layout";
 
 type Link = { item: MemoryItem; reason: string; edge?: MemoryEdge };
 type XY = { x: number; y: number };
-const colors = ["#7fe3fb", "#ceb9ff", "#ffba82", "#82e4b0", "#ff9fba", "#a1baff"];
+const colors = ["#56daf4", "#ba92fc", "#ffad61", "#70e7bd", "#fa7da6", "#76adff"];
 const title = (item: MemoryItem) => item.title || item.body.slice(0, 60) || "Untitled";
 export function MemoryMap({
   data,
@@ -142,7 +142,7 @@ export function MemoryMap({
   const buttons =
     "min-h-10 min-w-10 rounded-full border border-white/25 bg-[#15294b] px-3 text-sm text-white";
   return (
-    <section
+    <section data-map={expanded?"expanded":"normal"}
       className={
         expanded ? "fixed inset-0 z-50 flex flex-col bg-background p-3 overflow-auto" : "space-y-3"
       }
@@ -283,7 +283,7 @@ export function MemoryMap({
                   <text
                     x={Math.max(55 - p.x, Math.min(0, size.w - 55 - p.x))}
                     y={offsets.get(n.i)}
-                    fontSize={11}
+                    fontSize={12}
                     fill="#e4f4ff"
                     stroke="#0b1529"
                     strokeWidth="3"
@@ -297,6 +297,7 @@ export function MemoryMap({
             );
           })}
         </svg>
+        {active&&<div className="graph-note" aria-hidden="true"><b>{title(active.item).slice(0,38)}</b><span>{nearby.size} connected</span></div>}
         {(!nodes.length || (filter && !matches.length)) && (
           <p className="pointer-events-none absolute inset-x-3 top-1/2 text-center text-sm">
             {nodes.length ? "No matching memories." : "Save a memory to start your graph."}

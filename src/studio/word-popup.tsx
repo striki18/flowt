@@ -168,7 +168,7 @@ export function WordPopup({
           12,
           Math.min(innerWidth - width - 12, rect.left + rect.width / 2 - width / 2),
         ),
-        top: above ? rect.top - 12 : rect.bottom + 12,
+        top: above ? Math.min(innerHeight-12,rect.top-12) : Math.max(12,rect.bottom+12),
       };
       timer = window.setTimeout(async () => {
         if (id !== version) return;

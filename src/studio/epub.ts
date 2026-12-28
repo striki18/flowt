@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 
 // Only unpack the container, package and spine documents. Never load embedded resources.
-export async function epub(file: File) {
+export async function epub(file: File,cover?:(url:string)=>void) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let remaining = 24 * 1024 * 1024;
   const files = unzipSync(bytes, {
@@ -29,6 +29,22 @@ export async function epub(file: File) {
       i.getAttribute("href"),
     ]),
   );
+  if(cover)try{
+    const legacy=pkg.querySelector('meta[name="cover"]')?.getAttribute('content')
+    const href=pkg.querySelector('item[properties~="cover-image"]')?.getAttribute('href') || (legacy&&manifest.get(legacy))
+    if(href){
+      const name=decodeURIComponent(new URL(href,'https://book.invalid/'+path).pathname.slice(1))
+      const image=unzipSync(bytes,{filter:f=>f.name===name&&f.originalSize<=4000000&&/\.(png|jpe?g|webp)$/i.test(f.name)})[name]
+      if(image){
+        const source=await createImageBitmap(new Blob([new Uint8Array(image)]),{resizeWidth:340,resizeHeight:480})
+        const canvas=document.createElement('canvas')
+        canvas.width=340;canvas.height=480
+        canvas.getContext('2d')?.drawImage(source,0,0)
+        source.close()
+        cover(canvas.toDataURL('image/jpeg',.82))
+      }
+    }
+  }catch{/* Missing covers use the local illustration. */}
   const chapters = [];
   for (const item of pkg.querySelectorAll("spine > itemref")) {
     const href = manifest.get(item.getAttribute("idref"));

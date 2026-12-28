@@ -22,12 +22,13 @@ if(labels.map(x=>x.trim()).join('|')!=='Flow|Train|Read|Track|Settings')throw Er
 }
 if(route==='train'){
 const skills=await page.getByRole('group',{name:'Choose a skill'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top, hint:n.lastElementChild.textContent,overflow:n.scrollWidth>n.clientWidth})))
-if(skills.length!==8 || skills.some(s=>s.top!==skills[0].top||s.overflow||/\d/.test(s.hint)||!/^\S+(?: \S+){1,2}$/.test(s.hint)))throw Error('Skill row '+width)
+if(skills.length!==8 || skills.some(s=>(width>=1024&&s.top!==skills[0].top)||s.overflow||/\d/.test(s.hint)||!/^\S+(?: \S+){1,2}$/.test(s.hint)))throw Error('Skill row '+width)
+if(width<1024&&skills.some((s,i)=>i>0&&s.top<=skills[i-1].top))throw Error('Skill list order '+width)
 const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
 if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+width)
 const title=await page.getByRole('heading',{name:'Flow',exact:true}).boundingBox()
 const bench=await page.getByRole('button',{name:'Speaking benchmark'}).boundingBox()
-if(Math.abs(title.y-bench.y)>24)throw Error('Benchmark alignment '+width)
+if(bench.y<title.y+title.height||bench.y>title.y+title.height+26)throw Error('Benchmark alignment '+width)
 }
 if(overflow>0){console.log(route,width,overflow);process.exitCode=1}
 if(width===360&&process.env.FLOWT_CAPTURE)await page.screenshot({path:'../'+route+'.png'})

@@ -10,6 +10,8 @@ export const h2 = 'font-display text-lg font-semibold tracking-tight'
 export const eyebrow = 'text-xs font-semibold uppercase tracking-[0.16em] text-muted'
 
 const paths = {
+  calendar:'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 14h.2m4 0h.2m4 0h.2M8 17h.2m4 0h.2',
+  case:'M3 7h18v14H3zM8 7V4h8v3M3 12l9 2 9-2M12 13v3',
   backup:'M5 17H4a4 4 0 0 1 1-8 7 7 0 0 1 14 0 4 4 0 0 1 0 8h-1M12 21V10m-4 4 4-4 4 4',
   chat:'M21 11a9 8 0 0 1-12 7.5L3 21l1.6-5.5A9 8 0 1 1 21 11Z M8 11h.1m4 0h.1m4 0h.1',
   note:'M12 4H4v16h16v-8M9 15l1-4 9-9 3 3-9 9-4 1Z',

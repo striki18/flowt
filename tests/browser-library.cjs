@@ -53,7 +53,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
     await p.getByRole('link').filter({hasText:name}).waitFor()
   }
   const openTitle=async (name,words)=>{
-    await p.getByText(name,{exact:true}).tap()
+    await p.getByRole('link').filter({hasText:name}).getByText(name,{exact:true}).tap()
     await p.waitForURL('**/studio/read?book=*')
     await p.locator('article').filter({hasText:words}).waitFor()
     assert.equal(await p.getByLabel('Bookshelf',{exact:true}).locator('option:checked').textContent(),name)

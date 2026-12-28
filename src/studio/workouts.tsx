@@ -144,7 +144,7 @@ export function DailyWorkout({sessions}:{sessions:Result[]}){
     catch{setError('Plan storage unavailable. You can still follow this workout.')}
   }
   return <details className={panel}>
-    <summary className="cursor-pointer font-medium"><span className="workout-icon"><Icon name="trend"/></span>Daily workout · {minutes} minutes</summary>
+    <summary className="cursor-pointer font-medium"><span className="workout-icon"><Icon name="calendar"/></span>Daily workout · {minutes} minutes</summary>
     <div className="mt-4 space-y-3 text-sm">
       <Link className={secondary} to={drillLink('benchmark-speaking')}>Take a speaking baseline</Link>
       <div className="flex flex-wrap gap-2">

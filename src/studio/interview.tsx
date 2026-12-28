@@ -75,7 +75,7 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   },[step,company,position,site,siteUrl,attempt,geminiConfigured,connected])
   const jobOK=!!position.trim()&&!!company.trim()&&job.trim().length>=20&&siteOK
   const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?jobOK:!!answers[step-1]?.trim()
-  return <section className={panel} aria-label="Interview Preparation">
+  return <section className={panel+" interview-card"} data-step={step} aria-label="Interview Preparation">
     <div className="mb-5 flex items-center justify-between gap-2">
       <h2 className={h2}>Interview Preparation</h2>
       <Link className="p-2 text-sm text-primary" to="/studio/flow">Close</Link>
@@ -94,13 +94,13 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       <button className={secondary} disabled={busy} onClick={()=>{setManual(true);fail('');go(1)}}>Enter manually</button>
       {error&&<p role="alert">{error}</p>}
     </div>}
-    {step>0&&step<5&&<label key={step} className="block"><span className="mb-2 block text-xs text-muted">{step} of 4</span>{questions[step-1]}
+    {step>0&&step<5&&<label key={step} className="block"><span className="kicker">{step} of 4</span><progress className="wizard-progress" max={4} value={step}/><span className="wizard-question">{questions[step-1]}</span>
       <textarea className={field} rows={5} maxLength={2500} value={answers[step-1]} onChange={e=>setAnswers(answers.map((a,i)=>i===step-1?e.target.value:a))}/></label>}
     {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}
 
     {step===7&&<>
-      <h3 className="break-words font-medium">{position} · {company}</h3>
-      <div aria-live="polite" className="mt-4 space-y-2 break-words text-sm">
+      <h3 className="company-heading">{company}</h3><p className="text-muted">{position}</p>
+      <div data-research="" aria-live="polite" className="mt-4 space-y-2 break-words text-sm">
         {searching&&!skip&&<p role="status">Researching {company}…</p>}
         {problem&&!skip&&<p>{problem} <button className="min-h-11 font-medium text-primary underline" onClick={()=>retry(n=>n+1)}>Retry</button></p>}
         {research&&!skip&&<>
@@ -113,7 +113,7 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
         {geminiConfigured&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={skip} onChange={e=>skipFacts(e.target.checked)}/>Use job details only</label>}
       </div>
       <fieldset className="mt-5"><legend>Interviewer</legend>
-        <div className="mt-3 grid grid-cols-2 gap-2">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
+        <div className="role-list">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
       </fieldset>
       <label className="my-5 flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={agree} onChange={e=>consent(e.target.checked)}/>Use my background and job details for this AI interview. The transcript and feedback are saved in the shared workspace.</label>
       {!geminiConfigured&&<Link className="text-primary underline" to="/studio/settings">Set up voice in Settings</Link>}

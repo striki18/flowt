@@ -1,3 +1,4 @@
+import {Artwork} from './art'
 import { paginate } from "./pagination";
 import { setMany, delMany } from "idb-keyval";
 import { MemoryMap } from "./memory-map";
@@ -579,14 +580,15 @@ export function NotesPage() {
     });
   }
   async function addBook(file: File, caption: string) {
-    const source = await extractReading(file);
+    let cover:string|undefined;
+    const source = await extractReading(file,uri=>{cover=uri});
     const { content, sections } = paginate(source);
     if (!content.length) throw Error("No readable text found.");
     const item = makeMemory("note", caption || content[0], file.name);
     const id = "book:" + item.id;
     item.bookId = id;
     await setMany([
-      [id, { id, title: file.name, page: 0, marks: [], sections, count: content.length }],
+      [id, { id, cover, title: file.name, page: 0, marks: [], sections, count: content.length }],
       ["text:" + id, content],
     ]);
     try {
@@ -757,7 +759,7 @@ export function NotesPage() {
     setSelected(id);
   };
   return (
-    <div
+    <div data-library={view}
       className={
         view !== "graph" && !active && !importOpen
           ? "library-shell mx-auto max-w-3xl"
@@ -766,7 +768,7 @@ export function NotesPage() {
     >
       <title>Notes — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-4xl">Notes</h1>
+        <h1 className="font-display text-4xl">{tabs.find(tab=>tab.id===view)?.label||"Notes"}</h1>
         <div className="flex items-center gap-2">
           <button disabled={recording} className={quiet} onClick={() => setImportOpen((v) => !v)}>
             Import / export
@@ -992,7 +994,8 @@ export function NotesPage() {
                             : displayDate(createdAt)}
                         </p>
                       )}
-                    <div className="library-message">
+                    <div className="library-message" data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
+                      {view==='favourites'&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
                       {item?.bookId ? (
                         <>
                           <Link className="block text-left" to={"/studio/read?book="+encodeURIComponent(item.bookId)}>
@@ -1015,11 +1018,17 @@ export function NotesPage() {
                           disabled={recording || transcribing || !!voiceDraft}
                           onClick={() => focus(item.id)}
                         >
+                          {item.url&&<span className="link-story">
+                            {view!=='favourites'&&<Artwork title={item.url} banner/>}
+                            {titleFor(item)!==item.url.split('/')[2]&&<span className="link-domain">{item.url.split('/')[2]}</span>}
+
+                            {view!=="home"&&item.pageSnapshot?.description&&<span className="line-clamp-2 text-sm text-muted">{item.pageSnapshot.description}</span>}
+                          </span>}
                           {(item.url ||
                             item.bookId ||
                             !item.body ||
                             !item.body.startsWith(item.title)) && (
-                            <strong className="block font-medium">{titleFor(item)}</strong>
+                            <strong className="block font-medium">{item.pageSnapshot?.title||titleFor(item)}</strong>
                           )}
                           {item.url && !item.body.includes(item.url) && (
                             <span className="block truncate text-sm text-primary underline">

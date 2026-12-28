@@ -1,3 +1,4 @@
+import {ProgressView} from './visuals'
 import {DeviceBackup} from './device-backup-panel'
 import {Themes} from './themes'
 import {ReadingLog} from './reader'
@@ -176,7 +177,8 @@ export function TrackPage() {
     ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
   ]
   return <>
-    <PageTitle label="Progress" title="Track" description="Only assessed attempts count toward scores." />
+    <PageTitle label="Track" title="Track" />
+    <ProgressView sessions={sessions} spoken={spoken}/>
     <ReadingLog/>
     <div className="space-y-5">
       <section className={panel+" next-practice"}>

@@ -1,3 +1,4 @@
+import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
 import { narrate, narrators } from "./narration";
 import { paginate, type Section, type Highlight } from "./pagination";
@@ -12,6 +13,7 @@ import { getGeminiKey } from "./services";
 import { extractReading } from "./reading";
 
 type Book = {
+  cover?:string;
   id: string;
   title: string;
   page: number;
@@ -272,10 +274,11 @@ export function Reader() {
     reset();
     lock(true);
     try {
+      let cover:string|undefined;
       let source = "",
         title = "";
       if (file) {
-        source = await extractReading(file);
+        source = await extractReading(file,uri=>{cover=uri});
         title = file.name;
       } else if (input === "URL") {
         const req = new AbortController();
@@ -293,7 +296,7 @@ export function Reader() {
       const b = {
         id: "book:" + crypto.randomUUID(),
         page: 0,
-        title,
+        title, cover,
         sections,
         count: content.length,
         marks: [],
@@ -391,6 +394,7 @@ export function Reader() {
         : pane.scrollTop >= extent - 1
           ? 100
           : Math.min(99, Math.max(0, Math.floor((100 * pane.scrollTop) / extent)));
+    setProgress(percent)
     const pdfPage = book.title.toLowerCase().endsWith(".pdf")
       ? book.sections
           ?.filter((section) => section.page <= n && /^Page [0-9]+$/.test(section.title))
@@ -697,6 +701,16 @@ export function Reader() {
       lock(false);
     }
   }
+  const [progress,setProgress]=useState(0)
+  const [sleepAt,sleep]=useState(0)
+  const pauseRef=useRef(pauseNarration)
+  pauseRef.current=pauseNarration
+  useEffect(()=>{
+    if(!sleepAt)return
+    const id=setTimeout(()=>{pauseRef.current();sleep(0)},sleepAt-Date.now())
+    return ()=>clearTimeout(id)
+  },[sleepAt])
+  useEffect(()=>sleep(0),[book?.id,mode])
   const [bg, color] = themes[prefs.theme];
   const marks = useMemo(() => {
     const groups = new Map<number, Highlight[]>();
@@ -707,7 +721,7 @@ export function Reader() {
     return groups;
   }, [book?.highlights]);
   return (
-    <div className="mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
+    <div className="reader-studio mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
       <h1 className="font-display text-3xl font-semibold">Read</h1>
       <div className="grid grid-cols-3 gap-2">
         {["URL", "Paste text"].map((m) => (
@@ -789,6 +803,34 @@ export function Reader() {
           </p>
         </section>
       )}
+      {book&&<div className="book-feature">
+        <Artwork title={book.title} cover={book.cover}/>
+        <div><p className="kicker">{modes[mode]}</p><h2>{book.title}</h2>
+        <progress aria-label="Book completion" max={100} value={progress}/> <small>{progress}%</small>
+        {!speaking&&<button className={button} disabled={disabled} onClick={resumeMode}>{["Continue reading", "Continue reading aloud", "Continue listening"][mode]}</button>}</div>
+      </div>}
+      {book&&(
+          <div className="reading-modes grid grid-cols-3 gap-1 rounded-full bg-accent p-1">
+            {modes.map((m, i) => (
+              <button
+                key={m}
+                disabled={disabled}
+                aria-pressed={mode === i}
+                className="min-h-11 rounded-full text-sm font-medium aria-pressed:bg-primary aria-pressed:text-white"
+                onClick={() => {
+                  stop();
+
+                  switchMode(i);
+                  if(i===2)requestAnimationFrame(()=>readerBox.current?.scrollIntoView({block:"start"}));
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+      )}
+      {shelf.length>1&&<div><h2 className="font-display text-2xl mb-3">Your bookshelf</h2><div className="covers">{shelf.map(b=><button key={b.id} disabled={disabled} aria-pressed={b.id===book?.id} aria-label={'Open '+b.title} onClick={()=>void select(b)}><Artwork title={b.title} cover={b.cover}/><span className="block truncate">{b.title}</span></button>)}</div></div>}
       {!!shelf.length && (
         <select
           aria-label="Bookshelf"
@@ -809,32 +851,6 @@ export function Reader() {
       )}
       {book && (
         <>
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-accent p-1">
-            {modes.map((m, i) => (
-              <button
-                key={m}
-                disabled={disabled}
-                aria-pressed={mode === i}
-                className="min-h-11 rounded-full text-sm font-medium aria-pressed:bg-primary aria-pressed:text-white"
-                onClick={() => {
-                  stop();
-
-                  switchMode(i);
-                }}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-          {!speaking && (
-            <button
-              className="min-h-11 text-primary text-sm font-medium"
-              disabled={disabled}
-              onClick={resumeMode}
-            >
-              {["Continue reading", "Continue reading aloud", "Continue listening"][mode]}
-            </button>
-          )}
           {Boolean(book.sections?.length) && (
             <select
               aria-label="Chapters and pages"
@@ -912,7 +928,7 @@ export function Reader() {
             </div>
           </details>
           <div
-            ref={readerBox}
+            ref={readerBox} data-reader={mode===2?"listen":"book"} data-full={full}
             className={
               full
                 ? "fixed inset-0 z-[200] flex flex-col gap-2 overflow-auto bg-background p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
@@ -940,6 +956,7 @@ export function Reader() {
                 {marked ? "Unmark" : "Bookmark"}
               </button>
             </div>
+            {(mode===2&&!full)&&<div className="now-playing"><Artwork title={book.title} cover={book.cover}/><h2>{book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title}</h2></div>}
             <div className={full ? "relative min-h-40 flex-1" : "relative h-[70svh]"}>
               <article
                 tabIndex={0}
@@ -988,7 +1005,7 @@ export function Reader() {
               key={book.id + ":" + page + ":" + mode + ":" + full}
               article={article}
             />
-            <div className="flex items-center gap-3">
+            <div className="book-jump flex items-center gap-3">
               <button
                 className={secondary}
                 disabled={disabled || !page}
@@ -1040,7 +1057,7 @@ export function Reader() {
               />
             )}
             {mode === 2 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="listen-controls flex flex-wrap gap-2">
                 <select
                   aria-label="Voice"
                   className={field}
@@ -1070,7 +1087,7 @@ export function Reader() {
                 </select>
                 <button
                   className={button}
-                  disabled={!prefs.voice && !window.speechSynthesis}
+                  data-play="" disabled={!prefs.voice && !window.speechSynthesis}
                   onClick={() => {
                     if (!speaking) {
                       warn("");
@@ -1086,8 +1103,9 @@ export function Reader() {
                     }
                   }}
                 >
-                  {speaking ? (paused ? "Resume" : "Pause") : "Play"}
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={speaking&&!paused?"M5 3h5v18H5zM14 3h5v18h-5z":"M5 2v20l16-10z"}/></svg><span>{speaking ? (paused ? "Resume" : "Pause") : "Play"}</span>
                 </button>
+                <select className={field} aria-label="Sleep timer" value={sleepAt?String(sleepAt):"0"} onChange={e=>sleep(+e.target.value?Date.now()+Number(e.target.value)*60000:0)}><option value="0">Sleep timer</option>{sleepAt>0&&<option disabled value={sleepAt}>Until {new Date(sleepAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</option>}{[10,20,30,60].map(n=><option key={n} value={n}>{n} min</option>)}</select>
                 {speaking && (
                   <button className={secondary} onClick={stop}>
                     Stop

@@ -3,7 +3,7 @@ import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 // The caller owns the microphone, recording and active clock. A socket can
 // be replaced without destroying that capture or creating a new assessment.
 type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
-type Options = { now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
+type Options = { muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
 export type VoiceConnection = {
   begin:(continuation?:boolean)=>void
   pause:()=>void
@@ -168,12 +168,12 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
       begin(continuation=false){
         if(!ready||closed)throw new Error('Live practice disconnected before practice began.')
         begun=true;paused=false;resetSpeech()
-        stream.getAudioTracks().forEach(t=>t.enabled=true)
+        stream.getAudioTracks().forEach(t=>t.enabled=!options.muted?.())
         send({realtimeInput:{text:continuation?'Continue the existing practice from the supplied conversation history; do not restart.':'Begin the practice now with your opening line.'}})
       },
       pause(){paused=true;stream.getAudioTracks().forEach(t=>t.enabled=false);send({realtimeInput:{audioStreamEnd:true}});stopAudio();resetSpeech()},
-      resume(){if(!ready||closed)throw new Error('Reconnect to resume practice.');current=undefined;resetSpeech();paused=false;stream.getAudioTracks().forEach(t=>t.enabled=true)},
-      prompt(){if(!paused&&ready)send({realtimeInput:{text:'Continue with the next appropriate coaching prompt or buyer objection.'}})},
+      resume(){if(!ready||closed)throw new Error('Reconnect to resume practice.');current=undefined;resetSpeech();paused=false;stream.getAudioTracks().forEach(t=>t.enabled=!options.muted?.())},
+      prompt(){if(!paused&&ready)send({realtimeInput:{text:options.interview?'Continue with the next relevant interview question based on the job responsibilities and previous answer.':'Continue with the next appropriate coaching prompt or buyer objection.'}})},
       snapshot,
       async finish(){
         ending=true;paused=true;stopAudio()

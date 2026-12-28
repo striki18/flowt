@@ -1,3 +1,4 @@
+import {ScoreGauge,Signal} from './visuals'
 import {saveSkillInsight} from './nexus-store'
 import {Interview} from './interview'
 import {displayCopy} from './display-copy'
@@ -89,10 +90,12 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
         <span>{time(result.duration)}</span>
       </div>
       <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{result.config.title}</h3>
-      {score.overall!==null&&<div className="mt-2 flex items-baseline gap-2"><strong className="font-display text-5xl tabular-nums">{score.overall.toFixed(1)}</strong><span className="text-xl text-white/80">/ 10</span>
+      {score.overall!==null&&<div className="score-value"><ScoreGauge score={score.overall}/>
         {change!==undefined&&<span className="ml-auto text-sm">{change>0?'+':''}{change.toFixed(1)} vs last</span>}</div>}
       <p className="mt-2 text-sm text-white/90">{score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):score.feedback}</p>
     </div>
+    {ordered.length>0&&<div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div>}
+    <Replay key={result.id} result={result}/>
     {ordered.map((skill)=>{
       const quote=skill.evidence?.[0]
       const moment=quote?result.transcript.find(t=>t.speaker==='user'&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
@@ -112,7 +115,6 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
         {skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
       </article>
     })}
-    <Replay key={result.id} result={result}/>
     {score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{score.feedback}</p>}
     <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-3 font-medium">How this was assessed</summary>
       {score.criteria&&<p>{score.criteria}</p>}
@@ -146,6 +148,14 @@ function usePractice(track:Track) {
   const meter=useRef<HTMLMeterElement>(null)
   const input=useRef({last:0,loud:0,started:0})
   const [turns, setTurns] = useState<Turn[]>([])
+  const [muted,setMuted]=useState(false)
+  const mutedRef=useRef(false)
+  function toggleMic(){
+    if(phase.current!=='live')return
+    mutedRef.current=!mutedRef.current
+    stream.current?.getAudioTracks().forEach(t=>t.enabled=!mutedRef.current)
+    setMuted(mutedRef.current)
+  }
   const [showCaptions, setShowCaptions] = useState(true)
   const [recording, setRecording] = useState(false)
   const [recovering,setRecovering]=useState(true)
@@ -297,7 +307,7 @@ function usePractice(track:Track) {
       onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
       onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
       onDisconnect:error=>disconnected(error,request,version),
-    },{now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
+    },{muted:()=>mutedRef.current,interview:!!briefRef.current,now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
     if(request!==pending.current||version!==transportVersion.current){connection.close();return null}
     voice.current=connection;return connection
   }
@@ -315,10 +325,16 @@ function usePractice(track:Track) {
       media.start(1000);recorder.current={media,done};setRecording(true)
     }catch{setMessage('Recording unavailable. Your coach can still review the transcript.')}
   }
+  const [jobLabel,labelJob]=useState('')
   const briefRef=useRef<string|undefined>(undefined)
   async function start(config:SessionConfig,brief?:string) {
     if(phase.current||recovering)return
+    mutedRef.current=false;setMuted(false)
     briefRef.current=brief
+    if(brief){
+      const {company,position}=JSON.parse(brief)
+      labelJob(company+' · '+position)
+    }else labelJob('')
     const request=++pending.current,version=++transportVersion.current
     clock.current.reset();automaticRetry.current=false;autoEligible.current=false;captured.current=emptyCapture();durableDraft.current=false;setDraftOnDevice(false)
     voiceSettings.current={accent:workspace.settings.accent,readAloud:workspace.settings.readAloud}
@@ -412,7 +428,7 @@ function usePractice(track:Track) {
     try{await putPending(data);if(request===pending.current){durableDraft.current=true;setDraftOnDevice(true)}}catch{if(request===pending.current)setMessage('Local draft storage is unavailable; keep this page open until the attempt is saved.')}
     if(request===pending.current)await save()
   }
-  return {meter,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
+  return {meter,jobLabel,muted,toggleMic,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
 }
 
 function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> }) {
@@ -434,26 +450,30 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
   if(!run)return message&&!practice.result?<p role="alert" className="mb-3 rounded-xl border border-border bg-card p-4 text-sm">{message}</p>:null
   const started=['live','paused','disconnected','reconnecting'].includes(run.status)
+  const lastCoach=practice.turns.filter(t=>t.speaker==='coach').at(-1)
   const mic=practice.input.current
   const noCaption=run.duration>=10&&!practice.turns.some(t=>t.speaker==='user'&&t.text.trim())
   const stalled=run.duration>=3&&performance.now()-mic.last>2500
-  return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session">
+  return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session" data-live={run.config.itemId==='interview'?'interview':'practice'}>
+    {run.config.itemId==='interview'&&<div className="speaker-badge" aria-hidden="true">{run.config.other==='Hiring manager'?'HM':run.config.other==='Owner'?'O':run.config.other}</div>}
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.title}</h2><p className="mt-1 text-sm text-muted">{run.config.subtitle}</p></div>
+      <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.itemId==='interview'?run.config.other:run.config.title}</h2><p className="mt-1 text-sm text-muted break-words">{practice.jobLabel||run.config.subtitle}</p></div>
       <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to start speaking.</p>}
     {started && <>
-      <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
+      <Signal meter={practice.meter} live={run.status==='live'}/>
+      {practice.showCaptions&&<p className="live-question">{displayCopy(lastCoach?.text||'')|| (run.config.track==='train'&&run.config.itemId!=='custom-conversation'?run.config.prompts[0]:'')}</p>}
+      <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.muted?'Microphone muted':practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
       {run.status==='live'&&<>
         <meter aria-label="Microphone signal" ref={practice.meter} className="mt-1 w-full" min={0} max={1}/>
-        {(stalled||noCaption)&&<p role="status" className="mt-1 text-sm">{stalled?'No audio frames sent recently. Check your connection and microphone.':!mic.loud?'No clear input yet. If you spoke, check mute or select a microphone in Settings → Device check.':'Audio detected. Waiting for your first caption. Pause briefly after speaking.'}</p>}
+        {!practice.muted&&(stalled||noCaption)&&<p role="status" className="mt-1 text-sm">{stalled?'No audio frames sent recently. Check your connection and microphone.':!mic.loud?'No clear input yet. If you spoke, check mute or select a microphone in Settings → Device check.':'Audio detected. Waiting for your first caption. Pause briefly after speaking.'}</p>}
       </>}
-      <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.speaker==="coach"?displayCopy(t.text):t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
+      <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).filter(t=>t!==lastCoach).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.speaker==="coach"?displayCopy(t.text):t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
+      <div className="call-options"><button type="button" disabled={run.status!=='live'} aria-pressed={practice.muted} onClick={practice.toggleMic}><Icon name="mic"/>{practice.muted?'Unmute':'Mute'}</button><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label></div>
     </>}
-    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+    <div className="live-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
       {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
       {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and preparing feedback…</p>}
@@ -527,9 +547,10 @@ export function PracticePage({ track }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={interview||flowStep===0?"Train":"Cold-call practice"} title="Train" /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
+    {!active && <>{isFlow ? <PageTitle label={interview||flowStep===0?"Train":"Cold-call practice"} title="Train" /> : <><div className="train-heading">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
-      <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
+      <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
+      <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
     </div>
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
       {['Rehearse','Remix','Solo'].map((label,i)=><button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
@@ -551,14 +572,14 @@ export function PracticePage({ track }: { track: Track }) {
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
-      {!active&&isFlow&&!interview&&flowStep===0&&<Link to="/studio/flow?interview=1" className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="chat" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>}
+      {!active&&isFlow&&!interview&&flowStep===0&&<Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>}
       {!active && !interview && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
             <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
+            <div className="mode-list">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
             <details className="mt-4 border-t border-border py-2"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
           </>}
           {flowStep===1&&<>
@@ -581,7 +602,7 @@ export function PracticePage({ track }: { track: Track }) {
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
-      {!active&&!isFlow&&<div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>}
+
       {!active&&isFlow&&!interview&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
     {!active && isFlow && !interview && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
