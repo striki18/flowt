@@ -91,8 +91,7 @@ export function Study({ source, disabled = false }: { source: string; disabled?:
       <summary className="font-medium">Study this excerpt</summary>
       <div className="space-y-3">
         <p className="text-muted">
-          Only when you send, the excerpt and this discussion go to an external AI service. Leave
-          out private details.
+          Sending shares the excerpt and chat with an online AI service. Omit sensitive details.
         </p>
         <blockquote className="max-h-28 overflow-auto whitespace-pre-wrap border-l-2 border-border pl-3">
           {passage}

@@ -182,7 +182,7 @@ export function CustomConversation({previous,disabled,start}:{previous?:SessionC
       <select className="rounded-xl border border-border bg-background p-2" aria-label="Conversation pressure" value={level} onChange={e=>setLevel(e.target.value as typeof level)}>
         <option value="beginner">Supportive</option><option value="intermediate">Sceptical</option><option value="advanced">Under pressure</option>
       </select>
-      <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Send this situation to an external AI service and store it with the transcript in the shared Flowt workspace. Leave out private details.</label>
+      <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Allow online AI processing. Others in this workspace can see the saved scenario and transcript.</label><p className="text-sm text-muted">Use fictional names and omit sensitive details.</p>
       <button className={secondary} disabled={!consent||situation.trim().length<10||disabled} onClick={()=>start({
         track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',level,other:'Counterpart',context:situation.trim(),prompts:['Open the exchange in character.']
       })}>Start live rehearsal</button>

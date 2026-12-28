@@ -744,10 +744,7 @@ export function Reader() {
           {mode === 1 && (
             <div className="space-y-3">
               <p className="text-sm text-muted">
-                Read this passage in English. Stop within 90 seconds. Audio and this passage go to
-                an external AI service for feedback. Live highlighting uses browser speech
-                recognition where available and may send audio to its provider. The last 100 reviews
-                stay in Track on this device.
+                Read aloud in English for up to 90 seconds.</p><p className="text-sm text-muted">Online AI feedback uses your audio and text. Live highlighting may also send audio to your browser’s speech service. Track keeps your last 100 reviews on this device.
               </p>
               <button
                 className={button}
