@@ -1,6 +1,6 @@
 // Nexus keeps its private library in the browser. Nothing here is sent to Supabase.
 export type MemoryKind = 'note' | 'link' | 'bookmark'
-export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[] }
+export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; legacyCategory?: string }
 export type MemoryEdge = { id: string; a: string; b: string; manual: boolean }
 export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
@@ -48,32 +48,71 @@ export function openNexus(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result)
   })
 }
-function legacyNotes(): MemoryItem[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem('flowt.notes.v1') || '[]')
-    if (!Array.isArray(value)) return []
-    return value.filter(n => n && typeof n.id === 'string' && typeof n.body === 'string' && typeof n.title === 'string').map(n => {
-      const entry = n as { id: string; body: string; title: string; updatedAt?: number; category?: string }
-      const body = entry.body || ''
-      const title = entry.title || body.split('\n')[0]?.slice(0, 72) || 'Untitled'
-      const item: MemoryItem = { id: entry.id, kind: 'note', title, body, createdAt: entry.updatedAt || now(), updatedAt: entry.updatedAt || now(), topics: [] }
-      item.topics = topicsFor(item)
-      return item
-    })
-  } catch { return [] }
+export const legacyNotesKey = 'flowt.notes.v1'
+
+export function parseLegacyNotes(raw: string | null): MemoryItem[] {
+  if (raw === null) return []
+  const entries: unknown = JSON.parse(raw)
+  if (!Array.isArray(entries)) throw new Error('The original Notes data is invalid.')
+  const ids = new Set<string>()
+  return entries.map(entry => {
+    if (!entry || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id)
+      || typeof entry.title !== 'string' || typeof entry.body !== 'string'
+      || typeof entry.category !== 'string' || !Number.isFinite(entry.updatedAt)) {
+      throw new Error('The original Notes data contains invalid or duplicate records.')
+    }
+    ids.add(entry.id)
+    const item: MemoryItem = {
+      id: entry.id, kind: 'note', title: entry.title, body: entry.body,
+      createdAt: entry.updatedAt, updatedAt: entry.updatedAt,
+      legacyCategory: entry.category, topics: [],
+    }
+    item.topics = topicsFor(item)
+    return item
+  })
 }
+
+async function readThenWrite<T>(
+  tx: IDBTransaction,
+  read: IDBRequest<T>,
+  write: (result: T) => void,
+) {
+  const done = transactionDone(tx)
+  const queued = new Promise<void>((resolve, reject) => {
+    read.onerror = () => reject(read.error)
+    read.onsuccess = () => {
+      try {
+        write(read.result)
+        resolve()
+      } catch (error) {
+        tx.abort()
+        reject(error)
+      }
+    }
+  })
+  await Promise.all([queued, done])
+}
+
 export async function migrateLegacy(db: IDBDatabase): Promise<void> {
   const tx = db.transaction([STORE_ITEMS, STORE_META], 'readwrite')
-  const done = transactionDone(tx)
   const meta = tx.objectStore(STORE_META)
-  const migrated = await request(meta.get('legacy-notes'))
-  if (!migrated) {
+  await readThenWrite(tx, meta.get('legacy-notes'), marker => {
+    if (marker?.version === 2) return
+    const notes = parseLegacyNotes(localStorage.getItem(legacyNotesKey))
     const items = tx.objectStore(STORE_ITEMS)
-    for (const item of legacyNotes()) items.put(item)
-    meta.put({ id: 'legacy-notes', completedAt: now() })
-  }
-  await done
-  // Keep old localStorage data as a second, untouched recovery copy.
+    for (const note of notes) {
+      const existing = items.get(note.id)
+      existing.onsuccess = () => {
+        const current: MemoryItem | undefined = existing.result
+        if (current?.kind === 'note' && current.legacyCategory === undefined) {
+          items.put({ ...current, legacyCategory: note.legacyCategory })
+        } else if (!current && !marker) {
+          items.add(note)
+        }
+      }
+    }
+    meta.put({ id: 'legacy-notes', version: 2, completedAt: now() })
+  })
 }
 export async function loadNexus(db: IDBDatabase): Promise<NexusData> {
   const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readonly')
@@ -89,15 +128,19 @@ export async function putRecord(db: IDBDatabase, store: 'items'|'edges', record:
 export async function deleteRecord(db: IDBDatabase, store: 'items'|'edges', id: string) {
   const tx = db.transaction(store, 'readwrite'); const done = transactionDone(tx); tx.objectStore(store).delete(id); await done
 }
-export async function deleteMemory(db: IDBDatabase, id: string, data: NexusData) {
-  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite'); const done = transactionDone(tx)
-  tx.objectStore(STORE_ITEMS).delete(id)
-  for (const edge of data.edges.filter(e => e.a === id || e.b === id)) tx.objectStore(STORE_EDGES).delete(edge.id)
-  await done
+export async function deleteMemory(db: IDBDatabase, id: string) {
+  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite')
+  const edges = tx.objectStore(STORE_EDGES)
+  await readThenWrite(tx, edges.getAll() as IDBRequest<MemoryEdge[]>, records => {
+    tx.objectStore(STORE_ITEMS).delete(id)
+    for (const edge of records) {
+      if (edge.a === id || edge.b === id) edges.delete(edge.id)
+    }
+  })
 }
 export function parseBookmarkHtml(html: string): MemoryItem[] {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const entries = Array.from(doc.querySelectorAll('a[href]')).slice(0, 2000)
+  const entries = Array.from(doc.querySelectorAll('a[href]'))
   const seen = new Set<string>()
   return entries.flatMap(a => {
     const url = normalizeUrl(a.getAttribute('href') || '')
@@ -114,21 +157,80 @@ export function parseImport(json: string): NexusData {
   if (!obj || typeof obj !== 'object') throw new Error('Invalid backup file')
   const value = obj as Record<string, unknown>
   if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Nexus backup')
-  const items: MemoryItem[] = value.items.filter((x: unknown) => {
-    if (!x || typeof x !== 'object') return false
-    const i = x as Partial<MemoryItem>
-    return typeof i.id === 'string' && ['note','link','bookmark'].includes(String(i.kind)) && typeof i.title === 'string' && typeof i.body === 'string' && typeof i.createdAt === 'number' && typeof i.updatedAt === 'number' && (!i.url || !!normalizeUrl(i.url))
-  }).slice(0, 10000).map((i: MemoryItem) => ({ ...i, topics: topicsFor(i) }))
-  const ids = new Set(items.map(i=>i.id))
-  const edges: MemoryEdge[] = value.edges.filter((x: unknown) => {
-    const e = x as Partial<MemoryEdge> | null
-    return !!e && typeof e.id === 'string' && typeof e.a === 'string' && typeof e.b === 'string' && ids.has(e.a) && ids.has(e.b) && e.a !== e.b
-  }).slice(0, 30000)
+  const ids = new Set<string>()
+  const items = value.items.map((entry: unknown): MemoryItem => {
+    const item = entry as Partial<MemoryItem> | null
+    if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id)
+      || (item.kind !== 'note' && item.kind !== 'link' && item.kind !== 'bookmark')
+      || typeof item.title !== 'string' || typeof item.body !== 'string'
+      || !Number.isFinite(item.createdAt) || !Number.isFinite(item.updatedAt)
+      || (item.url !== undefined && (typeof item.url !== 'string' || !normalizeUrl(item.url)))
+      || (item.legacyCategory !== undefined && typeof item.legacyCategory !== 'string')
+      || (item.topics !== undefined && (!Array.isArray(item.topics) || !item.topics.every(topic => typeof topic === 'string')))) {
+      throw new Error('Backup contains an invalid or duplicate memory.')
+    }
+    ids.add(item.id)
+    return { ...item, topics: item.topics ?? topicsFor(item as MemoryItem) } as MemoryItem
+  })
+  const edgeIds = new Set<string>()
+  const edges = value.edges.map((entry: unknown): MemoryEdge => {
+    const edge = entry as Partial<MemoryEdge> | null
+    if (!edge || typeof edge.id !== 'string' || !edge.id || edgeIds.has(edge.id)
+      || typeof edge.a !== 'string' || typeof edge.b !== 'string' || edge.a === edge.b
+      || !ids.has(edge.a) || !ids.has(edge.b) || typeof edge.manual !== 'boolean') {
+      throw new Error('Backup contains an invalid or duplicate connection.')
+    }
+    edgeIds.add(edge.id)
+    return edge as MemoryEdge
+  })
   return { items, edges }
 }
+
+function sameMemory(a: MemoryItem, b: MemoryItem) {
+  return a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
+    && a.legacyCategory === b.legacyCategory && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
+}
+
 export async function mergeImport(db: IDBDatabase, imported: NexusData) {
-  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite'); const done = transactionDone(tx)
-  for (const item of imported.items) tx.objectStore(STORE_ITEMS).put(item)
-  for (const edge of imported.edges) tx.objectStore(STORE_EDGES).put(edge)
-  await done
+  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite')
+  const items = tx.objectStore(STORE_ITEMS)
+  const edges = tx.objectStore(STORE_EDGES)
+  let added = 0
+  let copies = 0
+  await readThenWrite(tx, items.getAll() as IDBRequest<MemoryItem[]>, records => {
+    const known = new Map(records.map(item => [item.id, item]))
+    const incomingIds = new Set(imported.items.map(item => item.id))
+    const restoredIds = new Map<string, string>()
+    for (const item of imported.items) {
+      let id = item.id
+      let suffix = 0
+      while ((id !== item.id && incomingIds.has(id)) || (known.has(id) && !sameMemory(known.get(id)!, item))) {
+        id = JSON.stringify(['nexus-recovery', item.id, ++suffix])
+      }
+      restoredIds.set(item.id, id)
+      if (known.has(id)) continue
+      const restored = { ...item, id }
+      items.add(restored)
+      known.set(id, restored)
+      added++
+      if (id !== item.id) copies++
+    }
+    const existing = edges.getAll() as IDBRequest<MemoryEdge[]>
+    existing.onsuccess = () => {
+      const edgeIds = new Set(existing.result.map(edge => edge.id))
+      const pairKey = (a: string, b: string, manual: boolean) => JSON.stringify([...[a, b].sort(), manual])
+      const pairs = new Set(existing.result.map(edge => pairKey(edge.a, edge.b, edge.manual)))
+      for (const edge of imported.edges) {
+        const a = restoredIds.get(edge.a)!
+        const b = restoredIds.get(edge.b)!
+        const pair = pairKey(a, b, edge.manual)
+        if (pairs.has(pair)) continue
+        const id = edgeIds.has(edge.id) ? uid() : edge.id
+        edges.add({ ...edge, id, a, b })
+        edgeIds.add(id)
+        pairs.add(pair)
+      }
+    }
+  })
+  return { added, copies }
 }

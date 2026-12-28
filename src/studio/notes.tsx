@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useBlocker } from 'react-router'
 import { cloud, getGeminiKey } from './services'
 import { Icon } from './layout'
-import { deleteMemory, deleteRecord, exportNexus, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, putRecord, related, topicsFor, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
+import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
 type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph'
 const empty: NexusData = { items: [], edges: [] }
@@ -29,52 +29,136 @@ export function NotesPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
+  const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null)
   const [status, setStatus] = useState('')
   const [edgeTarget, setEdgeTarget] = useState('')
   const db = useRef<IDBDatabase | null>(null)
   const rec = useRef<MediaRecorder | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const pendingAudio = useRef<Blob | null>(null)
-  const latestData = useRef(data)
+  const [writable, setWritable] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [drafts, setDrafts] = useState(() => new Map<string, MemoryItem>())
   const writeQueue = useRef(Promise.resolve())
-  latestData.current = data
+  const operation = useRef(false)
+  const unsaved = !!(capture.trim() || linkInput.trim() || drafts.size || busy || recording || transcribing || voiceDraft || pendingAudio.current)
+  const blocker = useBlocker(unsaved)
 
-  function report(e: unknown) { setError(e instanceof Error ? e.message : 'Nexus could not save your changes.') }
-  function enqueue(fn: () => Promise<unknown>) {
-    writeQueue.current = writeQueue.current.catch(() => {}).then(async () => { await fn() }).catch(report)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm('Leave Nexus with unsaved changes?')) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+
+  useEffect(() => {
+    if (!unsaved) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
+  function report(e: unknown) {
+    setError(e instanceof Error ? e.message : 'Nexus could not save your changes.')
   }
-  async function refresh() { if(db.current) setData(await loadNexus(db.current)) }
+  function connection() {
+    if (!db.current || !writable) throw new Error('Nexus storage is unavailable.')
+    return db.current
+  }
+  function enqueue(fn: () => Promise<void>) {
+    const result = writeQueue.current.then(fn)
+    writeQueue.current = result.catch(() => {})
+    return result
+  }
+  async function runAction(fn: () => Promise<void>) {
+    if (operation.current) return
+    operation.current = true
+    setBusy(true)
+    setError('')
+    setStatus('')
+    try {
+      await enqueue(fn)
+    } catch (e) {
+      report(e)
+    } finally {
+      operation.current = false
+      setBusy(false)
+    }
+  }
   useEffect(() => {
     let cancelled = false
-    openNexus().then(async connection => {
-      if (cancelled) { connection.close(); return }
-      db.current = connection
-      await migrateLegacy(connection)
-      if (!cancelled) { setData(await loadNexus(connection)); setReady(true) }
-    }).catch(e => { if (!cancelled) { report(e); setReady(true) } })
-    return () => { cancelled = true; db.current?.close(); db.current = null; if(rec.current?.state === 'recording') rec.current.stop(); stream.current?.getTracks().forEach(t=>t.stop()) }
+    let opened: IDBDatabase | undefined
+    async function initialize() {
+      try {
+        opened = await openNexus()
+        if (cancelled) { opened.close(); return }
+        db.current = opened
+        try {
+          await migrateLegacy(opened)
+        } catch {
+          if (!cancelled) setError('Could not migrate the original Notes. Download a copy under Import / export before reloading Nexus.')
+        }
+        const saved = await loadNexus(opened)
+        if (!cancelled) { setData(saved); setWritable(true) }
+      } catch (e) {
+        if (!cancelled) { setWritable(false); report(e) }
+      } finally {
+        if (!cancelled) setReady(true)
+      }
+    }
+    void initialize()
+    return () => {
+      cancelled = true
+      opened?.close()
+      db.current = null
+      if(rec.current?.state === 'recording') { rec.current.onstop = null; rec.current.stop() }
+      stream.current?.getTracks().forEach(t=>t.stop())
+    }
   }, [])
-  function saveItem(item: MemoryItem) {
+  async function saveItem(item: MemoryItem) {
+    await putRecord(connection(), 'items', item)
     setData(old => ({ ...old, items: [item, ...old.items.filter(i => i.id !== item.id)].sort((a,b)=>b.updatedAt-a.updatedAt) }))
-    enqueue(async () => { if (db.current) await putRecord(db.current, 'items', item) })
+  }
+  function saveDraft(item: MemoryItem) {
+    void enqueue(async () => {
+      await saveItem(item)
+      setDrafts(old => {
+        if (old.get(item.id) !== item) return old
+        const next = new Map(old)
+        next.delete(item.id)
+        return next
+      })
+    }).catch(report)
   }
   function editItem(item: MemoryItem, changes: Partial<MemoryItem>) {
     const next = { ...item, ...changes, updatedAt: Date.now() }
     next.topics = topicsFor(next)
-    saveItem(next)
+    setDrafts(old => new Map(old).set(item.id, next))
+    saveDraft(next)
   }
   function addText(input: string) {
     const clean = input.trim()
     if (!clean) return
-    const url = normalizeUrl(clean)
-    const item = url ? makeMemory('link', '', '', url) : makeMemory('note', clean)
-    saveItem(item); setSelected(item.id); setView('home'); setCapture(''); setStatus('Saved on this device.')
+    void runAction(async () => {
+      const url = normalizeUrl(clean)
+      const item = url ? makeMemory('link', '', '', url) : makeMemory('note', clean)
+      await saveItem(item)
+      setSelected(item.id); setView('home')
+      setCapture(current => current === input ? '' : current)
+      setStatus('Saved on this device.')
+    })
   }
   function addLink() {
     const url = normalizeUrl(linkInput)
     if (!url) { setError('Enter a complete http:// or https:// link.'); return }
-    const item = makeMemory('link', '', '', url)
-    saveItem(item); setSelected(item.id); setLinkInput(''); setShowLink(false); setView('links'); setError('')
+    void runAction(async () => {
+      const item = makeMemory('link', '', '', url)
+      await saveItem(item)
+      setSelected(item.id); setLinkInput(''); setShowLink(false); setView('links')
+      setStatus('Link saved.')
+    })
   }
   async function transcribe(audio: Blob) {
     setTranscribing(true); setStatus('Transcribing…')
@@ -83,11 +167,19 @@ export function NotesPage() {
       const text = result.text.trim()
       if (!text) throw new Error('No words were detected.')
       const item = makeMemory('note', text)
-      saveItem(item); setSelected(item.id); setView('notes')
+      setVoiceDraft(item)
       pendingAudio.current = null
-      setStatus('Voice note saved.')
+      setStatus('')
+      await saveVoiceDraft(item)
     } catch(e) { setStatus((e instanceof Error ? e.message : 'Transcription failed.') + ' You can retry while this page stays open.') }
     finally { setTranscribing(false) }
+  }
+  function saveVoiceDraft(item: MemoryItem) {
+    return runAction(async () => {
+      await saveItem(item)
+      setVoiceDraft(null); setSelected(item.id); setView('notes')
+      setStatus('Voice note saved.')
+    })
   }
   async function startRecording() {
     if (recording || transcribing) return
@@ -113,43 +205,62 @@ export function NotesPage() {
   }
   function removeItem(item: MemoryItem) {
     if (!window.confirm('Delete this memory and its connections?')) return
-    const snapshot = latestData.current
-    setData(old => ({ items: old.items.filter(i=>i.id!==item.id), edges: old.edges.filter(e=>e.a!==item.id&&e.b!==item.id) }))
-    setSelected(null)
-    enqueue(async () => { if (db.current) await deleteMemory(db.current, item.id, snapshot) })
+    void runAction(async () => {
+      await deleteMemory(connection(), item.id)
+      setData(old => ({ items: old.items.filter(i=>i.id!==item.id), edges: old.edges.filter(e=>e.a!==item.id&&e.b!==item.id) }))
+      setSelected(current => current === item.id ? null : current)
+    })
   }
   function addEdge(a: string, b: string) {
     if (a===b || data.edges.some(e => [e.a,e.b].includes(a) && [e.a,e.b].includes(b))) return
-    const edge: MemoryEdge = { id: crypto.randomUUID(), a, b, manual: true }
-    setData(old=>({ ...old, edges:[...old.edges,edge] }))
-    enqueue(async()=>{if(db.current)await putRecord(db.current,'edges',edge)})
-    setEdgeTarget('')
+    void runAction(async () => {
+      const edge: MemoryEdge = { id: crypto.randomUUID(), a, b, manual: true }
+      await putRecord(connection(), 'edges', edge)
+      setData(old=>({ ...old, edges:[...old.edges,edge] }))
+      setEdgeTarget('')
+    })
   }
   function removeEdge(edge: MemoryEdge) {
-    setData(old=>({ ...old, edges:old.edges.filter(e=>e.id!==edge.id) }))
-    enqueue(async()=>{if(db.current)await deleteRecord(db.current,'edges',edge.id)})
+    void runAction(async () => {
+      await deleteRecord(connection(), 'edges', edge.id)
+      setData(old=>({ ...old, edges:old.edges.filter(e=>e.id!==edge.id) }))
+    })
   }
-  async function importFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; e.target.value=''
+  function importFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    if(file.size>8_000_000){setError('Import files must be smaller than 8 MB.');return}
-    try {
+    void runAction(async () => {
+      const storage = connection()
       const source = await file.text()
-      if(file.name.toLowerCase().endsWith('.html')||file.name.toLowerCase().endsWith('.htm')) {
-        const entries = parseBookmarkHtml(source)
-        if (!db.current) throw new Error('Storage is unavailable')
-        for (const entry of entries) await putRecord(db.current,'items',entry)
-        setStatus(entries.length+' bookmarks imported.')
-      } else {
-        if (!db.current) throw new Error('Storage is unavailable')
-        await mergeImport(db.current,parseImport(source))
-        setStatus('Backup imported. Existing items with the same IDs were updated.')
-      }
-      await refresh()
-      setImportOpen(false); setError('')
-    } catch(e) { report(e) }
+      const bookmarks = /\.html?$/i.test(file.name)
+      const imported = bookmarks ? { items: parseBookmarkHtml(source), edges: [] }
+        : source.trimStart().startsWith('[') ? { items: parseLegacyNotes(source), edges: [] }
+        : parseImport(source)
+      const { added, copies } = await mergeImport(storage, imported)
+      setData(await loadNexus(storage))
+      setStatus(bookmarks ? added+' bookmarks imported.' : added+' memories restored. '+(copies ? copies+' conflicting versions were restored as separate copies.' : 'Existing memories were kept.'))
+      setImportOpen(false)
+    })
   }
-  const active = data.items.find(i=>i.id===selected)
+  async function downloadBackup() {
+    if (busy || !ready || !db.current) return
+    setError('')
+    try {
+      await writeQueue.current
+      if (db.current) download('nexus-backup-'+new Date().toISOString().slice(0,10)+'.json', exportNexus(await loadNexus(db.current)))
+    } catch (e) { report(e) }
+  }
+  function downloadOriginalNotes() {
+    try {
+      const raw = localStorage.getItem(legacyNotesKey)
+      if (raw === null) throw new Error('No original Notes data was found in this browser.')
+      download('flowt-original-notes.json', raw)
+    } catch (e) { report(e) }
+  }
+  const active = selected ? drafts.get(selected) ?? data.items.find(i=>i.id===selected) : undefined
+  const hasDrafts = drafts.size > 0
+  const disabled = !ready || !writable || busy
   const visible = useMemo(() => data.items.filter(item => {
     if(view==='notes'&&item.kind!=='note')return false
     if(view==='links'&&item.kind!=='link')return false
@@ -176,23 +287,25 @@ export function NotesPage() {
         <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
         <textarea id="nexus-capture" value={capture} onChange={e=>setCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={recording?()=>rec.current?.stop():()=>void startRecording()} disabled={transcribing} className={quiet}><Icon name="mic" /> <span className="ml-1">{recording?'Stop recording':transcribing?'Transcribing…':'Speak'}</span></button><button type="button" onClick={()=>setShowLink(v=>!v)} className={quiet}>+ Link</button></div>
-          <button type="submit" disabled={!capture.trim() || !db.current} className={action}>Save memory</button>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={recording?()=>rec.current?.stop():()=>void startRecording()} disabled={disabled || transcribing || !!voiceDraft} className={quiet}><Icon name="mic" /> <span className="ml-1">{recording?'Stop recording':transcribing?'Transcribing…':'Speak'}</span></button><button type="button" onClick={()=>setShowLink(v=>!v)} className={quiet}>+ Link</button></div>
+          <button type="submit" disabled={!capture.trim() || disabled} className={action}>Save memory</button>
         </div>
       </form>
-      {showLink&&<form onSubmit={e=>{e.preventDefault();addLink()}} className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4"><input aria-label="Link URL" type="url" value={linkInput} onChange={e=>setLinkInput(e.target.value)} placeholder="https://example.com" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"/><button type="submit" className={quiet}>Save link</button></form>}
+      {showLink&&<form onSubmit={e=>{e.preventDefault();addLink()}} className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4"><input aria-label="Link URL" type="url" disabled={busy} value={linkInput} onChange={e=>setLinkInput(e.target.value)} placeholder="https://example.com" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"/><button type="submit" disabled={disabled} className={quiet}>Save link</button></form>}
       {pendingAudio.current&&!transcribing&&<button className="mt-3 text-sm underline" onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Retry voice transcription</button>}
+      {voiceDraft&&!busy&&<div className="mt-3 space-y-2"><textarea readOnly aria-label="Unsaved voice transcript" className="w-full rounded-xl border border-border p-2" value={voiceDraft.body}/><button className={quiet} disabled={disabled} onClick={()=>void saveVoiceDraft(voiceDraft)}>Retry saving voice note</button></div>}
       {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
     </div>
     <nav aria-label="Nexus sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
       {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null)}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
     </nav>
     {error&&<div role="alert" className="rounded-xl border border-red-300 px-3 py-3 text-sm">{error} <button onClick={()=>setError('')} className="ml-2 underline">Dismiss</button></div>}
+    {hasDrafts&&error&&<button className={quiet} disabled={disabled} onClick={()=>{setError('');drafts.forEach(saveDraft)}}>Retry unsaved edits</button>}
     {!ready&&<p className="text-sm text-muted">Opening your memory library…</p>}
     {importOpen&&<section className="space-y-3 rounded-2xl border border-border bg-card p-4">
       <h2 className="font-medium">Your data belongs to you</h2>
-      <p className="text-sm text-muted">Everything is stored locally on this device. Export a backup before clearing browser data. Import .json Nexus backups or browser-exported .html bookmarks.</p>
-      <div className="flex flex-wrap items-center gap-3"><button className={quiet} onClick={()=>download('nexus-backup-'+new Date().toISOString().slice(0,10)+'.json',exportNexus(data))}>Download backup</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
+      <p className="text-sm text-muted">Everything is stored locally on this device. Backups include saved memories. Export one before clearing browser data. Import Nexus or original Notes backups, or browser-exported HTML bookmarks.</p>
+      <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
     {view==='graph'?<section className="space-y-4">
       <h2 className="font-display text-2xl">Connections</h2>
@@ -216,13 +329,13 @@ export function NotesPage() {
       </section>
       <section className="min-w-0">
         {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2"><span className="text-xs capitalize tracking-wide text-muted">{active.kind} · Saved locally</span><button className="text-xs text-muted underline" onClick={()=>removeItem(active)}>Delete</button></div>
-          <input aria-label="Memory title" value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
+          <div className="flex items-center justify-between gap-2"><span className="text-xs capitalize tracking-wide text-muted">{active.kind}{active.legacyCategory ? ' · '+active.legacyCategory : ''} · {drafts.has(active.id) ? 'Unsaved edits' : 'Saved locally'}</span><button className="text-xs text-muted underline" disabled={disabled || drafts.has(active.id)} onClick={()=>removeItem(active)}>Delete</button></div>
+          <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
           {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
-          <textarea aria-label="Memory body" rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>
+          <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>
           <div className="border-t border-border pt-3"><p className="mb-2 text-xs font-medium text-muted">Related memories</p>
-            {connections.length===0?<p className="text-xs text-muted">Connections will appear as your library grows.</p>:<div className="space-y-2">{connections.map(p=><div key={p.item?.id} className="flex items-center justify-between gap-2"><button className="min-w-0 truncate text-left text-sm underline-offset-2 hover:underline" onClick={()=>setSelected(p.item?.id||null)}>{p.item?.title}</button>{p.edge?.manual&&<button className="shrink-0 text-xs text-muted underline" onClick={()=>removeEdge(p.edge!)}>Unlink</button>}</div>)}</div>}
-            {data.items.length>1&&<form onSubmit={e=>{e.preventDefault();if(edgeTarget)addEdge(active.id,edgeTarget)}} className="mt-3 flex gap-2"><select aria-label="Connect another memory" value={edgeTarget} onChange={e=>setEdgeTarget(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-border bg-card p-2 text-xs"><option value="">Connect another memory…</option>{data.items.filter(i=>i.id!==active.id).map(i=><option key={i.id} value={i.id}>{titleFor(i)}</option>)}</select><button className={quiet} disabled={!edgeTarget}>Connect</button></form>}
+            {connections.length===0?<p className="text-xs text-muted">Connections will appear as your library grows.</p>:<div className="space-y-2">{connections.map(p=><div key={p.item?.id} className="flex items-center justify-between gap-2"><button className="min-w-0 truncate text-left text-sm underline-offset-2 hover:underline" onClick={()=>setSelected(p.item?.id||null)}>{p.item?.title}</button>{p.edge?.manual&&<button className="shrink-0 text-xs text-muted underline" disabled={disabled} onClick={()=>removeEdge(p.edge!)}>Unlink</button>}</div>)}</div>}
+            {data.items.length>1&&<form onSubmit={e=>{e.preventDefault();if(edgeTarget)addEdge(active.id,edgeTarget)}} className="mt-3 flex gap-2"><select aria-label="Connect another memory" value={edgeTarget} onChange={e=>setEdgeTarget(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-border bg-card p-2 text-xs"><option value="">Connect another memory…</option>{data.items.filter(i=>i.id!==active.id).map(i=><option key={i.id} value={i.id}>{titleFor(i)}</option>)}</select><button className={quiet} disabled={disabled || !edgeTarget}>Connect</button></form>}
           </div>
         </div>:<div className="hidden min-h-64 items-center justify-center rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted lg:flex">Choose a memory to view or edit it.</div>}
       </section>
