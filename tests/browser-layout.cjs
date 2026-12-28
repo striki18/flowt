@@ -1,0 +1,23 @@
+const {chromium}=require('playwright');
+const {spawn}=require('child_process')
+const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5178'
+const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5178'])
+;(async()=>{
+const browser=await chromium.launch()
+try{
+const page=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'})
+await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+for(const route of ['train','flow','track','notes','tools','settings']){
+await page.goto(origin+'/studio/'+route)
+await page.locator('main h1').first().waitFor()
+await page.evaluate(()=>document.fonts.ready)
+for(const width of [320,360,390,430,768,1280]){
+await page.setViewportSize({width,height:800})
+const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
+if(overflow>0){console.log(route,width,overflow);process.exitCode=1}
+if(width===360&&process.env.FLOWT_CAPTURE)await page.screenshot({path:'../'+route+'.png'})
+}
+console.log(route,'checked')
+}
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server?.kill())

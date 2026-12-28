@@ -49,3 +49,40 @@
   .studio-main { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
   .practice-dock { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 }
+
+.score-anchor {scroll-margin-top:calc(88px + env(safe-area-inset-top));outline:none}
+.result-card {overflow-wrap:anywhere}
+.result-hero {margin:-1rem -1rem 0}
+@media(min-width:640px){.result-hero {margin:-1.5rem -1.5rem 0}}
+@media(max-width:767px){
+  .studio-header > div {padding-block:4px;gap:8px}
+  .studio-header nav[aria-label="Switch workspace"] {padding:2px}
+  .studio-header nav[aria-label="Switch workspace"] a {padding-inline:12px;min-height:42px}
+  .studio-main {padding-bottom:calc(84px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+  .studio-main input:not([type=checkbox],[type=radio]),.studio-main textarea,.studio-main select {font-size:16px;max-width:100%}
+  .studio-main details > summary {min-height:44px;align-content:center}
+  .studio-main > footer, .studio-main + footer {display:none}
+  .studio-main .result-card {padding:16px}
+  .studio-main .result-hero {margin:-16px -16px 0}
+  .score-anchor {scroll-margin-top:calc(70px + env(safe-area-inset-top))}
+  .studio-main :is(input,textarea,button,summary) {scroll-margin-block:80px 110px}
+}
+
+@media(max-width:767px){
+  [aria-label="Nexus sections"] {flex-wrap:nowrap;justify-content:space-between;gap:0}
+  [aria-label="Nexus sections"] button {padding-inline:clamp(3px,1.4vw,10px);font-size:clamp(11px,3.45vw,14px);min-height:44px}
+  .nexus-compose button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;padding-inline:9px}
+  .nexus-compose button svg {flex-shrink:0}
+  .nexus-compose button[type=submit] {flex-grow:1}
+  .next-practice {background:var(--color-primary);color:white;padding:22px;border-radius:24px}
+  .next-practice p {color:inherit}
+  .next-practice a {background:white;color:var(--color-primary)}
+  [aria-label="Selected exercise"] > div:first-child {padding:16px}
+  [aria-label="Selected exercise"] h2 {margin-top:8px}
+  [aria-label="Selected exercise"] > div:last-child {flex-direction:column-reverse;padding:16px}
+  [aria-label="Exercise difficulty"] {gap:2px;padding:3px}
+  [aria-label="Exercise difficulty"] button {padding-inline:1px;font-size:clamp(10px,3.2vw,13px)}
+}
+@media(max-width:350px){
+  .nexus-compose button {font-size:12px;padding-inline:6px}
+}

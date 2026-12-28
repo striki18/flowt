@@ -134,9 +134,10 @@ export function TrackPage() {
   const sessions = workspace.sessions
   const latest = sessions.find(item => !item.config.benchmark && validScoredAttempt(item))
   const { drill, weakest } = recommend(latest)
-  const streak = streaks(sessions, today)
-  const sevenDays = periods(sessions, 'day', today)
-  const trend = periods(sessions, range, today)
+  const spoken = sessions.filter(row=>row.duration>0 && row.transcript.some(turn=>turn.speaker==='user' && turn.text.trim()))
+  const streak = streaks(spoken, today)
+  const sevenDays = periods(spoken, 'day', today)
+  const trend = periods(spoken, range, today)
   const history = sessions.filter(item => (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
@@ -160,7 +161,7 @@ export function TrackPage() {
   return <>
     <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. Only real, evidence-backed assessments contribute to your scores." />
     <div className="space-y-5">
-      <section className={panel}>
+      <section className={panel+" next-practice"}>
         <p className={eyebrow}>Recommended next practice</p>
         <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Train: ${drill.name}` : 'Start with a Flow call'}</h2>
         <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>

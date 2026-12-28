@@ -131,7 +131,7 @@ export function StudioLayout() {
         </div>
       </header>
       <main className="studio-main mx-auto w-full min-w-0 max-w-5xl flex-1 px-3.5 py-4 sm:px-5 sm:py-8">
-        {error && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
+        {error && pathname!=='/studio/notes' && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
         {connected && <Reminder />}
         <Outlet />
       </main>

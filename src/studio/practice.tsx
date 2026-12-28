@@ -60,24 +60,50 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
   const { drill } = recommend(result)
   const sameCoverage = previous && comparableScores(previous,result)
   const change = sameCoverage && previous?.score.overall != null && score.overall != null ? Math.round((score.overall - previous.score.overall) * 10) / 10 : undefined
-  return <section className={panel}>
-    <div className="flex flex-wrap justify-between gap-3">
-      <div><p className={eyebrow}>{result.config.benchmark?'Benchmark':score.status === 'scored' ? 'Exercise assessment' : score.status === 'insufficient_evidence' ? 'Insufficient evidence' : 'Assessment unavailable'}</p><h2 className={`${h2} mt-2`}>Session scorecard</h2><p className="mt-1 text-sm text-muted">{result.config.title} · {time(result.duration)} · {score.rubricVersion||'Earlier rubric'}</p></div>
-      <div className="text-right"><p className="font-display text-3xl font-semibold tabular-nums">{score.overall === null ? '—' : score.overall.toFixed(1)}{score.overall !== null && <span className="text-lg text-muted"> / 10</span>}</p>{change !== undefined && <p className="text-sm text-muted">Change: {change > 0 ? '+' : ''}{change.toFixed(1)}</p>}</div>
+  const ordered=[...score.skills].sort((a,b)=>a.value-b.value)
+  return <section className="result-card min-w-0 rounded-3xl border border-border bg-card p-4 shadow-xs sm:p-6">
+    <h2 className="sr-only">Session scorecard</h2>
+    <div className="result-hero rounded-t-3xl bg-primary p-5 text-white sm:p-6">
+      <div className="flex items-center justify-between gap-3 text-xs font-medium">
+        <span className="uppercase tracking-widest">{result.config.benchmark?'Benchmark':score.status==='scored'?'Session score':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
+        <span>{time(result.duration)}</span>
+      </div>
+      <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{result.config.title}</h3>
+      {score.overall!==null&&<div className="mt-2 flex items-baseline gap-2"><strong className="font-display text-5xl tabular-nums">{score.overall.toFixed(1)}</strong><span className="text-xl text-white/80">/ 10</span>
+        {change!==undefined&&<span className="ml-auto text-sm">{change>0?'+':''}{change.toFixed(1)} vs last</span>}</div>}
+      <p className="mt-2 text-sm text-white/90">{score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):score.feedback}</p>
     </div>
-    <p className="mt-4 text-sm text-muted">{score.status === 'scored' ? (score.audioAnalyzed ? 'Based on the actual transcript and microphone recording. Only observed skills are scored.' : 'Transcript-based assessment. Acoustic delivery and vocal presence are not scored without audio.') : 'No score was fabricated. This attempt remains in your history.'}</p>
+    {ordered.map((skill)=>{
+      const quote=skill.evidence?.[0]
+      const moment=quote?result.transcript.find(t=>t.speaker==='user'&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
+      return <article key={skill.name} className="skill-feedback border-b border-border py-4 text-sm leading-relaxed">
+        <div className="flex items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{skill.name}</h3>
+          {ordered.length>1&&<span className="shrink-0 font-semibold text-primary">{skill.value.toFixed(1)} / 10</span>}</div>
+        {skill.correction&&<div className="mt-3 rounded-2xl bg-accent p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Try this</p>
+          <p className="mt-1 text-base leading-snug">{skill.correction}</p>
+        </div>}
+        {skill.issue&&<p className="mt-3">{skill.issue}</p>}
+        {(quote||skill.impact)&&<details className="mt-1"><summary className="cursor-pointer py-3 font-medium text-primary">Evidence{moment!=null?' · '+time(Math.floor(moment/1000)):''}</summary>
+          {quote&&<blockquote className="border-l-2 border-primary pl-3">“{quote}”</blockquote>}
+          {skill.impact&&<p className="mt-2 text-muted">{skill.impact}</p>}
+        </details>}
+        {skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
+      </article>
+    })}
     <Replay key={result.id} result={result}/>
-    {score.criteria&&<p className="mt-2 text-sm"><strong>Exercise focus:</strong> {score.criteria}</p>}
-    <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How scores are anchored</summary><p className="mt-1">1–2 significant difficulty · 3–4 developing · 5–6 competent but inconsistent · 7–8 strong and controlled · 9–10 advanced and consistent. Only attempted exercise skills are scored.</p></details>
+    {score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{score.feedback}</p>}
+    <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-3 font-medium">How this was assessed</summary>
+      {score.criteria&&<p>{score.criteria}</p>}
+      <p className="mt-2">1–2 significant difficulty · 3–4 developing · 5–6 competent but inconsistent · 7–8 strong and controlled · 9–10 advanced and consistent.</p>
+      <p className="mt-1 text-xs">{score.rubricVersion||'Earlier rubric'}</p>
+    </details>
     {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers??'—'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers??'—'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
-    {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 break-words text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
-    {score.skills.some(s=>s.issue)&&<div className="mt-4 space-y-2">{score.skills.filter(s=>s.issue).map(skill=>{const moment=result.transcript.find(t=>t.speaker==='user'&&skill.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())))?.startMs;return <div className="rounded-xl border border-border p-3 text-sm" key={skill.name}><h3 className="font-semibold">{skill.name}: {skill.issue}</h3><p className="mt-1">Evidence{moment!=null?` (around ${time(Math.floor(moment/1000))})`:''}: “{skill.evidence?.[0]}”</p><p className="mt-1">Why it matters: {skill.impact}</p><p className="mt-1">Correction: {skill.correction}</p><p className="mt-1 text-muted">Next drill: {drills.find(d=>d.id===skill.nextDrill)?.name||drill.name}</p></div>})}</div>}
     {!!score.notAssessed?.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Not assessed ({score.notAssessed.length})</summary><p className="mt-1">{score.notAssessed.join(', ')}</p></details>}
     {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers</dt><dd className="font-semibold">{score.analytics.fillers} ({score.analytics.fillerRate}%)</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
-    <p className="mt-4 text-sm">{score.feedback}</p>
     {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} transcript={result.transcript} skills={score.skills} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
-      {score.quote && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
+      {score.quote && !ordered.some(s=>s.evidence?.includes(score.quote!)) && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
       <p><strong>Repeated words:</strong> {score.repeated?.join(', ') || 'None identified.'}</p>
       {score.alternatives?.length ? <p><strong>Alternatives:</strong> {score.alternatives.join('; ')}</p> : null}
       <p><strong>Practise this:</strong> {score.exercise}</p>
@@ -168,7 +194,10 @@ function usePractice(track:Track) {
     return()=>{alive=false;pending.current++;cleanup();if(!pendingSave.current)abandon()}
   },[track])
   useEffect(() => { if (run?.status === 'starting') runPanel.current?.focus() }, [run?.status])
-  useEffect(() => { if (result) scorePanel.current?.focus() }, [result])
+  useEffect(() => { if (result) {
+    scorePanel.current?.focus({preventScroll:true})
+    scorePanel.current?.scrollIntoView({block:'start'})
+  } }, [result])
   const pause = useCallback(() => {
     if(phase.current!=='live')return
     clock.current.pause();pauseRecorder();setPhase('paused');voice.current?.pause();releaseWake()
@@ -447,16 +476,13 @@ export function PracticePage({ track }: { track: Track }) {
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
     {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7">
       <div><title>Train — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Train</h1><p className="mt-1.5 text-sm text-muted">{drills.length - 1} speaking exercises</p></div>
-      <button type="button" className={secondary} aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>choose('drill','benchmark-speaking')}><Icon name="trend" /> Speaking benchmark</button>
+      <button type="button" className={secondary} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>choose('drill','benchmark-speaking')}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
     </div>}
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
-      {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
-      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
-      {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
+      {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {!active && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
@@ -486,6 +512,9 @@ export function PracticePage({ track }: { track: Track }) {
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
+      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
+      {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
+      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
     {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">

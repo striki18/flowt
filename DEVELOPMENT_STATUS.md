@@ -69,3 +69,7 @@ Production vocabulary and offline recovery checks passed after rollout. A new fu
 ## Practice portability and device diagnostics
 
 Track now offers opt-in offline copies of loaded history, CSV and feedback report downloads. Local microphone check in Settings keeps the sample in memory. Build, 59 tests and offline and voice Playwright checks passed locally. Drive and physical Android testing deferred by owner. Live Gemini still needs a browser with the user key.
+
+## Mobile Studio
+
+Full-width correction and score, one expandable evidence quote, sticky-header clearance, compact Notes navigation, exercise-first Train and highlighted Track recommendation. Zero learner speech excluded from streaks and activity. User confirmed spoken feedback before written mobile assessment. Desktop mic returned no transcript twice, cause unresolved. Build, 59 tests, 6 routes at 6 widths, offline, voice and link suites passed locally.

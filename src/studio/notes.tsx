@@ -423,11 +423,11 @@ export function NotesPage() {
   return <div className="mx-auto max-w-4xl space-y-5 pb-12">
     <title>Nexus — Flowt</title>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-xs tracking-widest text-muted">FLOWT / MEMORY</p><h1 className="mt-1 font-display text-4xl font-medium tracking-tight">Nexus</h1><p className="mt-1 text-sm text-muted">Keep anything. Find it when you need it.</p></div>
-      <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
+      <div><p className="hidden sm:block text-xs tracking-widest text-muted">FLOWT / MEMORY</p><h1 className="mt-1 font-display text-4xl font-medium tracking-tight">Nexus</h1><p className="hidden sm:block mt-1 text-sm text-muted">Keep anything. Find it when you need it.</p></div>
+      <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
     </div>
     <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <form onSubmit={e=>{e.preventDefault();addText(capture)}} className="space-y-3">
+      <form onSubmit={e=>{e.preventDefault();addText(capture)}} className="nexus-compose space-y-3">
         <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
         <textarea id="nexus-capture" value={capture} onChange={e=>changeCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
         {duplicate&&<p className="text-xs text-muted">{duplicate.exact?'Already saved':'Similar memory'} · <button type="button" className="underline" onClick={()=>{focus(duplicate.item.id);setView('home')}}>{titleFor(duplicate.item)}</button>. Saving keeps both.</p>}

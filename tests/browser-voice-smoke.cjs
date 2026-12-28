@@ -34,7 +34,7 @@ await context.route('**/*',async route=>{
   if(data.action==='finish'){
     finishes.push({data,audioSize:blob?.size??0});
     if(finishes.length===1)return fulfill({error:'Intentional network failure'},503);
-    const result={id,config,finishedAt:Date.now(),duration:data.duration,turns:data.turns.filter(t=>t.speaker==='user').length,transcript:data.turns,score:{source:'gemini',status:'scored',overall:8,skills:[{name:'Structure',value:8}],feedback:'Mock only',exercise:'Retry',rubricVersion:'flowt-v2'},recording:!!blob?.size};
+    const result={id,config,finishedAt:Date.now(),duration:data.duration,turns:data.turns.filter(t=>t.speaker==='user').length,transcript:data.turns,score:{source:'gemini',status:'scored',overall:8,skills:[{name:'Structure',value:8,issue:'The example comes before the main point.',correction:'Lead with your conclusion, then give one concrete example.',evidence:['This is the first captured response']}],feedback:'Mock only',exercise:'Retry',rubricVersion:'flowt-v2'},recording:!!blob?.size};
     workspace.sessions=[result];return fulfill({result})
   }
   if(data.action==='abandon')throw new Error('Unexpected abandon of recoverable session')
@@ -74,6 +74,22 @@ await page.getByRole('button',{name:'End drill & score'}).click();await page.get
 assert.equal(finishes.length,1);assert.equal(finishes[0].data.id,id);assert(finishes[0].data.turns.some(t=>t.text.includes('first captured')));assert(finishes[0].data.turns.some(t=>t.text.includes('second captured')));assert(finishes[0].audioSize>0);console.log('Paused clock, both transcript segments and microphone recording verified',finishes[0].data.duration,finishes[0].audioSize);
 await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Settings'}).click();await page.getByRole('button',{name:'Keep draft and leave'}).click();await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Train'}).click();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});console.log('Kept the draft when navigating to Settings and back');
 await page.reload();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});await page.getByRole('button',{name:'Retry save'}).click();await page.getByRole('heading',{name:'Session scorecard'}).waitFor({timeout:15000});
+for(const width of [320,360,390,430]){
+  await page.setViewportSize({width,height:800})
+  await page.evaluate(()=>document.fonts.ready)
+  const card=page.locator('.result-card')
+  const box=await card.boundingBox()
+  const skill=await card.locator('.skill-feedback').boundingBox()
+  assert(skill.width>=box.width-36)
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  if(width===360){
+    if(process.env.FLOWT_CAPTURE)await page.screenshot({path:'../score.png'})
+    assert(box.y>=54&&box.y<160,'scorecard starts below header: '+box.y)
+  }
+}
+await page.setViewportSize({width:360,height:800})
+console.log('Full-width scorecard passed on 320 to 430px phones')
+
 assert.equal(finishes.length,2);assert.deepEqual(finishes[0].data,finishes[1].data);assert.equal(finishes[0].audioSize,finishes[1].audioSize);assert.equal(starts,1);assert.deepEqual(errors,[]);
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
