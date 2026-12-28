@@ -13,7 +13,6 @@ import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
-import {validScoredAttempt} from "./comparison"
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -42,22 +41,8 @@ export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: stri
   </div>
 }
 
-const nextDrillBySkill: Record<string, string> = {
-  Clarity: 'state-point-first', Flow: 'no-fillers', Vocabulary: 'upgrade-plain-words', Presence: 'one-minute-talk',
-  Articulation:'crisp-consonants', Pace:'pause-practice', Fluency:'no-fillers', Storytelling:'story-with-a-point', Structure:'story-start-to-finish', Control:'steer-the-conversation',
-  Opener:'hook-practice', Discovery:'show-your-thinking', Objections:'handle-the-derail', Close:'persuade-me', Persuasion:'persuade-me',
-  Grammar:'natural-phrasing', Precision:'be-precise', 'Audience adaptation':'adapt-to-listener',
-  'Negotiation preparation':'negotiation-preparation', 'Interest discovery':'negotiation-interests', Anchoring:'negotiation-anchor',
-  'Value protection':'negotiation-protect-value', 'Concession management':'negotiation-concessions', 'Trade-offs':'negotiation-package',
-  'Boundary setting':'negotiation-boundaries', Alternatives:'negotiation-alternatives', 'Pressure handling':'negotiation-pressure', 'Agreement clarity':'negotiation-close',
-}
-export function recommend(result?: Result) {
-  const relevant = result?.score.skills.filter(skill => skill.name in nextDrillBySkill) ?? []
-  const weakest = [...relevant].sort((a, b) => a.value - b.value)[0]
-  const drill = drills.find(drill => drill.id === (weakest ? nextDrillBySkill[weakest.name] : 'tongue-twisters')) ?? drills[0]
-  return { drill, weakest }
-}
-
+import {recommend} from './recommend'
+export {recommend}
 export function Scorecard({ result, previous }: { result: Result; previous?: Result }) {
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill } = recommend(result)
@@ -557,7 +542,7 @@ export function PracticePage({ track }: { track: Track }) {
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
-      {!active&&!isFlow&&<div className="train-workout"><DailyWorkout sessions={workspace.sessions} recommended={recommend(workspace.sessions.find(item=>!item.config.benchmark && validScoredAttempt(item))).drill.id}/></div>}
+      {!active&&!isFlow&&<div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>}
       {!active&&isFlow&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
     {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">

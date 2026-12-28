@@ -153,3 +153,22 @@ export function buildAssociations(items: MemoryItem[]) {
     return matches
   }
 }
+
+// Require two independent signals before suggesting a link between different terms.
+export function conceptLinks(active:MemoryItem, others:MemoryItem[]){
+  const terms=(item:MemoryItem)=>new Set(words([item.title,...item.topics,item.body.slice(0,700),item.pageSnapshot?.description].join(' ')).filter(t=>concepts.has(t)))
+  const source=terms(active)
+  const groups=new Map<Set<string>,string>()
+  for(const word of source)groups.set(concepts.get(word)!,word)
+  if(groups.size<2)return []
+  return others.flatMap(item=>{
+    if(item.id===active.id)return []
+    const matches=new Map<Set<string>,string>()
+    for(const word of terms(item)){
+      const group=concepts.get(word)!
+      const from=groups.get(group)
+      if(from)matches.set(group,word===from?from:from+' ↔ '+word)
+    }
+    return matches.size<2?[]:[{item,links:[...matches.values()]}]
+  }).sort((a,b)=>b.links.length-a.links.length||b.item.updatedAt-a.item.updatedAt).slice(0,6)
+}

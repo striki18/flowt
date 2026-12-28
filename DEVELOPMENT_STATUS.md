@@ -80,3 +80,12 @@ Train option A. Benchmark beside heading and equal Rehearse, Remix and Solo cont
 Settings → Themes now offers Light, Charcoal, Black and System. System defaults to Light or Charcoal based on the OS. The browser stores flowt.theme.v1 separately from shared workspace settings. Read retains its own optional paper palettes. Train keeps its full prompts. Use All exercises on mobile to select Skill and Exercise, and the difficulty heading for levels. Daily workout also opens from Train. The catalog, assessment rules and retention schedules are unchanged.
 
 After npm run build, run node tests/browser-themes.cjs in addition to the suites in HANDOVER.md. It uses mocked workspace data and isolated storage. FLOWT_ORIGIN selects the production shell and FLOWT_CAPTURE=1 writes preview screenshots in the parent directory.
+
+## Build follow-up
+
+- Train and Flow share the input chosen in Settings → Device check. Live practice shows microphone levels, delayed captions and stalled input separately. The mocked WebSocket test checks nonzero PCM.
+- Read supports saving selections or passages to Notes, then opening local Train recall. No book text is sent during this flow.
+- Settings → Backup and restore exports a private unencrypted JSON file. Notes, Read, loaded practice history, reviews and Solo entries are included. Local audio is optional. Never share the file publicly. Pending drafts, server audio, original files, keys and settings are excluded. Merge validates before writing and can be retried across independent browser stores.
+- Provider branding is confined to API key management. Service identifiers remain unchanged for compatibility.
+- Daily workout now phases the saved 7, 30 or 90 day plan around baseline, recent feedback and pressure. The graph can show related concept pairs. Fresh call evidence remains separate from real-world mastery. The six-check schedule plus three successful first encounters spanning two weeks is a product heuristic.
+- Remaining verification includes hardware microphone, live speech and assessment reliability. Review the existing shared backend warning in supabase/README.md before external use.

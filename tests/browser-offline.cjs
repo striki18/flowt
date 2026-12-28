@@ -109,6 +109,8 @@ async function run() {
     await page.getByText('Daily workout · 5 minutes',{exact:true}).click()
     assert.equal(await page.getByLabel('Practice goal').inputValue(),'Negotiation')
     assert.equal(await page.getByLabel('Programme length').inputValue(),'30')
+    await page.getByText(/Build the foundation · Day 1 of 30/).click()
+    await page.getByText(/Days 21–30/).waitFor()
     await page.getByText(/Active vocabulary/).click()
     await page.getByLabel('Word or phrase').fill('understated')
     await page.getByRole('button',{name:'Add phrase'}).click()

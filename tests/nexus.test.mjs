@@ -15,7 +15,7 @@ const searchSource = await fs.readFile(new URL('../src/studio/nexus-search.ts', 
 const searchCompiled = ts.transpileModule(searchSource, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { indexMemories, duplicateOf } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
+const { conceptLinks, indexMemories, duplicateOf } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
 
 test('recognizes safe link schemes and rejects executable URLs', () => {
   assert.equal(normalizeUrl('https://example.com/article'), 'https://example.com/article')
@@ -155,3 +155,9 @@ test('local context retrieval finds substitutes and can be disabled',()=>{
 })
 
 test('two short titles can connect without tags',()=>{assert.equal(related(makeMemory('note','Negotiation tips'),[makeMemory('note','Negotiation tactics'),makeMemory('note','Sleep tips')]).length,1)})
+
+test('concept links explain two independent matches without linking generic one-word overlap',()=>{
+ const a=makeMemory('note','Salary negotiation')
+ const b=makeMemory('note','Compensation bargaining')
+ assert.deepEqual(conceptLinks(a,[a,b,makeMemory('note','Pay wages paycheck')]).map(x=>x.links),[['salary ↔ compensation','negotiation ↔ bargaining']])
+})

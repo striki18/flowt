@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useBlocker } from 'react-router'
 import { cloud, getGeminiKey } from './services'
 import { Icon } from './layout'
-import { duplicateOf, indexMemories } from './nexus-search'
+import { conceptLinks, duplicateOf, indexMemories } from './nexus-search'
 import { fetchPageSnapshot } from './nexus-link-extraction'
 import { insertTranscript, deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, updateMemory, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
@@ -417,7 +417,10 @@ export function NotesPage() {
       .map(item=>({item,edge:peers.get(item.id),reason:'Connected by you'}))
     const inferred = related(active,data.items.filter(i=>!peers.has(i.id)),data.items.length)
       .map(({item,shared})=>({item,edge:undefined,reason:'Shared topics · '+shared.join(', ')}))
-    return [...manual,...inferred]
+    const matched=new Set(inferred.map(link=>link.item.id))
+    const concepts=conceptLinks(active,data.items.filter(i=>!peers.has(i.id)&&!matched.has(i.id)))
+      .map(({item,links})=>({item,edge:undefined,reason:'Related concepts · '+links.join(', ')}))
+    return [...manual,...inferred,...concepts]
   },[active,data])
   const focus = (id:string) => {setSelected(id);setSearch('')}
   return <div className="mx-auto max-w-4xl space-y-5 pb-12">
@@ -487,7 +490,7 @@ export function NotesPage() {
     </section>}
     <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
     {view==='graph'?<section className="space-y-4">
-      <h2 className="font-display text-2xl">Connections</h2><p className="text-sm text-muted">Choose a memory below. Two memories can connect through two shared topics or one distinctive word in both titles. You can also link them yourself from an open memory.</p>
+      <h2 className="font-display text-2xl">Connections</h2><p className="text-sm text-muted">Choose a memory below. Two memories can connect through two related concepts, two shared topics or one distinctive word in both titles. You can also link them yourself from an open memory.</p>
       <input aria-label="Find a graph memory" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a memory to explore" className="w-full rounded-xl border border-border bg-card p-3"/>
       <div className="max-h-44 overflow-y-auto rounded-xl border border-border">
         {visible.map(item=><button key={item.id} aria-pressed={selected===item.id} onClick={()=>focus(item.id)} className="block min-h-11 w-full truncate px-4 text-left text-sm aria-pressed:bg-accent">{titleFor(item)}</button>)}

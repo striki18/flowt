@@ -1,3 +1,4 @@
+import {recommend} from './recommend'
 import {Link} from 'react-router'
 import {buildReviewPlans,repeatPracticePath} from './retention'
 import {drills} from './catalog'
@@ -102,7 +103,7 @@ function savedPlan():Plan|undefined{
     if(value&&goals.some(([goal])=>goal===value.goal)&&[7,30,90].includes(value.days)&&[5,10,20].includes(value.minutes)&&Number.isFinite(value.started))return value
   }catch{}
 }
-export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommended:string}){
+export function DailyWorkout({sessions}:{sessions:Result[]}){
   const [plan,setPlan]=useState(savedPlan)
   const [goal,setGoal]=useState(plan?.goal||'Clear expression')
   const [days,setDays]=useState(plan?.days||7)
@@ -120,12 +121,22 @@ export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommend
   const middle=Math.floor((minutes-2*warmup)/2)
   const drillLink=(id:string)=>'/studio/train?drill='+id
   const drillName=(id:string)=>drills.find(d=>d.id===id)?.name||'Speaking exercise'
-  const target=observed.length?recommended:goalDrill
+  const baseline=sessions.find(s=>s.config.benchmark&&validScoredAttempt(s))
+  const basis=recommend(baseline)
+  const recent=recommend(observed[0])
+  const dayIndex=Math.min(daysPractised,days-1)
+  const stage=dayIndex<Math.ceil(days/3)?0:dayIndex<Math.ceil(days*2/3)?1:2
+  const focus=stage===0&&basis.weakest?basis:recent.weakest?recent:basis
+  const target=focus.weakest?focus.drill.id:goalDrill
+  const apply=goalDrill===target?'adapt-to-listener':goalDrill
+  const stretch=stage===2?'handle-the-derail':apply
+  const milestone=!!plan&&daysPractised>=days
+  const goalTask=goal==='Cold calling'?'/studio/flow':drillLink(stretch)
   const steps=[
     {minutes:warmup,title:'Warm up · '+drillName('crisp-consonants'),url:drillLink('crisp-consonants')},
     {minutes:warmup,title:'Think aloud · '+drillName(thinking),url:drillLink(thinking)},
     {minutes:middle,title:review?'Due review · '+review.skill.name:'Focus · '+drillName(target),url:review?repeatPracticePath(review.baseline.config):drillLink(target)},
-    {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Apply · Buyer conversation':'Apply · '+drillName(goalDrill===target?'adapt-to-listener':goalDrill),url:goal==='Cold calling'?'/studio/flow':drillLink(goalDrill===target?'adapt-to-listener':goalDrill)}
+    {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Apply · Buyer conversation':'Apply · '+drillName(stretch),url:goalTask}
   ]
   function save(){
     const next={goal,days,minutes,started:plan?.goal===goal?plan.started:Date.now()}
@@ -144,6 +155,14 @@ export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommend
       </div>
       {error&&<p role="alert">{error}</p>}
       {plan&&<p>{plan.goal} · {daysPractised} coached practice days since starting · Target {plan.days}</p>}
+      {plan&&<details className="text-sm"><summary className="cursor-pointer">{daysPractised>=days?'Programme complete':['Build the foundation','Apply feedback','Practise under pressure'][stage]} · Day {dayIndex+1} of {days}</summary>
+        <ol className="my-3 space-y-2">
+          <li>Days 1–{Math.ceil(days/3)} · {basis.weakest?'Benchmark focus · '+basis.weakest.name+' · '+drillName(basis.drill.id):'Build your baseline · '+drillName(goalDrill)}</li>
+          <li>Days {Math.ceil(days/3)+1}–{Math.ceil(days*2/3)} · {recent.weakest?'Latest focus · '+recent.weakest.name:'Practise your goal and revisit corrections'}</li>
+          <li>Days {Math.ceil(days*2/3)+1}–{days} · {goal==='Cold calling'?'Apply in a buyer conversation':'Handle a change of direction under pressure'}</li>
+        </ol>
+        <Link className={secondary} to={drillLink('benchmark-speaking')}>{milestone?'Take a closing benchmark':'Repeat benchmark'}</Link>
+      </details>}
       <p className="text-xs text-muted">Suggested time per exercise. Due reviews take priority. Changing goals starts a new count and keeps your history.</p>
       <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={step.url.includes("custom=1")?{customConfig:review?.baseline.config}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
     </div>

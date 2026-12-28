@@ -171,7 +171,7 @@ export function TrackPage() {
         <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
       </section>
-      <DailyWorkout sessions={sessions} recommended={drill.id}/>
+      <DailyWorkout sessions={sessions}/>
       <SpeechPatterns sessions={sessions}/>
       <PracticeArchive sessions={sessions}/>
       <VocabularyPractice sessions={sessions}/>
