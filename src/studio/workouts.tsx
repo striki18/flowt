@@ -1,3 +1,6 @@
+import {Link} from 'react-router'
+import {buildReviewPlans,repeatPracticePath} from './retention'
+import {drills} from './catalog'
 import {useCallback,useState} from 'react'
 import {SoloPractice} from './solo'
 import {panel,secondary} from './layout'
@@ -84,4 +87,65 @@ export function SpeechPatterns({sessions}:{sessions:Result[]}){
     <p className="mt-2 text-xs text-muted">Up to six comparable attempts with matching transcript evidence.</p>
     {observed.map(row=><p key={row.skill} className="mt-2 text-sm">{row.skill} was below 7/10 in {row.low} of {row.total} observed attempts.</p>)}
   </section>
+}
+
+const goals=[
+  ['Confidence','projection'],['English fluency','no-fillers'],['Cold calling','hook-practice'],
+  ['Interview preparation','answer-directly'],['Public speaking','one-minute-talk'],
+  ['Storytelling','story-with-a-point'],['Clear expression','state-point-first'],['Negotiation','negotiation-interests'],
+] as const
+const planKey='flowt.personal-workout.v1'
+type Plan={goal:string;days:number;minutes:number;started:number}
+function savedPlan():Plan|undefined{
+  try{
+    const value=JSON.parse(localStorage.getItem(planKey)||'null')
+    if(value&&goals.some(([goal])=>goal===value.goal)&&[7,30,90].includes(value.days)&&[5,10,20].includes(value.minutes)&&Number.isFinite(value.started))return value
+  }catch{}
+}
+export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommended:string}){
+  const [plan,setPlan]=useState(savedPlan)
+  const [goal,setGoal]=useState(plan?.goal||'Clear expression')
+  const [days,setDays]=useState(plan?.days||7)
+  const [minutes,setMinutes]=useState(plan?.minutes||10)
+  const [error,setError]=useState('')
+  const now=Date.now()
+  const review=buildReviewPlans(sessions,now).find(p=>p.dueAt!==null&&p.dueAt<=now)
+  const goalDrill=goals.find(([name])=>name===goal)![1]
+  const observed=sessions.filter(s=>!s.config.benchmark&&validScoredAttempt(s))
+  const since=plan?sessions.filter(s=>s.finishedAt>=plan.started&&s.finishedAt<=now):[]
+  const daysPractised=new Set(since.filter(s=>s.duration>0&&s.turns>0).map(s=>new Date(s.finishedAt).toDateString())).size
+  const practiced=(id:string)=>observed.filter(r=>r.config.itemId===id).length
+  const thinking=['thinking-out-loud','impromptu-talk','handle-the-derail'].sort((a,b)=>practiced(a)-practiced(b))[0]
+  const warmup=Math.max(1,Math.floor(minutes/5))
+  const middle=Math.floor((minutes-2*warmup)/2)
+  const drillLink=(id:string)=>'/studio/train?drill='+id
+  const drillName=(id:string)=>drills.find(d=>d.id===id)?.name||'Speaking exercise'
+  const target=observed.length?recommended:goalDrill
+  const steps=[
+    {minutes:warmup,title:'Warm up · '+drillName('crisp-consonants'),url:drillLink('crisp-consonants')},
+    {minutes:warmup,title:'Think aloud · '+drillName(thinking),url:drillLink(thinking)},
+    {minutes:middle,title:review?'Due review · '+review.skill.name:'Focus · '+drillName(target),url:review?repeatPracticePath(review.baseline.config):drillLink(target)},
+    {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Apply · Buyer conversation':'Apply · '+drillName(goalDrill===target?'adapt-to-listener':goalDrill),url:goal==='Cold calling'?'/studio/flow':drillLink(goalDrill===target?'adapt-to-listener':goalDrill)}
+  ]
+  function save(){
+    const next={goal,days,minutes,started:plan?.goal===goal?plan.started:Date.now()}
+    try{localStorage.setItem(planKey,JSON.stringify(next));setPlan(next);setError('')}
+    catch{setError('Plan storage unavailable. You can still follow this workout.')}
+  }
+  return <details className={panel}>
+    <summary className="cursor-pointer font-medium">Daily workout · {minutes} minutes</summary>
+    <div className="mt-4 space-y-3 text-sm">
+      <Link className={secondary} to={drillLink('benchmark-speaking')}>Take a speaking baseline</Link>
+      <div className="flex flex-wrap gap-2">
+        <label>Goal<select aria-label="Practice goal" className="ml-2 rounded-lg border border-border bg-background p-2" value={goal} onChange={e=>setGoal(e.target.value)}>{goals.map(([g])=><option key={g}>{g}</option>)}</select></label>
+        <select aria-label="Programme length" className="rounded-lg border border-border bg-background p-2" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(d=><option key={d} value={d}>{d} practice days</option>)}</select>
+        <select aria-label="Available minutes" className="rounded-lg border border-border bg-background p-2" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}>{[5,10,20].map(m=><option key={m} value={m}>{m} min</option>)}</select>
+        <button className={secondary} onClick={save}>Save workout</button>
+      </div>
+      {error&&<p role="alert">{error}</p>}
+      {plan&&<p>{plan.goal} · {daysPractised} coached practice days since starting · Target {plan.days}</p>}
+      <p className="text-xs text-muted">Suggested time per exercise. Due reviews take priority. Changing goals starts a new count and keeps your history.</p>
+      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
+    </div>
+  </details>
 }

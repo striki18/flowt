@@ -1,3 +1,4 @@
+import {extractReading} from './reading'
 import { DriveBackup } from './nexus-drive'
 import { calendarFile, reminderTime } from './nexus-reminders'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
@@ -348,6 +349,19 @@ export function NotesPage() {
       setData(old=>({ ...old, edges:old.edges.filter(e=>e.id!==edge.id) }))
     })
   }
+  function importReading(e:ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0]
+    e.target.value=''
+    if(!file)return
+    void runAction(async()=>{
+      const text=await extractReading(file)
+      if(data.items.some(i=>i.body===text)&&!confirm('This text already exists. Save another copy?'))return
+      const item=makeMemory('note',text,'Reading · '+file.name)
+      await saveItem(item)
+      focus(item.id);setView('home');setImportOpen(false)
+      setStatus('Extracted text saved locally. Check the source for layout and missing pages.')
+    })
+  }
   function importFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -464,6 +478,10 @@ export function NotesPage() {
     {!ready&&<p className="text-sm text-muted">Opening your memory library…</p>}
     {importOpen&&<section className="space-y-3 rounded-2xl border border-border bg-card p-4">
       <h2 className="font-medium">Your data belongs to you</h2>
+      <div className="space-y-2">
+        <label className={quiet+' inline-block cursor-pointer'}>Import reading material<input type="file" aria-label="Import reading material" className="sr-only" disabled={disabled} accept=".pdf,.txt,.md" onChange={importReading}/></label>
+        <p className="text-xs text-muted">PDF, TXT or Markdown · Local text extraction only. Image-only pages are skipped. Original files are not stored.</p>
+      </div>
       <p className="text-sm text-muted">Everything is stored locally on this device. Backups include saved memories. Export one before clearing browser data. Import Nexus or original Notes backups, or browser-exported HTML bookmarks.</p>
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}

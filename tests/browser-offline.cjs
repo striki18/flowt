@@ -8,6 +8,21 @@ const port = Number(process.env.FLOWT_TEST_PORT || 4183)
 const origin = 'http://127.0.0.1:' + port
 
 
+function samplePdf(){
+  let pdf='%PDF-1.4\n'
+  const stream='BT /F1 12 Tf 30 180 Td (Synthetic mountain lesson) Tj ET'
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream']
+  const offsets=[]
+  for(const [index,object] of objects.entries()){
+    offsets.push(pdf.length)
+    pdf+=(index+1)+' 0 obj\n'+object+'\nendobj\n'
+  }
+  const xref=pdf.length
+  pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')
+  return Buffer.from(pdf+'trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n'+xref+'\n%%EOF\n')
+}
 async function run() {
   const server = spawn(process.execPath, [path.join(__dirname, '../node_modules/vite/bin/vite.js'),
     'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
@@ -82,6 +97,15 @@ async function run() {
     await page.getByRole('button',{name:/Stop solo/}).click()
     await page.getByText('Download recording',{exact:true}).waitFor()
     await page.goto(url+'/studio/track')
+    await page.getByText(/Daily workout ·/).click()
+    await page.getByLabel('Practice goal').selectOption('Negotiation')
+    await page.getByLabel('Programme length').selectOption('30')
+    await page.getByLabel('Available minutes').selectOption('5')
+    await page.getByRole('button',{name:'Save workout'}).click()
+    await page.reload()
+    await page.getByText('Daily workout · 5 minutes',{exact:true}).click()
+    assert.equal(await page.getByLabel('Practice goal').inputValue(),'Negotiation')
+    assert.equal(await page.getByLabel('Programme length').inputValue(),'30')
     await page.getByText('Solo recordings and data downloads',{exact:true}).click()
     await page.getByLabel('Solo playback').waitFor()
     const history=page.waitForEvent('download')
@@ -223,6 +247,11 @@ async function run() {
       await restored.getByRole('navigation',{name:'Switch workspace'}).waitFor()
       assert.equal(await restored.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
     }
+    await restored.getByRole('button',{name:'Import / export'}).click()
+    await restored.getByLabel('Import reading material').setInputFiles({name:'mountain.pdf',mimeType:'application/pdf',buffer:samplePdf()})
+    await restored.getByText(/Extracted text saved/).waitFor()
+    assert.match(await restored.getByLabel('Memory body').inputValue(),/Synthetic mountain lesson/)
+    console.log('PDF extraction passed')
     await fresh.close()
     console.log('Desktop studio routes passed')
     await context.setOffline(false)

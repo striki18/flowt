@@ -45,3 +45,7 @@ Verified ea7d768 context search on the production URL. Solo audio uses a separat
 ## Add timed Remix rounds, evidence-based Replay and recurring speech patterns
 
 Verified 1b74444 playbook and Nexus round trip using production assets and simulated providers. Scheduled Supabase cleanup ran automatically with HTTP 200 at 05:50 UTC. Remix and Replay use local audio and self-comparison. Speech patterns require three comparable observations and at least two low results. Build, 55 tests, local offline browser and voice fixture passed.
+
+## Add goal-based daily workouts and local reading import
+
+92be985 verified on production with live assets and simulated AI. Track offers optional 7, 30 or 90 practice-day targets and 5, 10 or 20 minute routines. Plans count coached days and prioritize due reviews. Nexus extracts text from PDF, Markdown and TXT for offline search and spoken recall. The PDF module and worker add about 1.7 MB uncompressed to the offline shell. No OCR. Production build, 55 tests, synthetic PDF extraction and plan persistence passed locally.
