@@ -21,6 +21,18 @@ export const textField = 'min-h-11 min-w-0 max-w-full rounded-xl border border-i
 
 export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: string; transcript?: Turn[]; skills?: Skill[] }) {
   const [url, setUrl] = useState('')
+  const [availability,show]=useState<{expiresAt:number;removable:boolean}>()
+  const [deleted,removed]=useState(false)
+  async function remove(){
+    if(!confirm('Delete this recording permanently? Your transcript and scores will stay.'))return
+    setBusy(true)
+    try{
+      await cloud.removeRecording(id)
+      player.current?.pause()
+      setUrl('');removed(true)
+    }catch(e){setMessage(e instanceof Error?e.message:'Deletion failed. Try again.')}
+    finally{setBusy(false)}
+  }
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const alive = useRef(true)
@@ -30,11 +42,14 @@ export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: stri
     setBusy(true);setMessage('')
     try {
       const data = await cloud.recording(id)
-      if (alive.current) setUrl(data.url)
+      if (alive.current) {show(data);setUrl(data.url)}
     } catch (e) { if (alive.current) setMessage(e instanceof Error ? e.message : "Couldn't open this recording.") }
     finally { if (alive.current) setBusy(false) }
   }
+  if(deleted)return <p role="status">Recording deleted. Transcript and scores retained.</p>
   return <div className="mt-3">
+    {availability?.expiresAt&&<p className="mb-2 text-xs text-muted">Expires {new Date(availability.expiresAt).toLocaleString()}</p>}
+    {availability?.removable&&<button className={secondary} disabled={busy} onClick={()=>void remove()}>Delete recording</button>}
     {url ? <><audio ref={player} controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" /><a className="text-sm underline" href={url} download target="_blank" rel="noreferrer">Open original audio</a>
       {transcript.some(t=>t.speaker==='user'&&t.startMs!=null)&&<div className="mt-2 max-h-44 space-y-2 overflow-auto text-sm"><p className="text-xs text-muted">Approximate microphone times; tap a coached moment to jump.</p>{skills.flatMap(s=>{const t=transcript.find(t=>t.speaker==='user'&&t.startMs!=null&&s.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())));return t?[{t,s}]:[]}).map(({t,s},i)=><button key={i} className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left" onClick={()=>{if(player.current&&t.startMs!=null){player.current.currentTime=t.startMs/1000;void player.current.play().catch(()=>{})}}}><span className="font-semibold">{time(Math.floor((t.startMs||0)/1000))} · {s.name}</span> — {s.issue}</button>)}</div>}</> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
     {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
@@ -89,7 +104,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
     {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers??'—'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers??'—'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
     {!!score.notAssessed?.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Not assessed ({score.notAssessed.length})</summary><p className="mt-1">{score.notAssessed.join(', ')}</p></details>}
     {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers</dt><dd className="font-semibold">{score.analytics.fillers} ({score.analytics.fillerRate}%)</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
-    {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} transcript={result.transcript} skills={score.skills} /></>}
+    {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={score.skills} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
       {score.quote && !ordered.some(s=>s.evidence?.includes(score.quote!)) && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
       <p><strong>Repeated words:</strong> {score.repeated?.join(', ') || 'None identified.'}</p>
@@ -343,7 +358,7 @@ function usePractice(track:Track) {
     phase.current='finishing';setRun(old=>old?{...old,status:'finishing',duration:data.duration}:old)
     try{
       expireDraftAudio(data)
-      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity)
+      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt)
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
       await removePending(data.config.track,data.id).catch(()=>{})

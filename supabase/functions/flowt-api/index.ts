@@ -248,13 +248,23 @@ async function persistResult(w:string,s:Json,turns:Json[],score:Json,duration:nu
   const enriched={...score,skillDetail:Object.fromEntries(score.skills.map((x:Json)=>[x.name,{issue:x.issue,impact:x.impact,correction:x.correction,nextDrill:x.nextDrill}]))}
   await db('rpc/flowt_finalize_session','', 'POST',{p_workspace:w,p_session:s.id,p_duration_ms:duration*1000,p_turns:turns,p_score:enriched})
 }
-async function saveAudio(w:string,s:Json,file:Blob) {
+const recordingLifetime=14*86400000
+// The public session list and signed URLs must never reveal the deletion credential.
+async function ownerMarker(session:string,key:unknown){
+  if(typeof key!=='string'||!/^[0-9a-f-]{36}$/.test(key))return ''
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session+':'+key))
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')+'.'
+}
+async function saveAudio(w:string,s:Json,file:Blob,key:unknown,recordedAt:unknown) {
+  const created=typeof recordedAt==='number'&&Number.isSafeInteger(recordedAt)?Math.min(recordedAt,Date.now()):Date.now()
+  requireValue(created>Date.now()-recordingLifetime,'Recording expired.',410)
+  const marker=await ownerMarker(s.id,key)
   const mime=audioMime(file); requireValue(supportedAudio.has(mime)&&file.size>0&&file.size<=maxAudio,'Unsupported or oversized recording.')
-  const path=w+'/'+s.id+'/mic.'+({'audio/webm':'webm','audio/ogg':'ogg','audio/mp4':'m4a','audio/wav':'wav','audio/x-wav':'wav','audio/mpeg':'mp3','audio/aac':'aac','audio/flac':'flac'} as Json)[mime]
+  const path=w+'/'+s.id+'/mic.'+marker+({'audio/webm':'webm','audio/ogg':'ogg','audio/mp4':'m4a','audio/wav':'wav','audio/x-wav':'wav','audio/mpeg':'mp3','audio/aac':'aac','audio/flac':'flac'} as Json)[mime]
   const old=await db('flowt_recordings',eq('session_id',s.id)+'&'+eq('workspace_id',w));if(old.length)return
   await supa('/storage/v1/object/'+bucket+'/'+path,'POST',file,{ 'Content-Type':mime,'x-upsert':'true' })
-  try { await db('flowt_recordings','','POST',{session_id:s.id,workspace_id:w,object_path:path,mime_type:mime,byte_size:file.size}) }
-  catch(e){ if((await db('flowt_recordings',eq('session_id',s.id)+'&'+eq('workspace_id',w))).length)return; await supa('/storage/v1/object/'+bucket,'DELETE',JSON.stringify({prefixes:[path]}),{'Content-Type':'application/json'}).catch(()=>{});throw e }
+  try { await db('flowt_recordings','','POST',{session_id:s.id,workspace_id:w,object_path:path,created_at:new Date(created).toISOString(),mime_type:mime,byte_size:file.size}) }
+  catch(e){ const existing=await db('flowt_recordings',eq('session_id',s.id)+'&'+eq('workspace_id',w)); if(existing.some((r:Json)=>r.object_path===path))return; await supa('/storage/v1/object/'+bucket,'DELETE',JSON.stringify({prefixes:[path]}),{'Content-Type':'application/json'}).catch(()=>{});throw e }
 }
 export async function handle(req:Request) {
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors})
@@ -317,17 +327,35 @@ export async function handle(req:Request) {
         requireValue(Number.isInteger(data.duration) && data.duration>=0 && data.duration<=1200,'Invalid session duration.')
         const turns=validateTurns(data.turns)
         let warning='';let audio:Blob|undefined
-        if(file?.size){if(file.size<=maxAudio&&supportedAudio.has(audioMime(file))){audio=file;try{await saveAudio(w,s,file)}catch{warning='Recording storage failed; assessment will still use the captured audio.'}}else warning='Recording exceeds the 8 MB test limit or has an unsupported format; using transcript only.'}
+        if(file?.size){if(file.size<=maxAudio&&supportedAudio.has(audioMime(file))){audio=file;try{await saveAudio(w,s,file,data.removalKey,data.recordedAt)}catch{warning='Recording storage failed; assessment will still use the captured audio.'}}else warning='Recording exceeds the 8 MB test limit or has an unsupported format; using transcript only.'}
         const score=await assess(s.config,turns,data.duration,apiKey,audio,data.activity)
         await persistResult(w,s,turns,score,data.duration)
         return json({result:await getResult(w,s.id),warning})
       }
+      case 'removeRecording': {
+        const s=await sessionFor(w,data.id)
+        const marker=await ownerMarker(s.id,data.removalKey)
+        requireValue(marker && s.status==='completed','Use the original recording browser.',403)
+        const filter=where+'&'+eq('session_id',s.id)+'&'+eq('bucket_id',bucket)
+        const r=(await db('flowt_recordings',filter))[0]
+        if(!r)return json({removed:true})
+        const prefix=w+'/'+s.id+'/mic.'+marker
+        requireValue(r.object_path.startsWith(prefix)&&/^(webm|ogg|m4a|wav|mp3|aac|flac)$/.test(r.object_path.slice(prefix.length)),'Use the original recording browser.',403)
+        await supa('/storage/v1/object/'+bucket,'DELETE',JSON.stringify({prefixes:[r.object_path]}),{'Content-Type':'application/json'})
+        await db('flowt_recordings',filter+'&'+eq('id',r.id),'DELETE')
+        return json({removed:true})
+      }
       case 'recording': {
         const s=await sessionFor(w,data.id)
         const r=(await db('flowt_recordings',where+'&'+eq('session_id',s.id)))[0];requireValue(r,'Recording not found.',404)
-        const res=await supa('/storage/v1/object/sign/'+bucket+'/'+r.object_path,'POST',JSON.stringify({expiresIn:300}),{'Content-Type':'application/json'})
+        const expiresAt=Date.parse(r.created_at)+recordingLifetime
+        const remaining=Math.floor((expiresAt-Date.now())/1000)
+        requireValue(remaining>0,'Recording expired.',410)
+        const marker=await ownerMarker(s.id,data.removalKey)
+        const removable=!!marker&&r.object_path.startsWith(w+'/'+s.id+'/mic.'+marker)
+        const res=await supa('/storage/v1/object/sign/'+bucket+'/'+r.object_path,'POST',JSON.stringify({expiresIn:Math.min(300,remaining)}),{'Content-Type':'application/json'})
         const signed=await res.json(),relative=signed.signedURL || signed.signedUrl;requireValue(typeof relative==='string'&&relative.startsWith('/object/sign/'),'Recording link unavailable.',502)
-        return json({url:env('SUPABASE_URL')+'/storage/v1'+relative})
+        return json({expiresAt,removable,url:env('SUPABASE_URL')+'/storage/v1'+relative})
       }
       default: throw new HttpError(400,'Unknown Flowt action.')
     }

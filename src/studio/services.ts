@@ -34,15 +34,26 @@ async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; s
   if(!res.ok)throw new Error(displayCopy(String(value.error || 'Flowt backend request failed.')))
   return value as T
 }
+function removalKey(create=false){
+  try {
+    const key='flowt.audio-owner.v1'
+    const value=localStorage.getItem(key)
+    if(value||!create)return value
+    const generated=crypto.randomUUID()
+    localStorage.setItem(key,generated)
+    return generated
+  } catch{return null}
+}
 export const cloud = {
   load: () => call<Connection>({action:'workspace'}),
   settings: (settings:Settings) => call({action:'settings',settings}),
   tools: (used:Workspace['used']) => call({action:'tools',used}),
   start: (config:SessionConfig, accent:Accent) => call<LiveSetup>({action:'start',config,accent}),
   reconnect: (id:string,accent:Accent,turns:Turn[]) => call<LiveSetup>({action:'reconnect',id,accent,turns}),
-  finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:VoiceActivity) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity},{audio}),
+  finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:VoiceActivity,recordedAt?:number) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity,recordedAt,removalKey:audio?.size?removalKey(true):undefined},{audio}),
   abandon: (id:string) => call({action:'abandon',id}),
-  recording: (id:string) => call<{url:string}>({action:'recording',id}),
+  recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
+  removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
   transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
 

@@ -15,6 +15,7 @@ const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',oth
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
 const goodSkill={name:'Structure',value:8,evidence:['I walk each morning'],issue:'The opening is clear but lacks a second reason.',impact:'A second reason would support the point.',correction:'State one more reason before the conclusion.',nextDrill:'story-start-to-finish'}
 const goodResponse=(skills=[goodSkill])=>({feedback:'State the benefit more specifically.',exercise:'Try a clear closing line.',quote:'I walk each morning',repeated:[],alternatives:['I go for a brisk walk'],skills})
+let audioRow
 let requests=[], finalization, inserted, modelResponse, quota=false, sessionStatus='in_progress', storedConfig=config
 const row=()=>({id,workspace_id:w,config:storedConfig,finished_at:new Date().toISOString(),duration_ms:finalization?.p_duration_ms??0,status:sessionStatus,flowt_session_turns:finalization?.p_turns.map((x,ordinal)=>({speaker:x.speaker,text:x.text,start_ms:x.startMs,end_ms:x.endMs,ordinal}))||[],flowt_assessments:finalization?{...finalization.p_score,rubric_version:'flowt-v2',details:finalization.p_score,flowt_assessment_scores:finalization.p_score.skills.map(x=>({skill_label:x.name,score:x.value,evidence:x.evidence}))}:null,flowt_recordings:[]})
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})
@@ -30,6 +31,13 @@ globalThis.fetch=async(input,init={})=>{
   assert.equal(url.hostname,'database.invalid')
   assert.equal(init.headers.apikey,'test-only-db-key')
   const path=url.pathname
+  if(path.endsWith('/flowt_recordings')){
+    if(method==='POST')audioRow={...body,id:'recording-1'}
+    if(method==='DELETE')audioRow=undefined
+    return reply(audioRow?[audioRow]:[])
+  }
+  if(path.startsWith('/storage/v1/object/sign/'))return reply({signedURL:'/object/sign/test'})
+  if(path.startsWith('/storage/v1/object/'))return reply([])
   if(path.endsWith('/flowt_workspaces'))return reply([{id:w}])
   if(path.endsWith('/flowt_settings'))return reply([{accent:'uk',reminder_enabled:false,reminder_time:'18:00:00',record_audio:true,read_aloud:true}])
   if(path.endsWith('/flowt_tool_usage'))return reply([])
@@ -170,4 +178,33 @@ test('custom conversations support realistic pressure without leaking setup into
   assert.match(instruction,/unexpected constraint/)
   assert.match(instruction,/design role/)
   assert.match(instruction,/Coach feedback/)
+})
+
+test('only recording browser can remove audio, never a transcript or assessment',async()=>{
+  reset()
+  const removalKey=crypto.randomUUID(), recordedAt=Date.now()-60000
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'finish',id,turns:[validTurn],duration:20,removalKey,recordedAt}))
+  form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
+  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-gemini-key':geminiKey}}))
+  assert.equal(res.status,200)
+  assert(!audioRow.object_path.includes(removalKey))
+  const path=audioRow.object_path
+  const playback=await (await invoke({action:'recording',id,removalKey})).json()
+  assert.equal(playback.removable,true)
+  assert.equal(playback.expiresAt,recordedAt+14*86400000)
+  for(const key of [undefined,crypto.randomUUID()]){
+    assert.equal((await invoke({action:'removeRecording',id,removalKey:key})).status,403)
+  }
+  audioRow.created_at=new Date(Date.now()-15*86400000).toISOString()
+  assert.equal((await invoke({action:'recording',id})).status,410)
+  assert(!requests.some(r=>r.method==='DELETE'))
+  assert.equal((await invoke({action:'removeRecording',id,removalKey})).status,200)
+  const deleted=requests.filter(r=>r.method==='DELETE')
+  assert.equal(deleted.length,2)
+  assert.deepEqual(deleted[0].body.prefixes,[path])
+  assert.equal(deleted[1].url.pathname,'/rest/v1/flowt_recordings')
+  assert.equal(deleted[1].url.searchParams.get('id'),'eq.recording-1')
+  assert.equal((await invoke({action:'removeRecording',id,removalKey})).status,200)
+  assert.equal(requests.filter(r=>r.method==='DELETE').length,2)
 })
