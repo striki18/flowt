@@ -6,10 +6,10 @@ const {spawn}=require('node:child_process');
 const port=Number(process.env.FLOWT_TEST_PORT||4181);
 const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:'+port;
 (async()=>{
-const server=spawn(process.execPath,[require('node:path').join(__dirname,'../node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
+const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,[require('node:path').join(__dirname,'../node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
 let browser;
 try{
- for(let attempt=0;attempt<60;attempt++){
+ for(let attempt=0;server&&attempt<60;attempt++){
   if(server.exitCode!==null)throw new Error('Preview server failed.');
   try{if((await fetch(origin)).ok)break}catch{}
   if(attempt===59)throw new Error('Preview server did not start.');
@@ -119,5 +119,5 @@ assert.equal(starts,2);assert.equal(config.scenarioVersion,'flowt-scenario-v2');
 assert(config.context.includes('PRIVATE FACT AND DISCLOSURE RULE:'));assert(config.prompts.length>=4);
 assert.deepEqual(errors,[]);console.log('Comparable Flow repeat launches the correct versioned buyer brief and difficulty');
 
-}finally{await browser?.close();server.kill()}
+}finally{await browser?.close();server?.kill()}
 })().catch(e=>{console.error(e);process.exit(1)})

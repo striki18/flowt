@@ -57,3 +57,7 @@ Verified 1b74444 playbook and Nexus round trip using production assets and simul
 ## Expire pending Practice audio without dropping unsaved transcripts
 
 fb2c6db verified against production with isolated mobile and desktop browser contexts. Pending coached recordings now expire after 14 days, including before upload retries. Existing drafts without timestamps start at first migration. Typecheck, build, 57 tests and all three Playwright suites passed locally. Remaining validation includes real Gemini, configured Google OAuth and physical Android. More work remains on unprompted transfer, vocabulary tracking, full history recovery, server manual audio deletion, and long-term mastery evidence.
+
+## Schedule vocabulary practice and distinguish later usage from supplied cues
+
+07528c9 confirmed live on retry. Vocabulary tracks self-rated practice separately from later transcript examples. Earlier turns, prompted phrases and the source exercise are excluded when known. Typecheck/build, 58 tests, voice recovery, vocabulary persistence, offline and link browser checks passed. Production Playwright runs now skip starting local servers.

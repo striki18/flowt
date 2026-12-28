@@ -24,11 +24,11 @@ function samplePdf(){
   return Buffer.from(pdf+'trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n'+xref+'\n%%EOF\n')
 }
 async function run() {
-  const server = spawn(process.execPath, [path.join(__dirname, '../node_modules/vite/bin/vite.js'),
+  const server = process.env.FLOWT_ORIGIN ? null : spawn(process.execPath, [path.join(__dirname, '../node_modules/vite/bin/vite.js'),
     'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
   let browser
   try {
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let attempt = 0; server && attempt < 40; attempt++) {
       if (server.exitCode !== null) throw new Error('Preview server failed.')
       if (await fetch(origin).then(response => response.ok).catch(() => false)) break
       if (attempt === 39) throw new Error('Preview server did not start.')
@@ -109,6 +109,15 @@ async function run() {
     await page.getByText('Daily workout · 5 minutes',{exact:true}).click()
     assert.equal(await page.getByLabel('Practice goal').inputValue(),'Negotiation')
     assert.equal(await page.getByLabel('Programme length').inputValue(),'30')
+    await page.getByText(/Active vocabulary/).click()
+    await page.getByLabel('Word or phrase').fill('understated')
+    await page.getByRole('button',{name:'Add phrase'}).click()
+    await page.getByText('Vocabulary saved locally.').waitFor()
+    await page.reload()
+    await page.getByText('Active vocabulary · 1 due').click()
+    await page.getByText('understated',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'Retire phrase'}).click()
+    await page.getByText('Active vocabulary · 0 due').waitFor()
     await page.getByText('Solo recordings and data downloads',{exact:true}).click()
     await page.getByLabel('Solo playback').waitFor()
     const history=page.waitForEvent('download')
@@ -278,6 +287,6 @@ async function run() {
     console.log('Transcription outage, retry after reload, retained original and transcript passed')
     console.log('Draft, reminder, duplicates, graph dismissal, JSON restore and related-word search passed')
     console.log('Offline reopen and search passed')
-  } finally { await browser?.close(); server.kill() }
+  } finally { await browser?.close(); server?.kill() }
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

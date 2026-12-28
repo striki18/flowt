@@ -2,7 +2,7 @@ import {openNexus,makeMemory,insertTranscript} from './nexus-store'
 import {useEffect,useState} from 'react'
 import {SoloPractice} from './solo'
 import {readReviews,putReview} from './practice-local'
-import {reviewCycle,reviewEvidence,triggerFor,type JournalEntry} from './retention'
+import {usageExamples,nextWordCheck,type WordGoal,reviewCycle,reviewEvidence,triggerFor,type JournalEntry} from './retention'
 import { Link } from 'react-router'
 import { drills } from './catalog'
 import { button, h2, panel, secondary } from './layout'
@@ -98,4 +98,60 @@ export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={h2}>Skill retention</h2>{plans.length>0&&<span className="text-sm text-muted">{due} due</span>}</div>
     {!plans.length?<p className="mt-1 text-sm text-muted">Evidence-backed weaknesses will appear here for spaced practice after your first scored sessions.</p>:<><p className="mt-1 text-sm text-muted">Repeat under comparable conditions. A score of 7/10 or higher advances the schedule; reviewing early does not replace a scheduled check.</p><div className="mt-3 space-y-2">{plans.slice(0,3).map(p=><ReviewCard key={p.key} plan={p} now={now}/>)}</div>{plans.length>3&&<details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Show {plans.length-3} more skills</summary><div className="mt-3 space-y-2">{plans.slice(3).map(p=><ReviewCard key={p.key} plan={p} now={now}/>)}</div></details>}</>}
   </section>
+}
+
+export function VocabularyPractice({sessions}:{sessions:Result[]}){
+  const [goals,setGoals]=useState<WordGoal[]>([])
+  const [phrase,setPhrase]=useState('')
+  const [message,setMessage]=useState('')
+  const [attempt,setAttempt]=useState('')
+  const recent=sessions.find(s=>s.score.alternatives?.length&&s.score.status==='scored')
+  const repeats=new Map<string,number>()
+  for(const session of sessions.slice(0,20)){
+    for(const row of session.score.analytics?.repeatedWords||[]){
+      if(row.count>0)repeats.set(row.word,(repeats.get(row.word)||0)+1)
+    }
+  }
+  const frequent=[...repeats].filter(([,count])=>count>=2).sort((a,b)=>b[1]-a[1]).slice(0,4)
+  useEffect(()=>{void readReviews<WordGoal>().then(rows=>setGoals(rows.filter(e=>e.kind==='word'&&!e.retired))).catch(()=>setMessage('Could not load vocabulary.'))},[])
+  async function save(row:WordGoal){
+    try{
+      await putReview(row)
+      setGoals(old=>[...old.filter(w=>w.id!==row.id),...(row.retired?[]:[row])].sort((a,b)=>a.due-b.due))
+      setAttempt('');setPhrase('');setMessage('Vocabulary saved locally.')
+    }catch{setMessage('Could not save vocabulary on this device.')}
+  }
+  return <details className={panel}>
+    <summary className="cursor-pointer font-medium">Active vocabulary · {goals.filter(g=>g.due<=Date.now()).length} due</summary>
+    <div className="mt-3 space-y-3 text-sm">
+      {frequent.length>0&&<p>Adjacent repetitions in recent sessions · {frequent.map(([term,n])=>term+' ('+n+' sessions)').join(', ')}</p>}
+      {recent&&<div className="flex flex-wrap gap-2"><span>From {recent.config.title}</span>{recent.score.alternatives?.slice(0,4).map((a,i)=><button key={i} className={secondary} onClick={()=>setPhrase(a)}>{a}</button>)}</div>}
+      <form className="flex flex-wrap gap-2" onSubmit={e=>{
+        e.preventDefault()
+        const text=phrase.trim()
+        if(!text||goals.some(w=>w.phrase.toLowerCase()===text.toLowerCase())){setMessage('Enter a new word or phrase.');return}
+        void save({id:crypto.randomUUID(),kind:'word',phrase:text,at:Date.now(),passes:0,due:Date.now(),
+          source:recent?.score.alternatives?.includes(text)?recent.config.itemId:undefined})
+      }}>
+        <input aria-label="Word or phrase" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3" placeholder="Word or phrase" maxLength={100} value={phrase} onChange={e=>setPhrase(e.target.value)}/>
+        <button className={secondary}>Add phrase</button>
+      </form>
+      {message&&<p role="status">{message}</p>}
+      {goals.map(word=>{
+        const examples=usageExamples(word,sessions)
+        return <article key={word.id} className="space-y-2 border-t border-border pt-3">
+          <h3 className="break-words font-medium">{word.phrase}</h3>
+          <p>{word.due<=Date.now()?'Ready to practise':'Next review '+new Date(word.due).toLocaleDateString()}</p>
+          <SoloPractice label="Practise a sentence" title="Vocabulary" prompt={'Use “'+word.phrase+'” naturally in a short story.'} onSaved={()=>setAttempt(word.id)}/>
+          {attempt===word.id&&<div className="flex flex-wrap gap-2">
+            <button className={secondary} disabled={word.due>Date.now()} onClick={()=>void save(nextWordCheck(word,true,Date.now()))}>I used it naturally</button>
+            <button className={secondary} onClick={()=>void save(nextWordCheck(word,false,Date.now()))}>Try tomorrow</button>
+          </div>}
+          <p className="text-xs text-muted">Self-rated schedule · {examples.length} later transcripts used this phrase before a matching prompt. This does not assess correctness.</p>
+          {examples.slice(0,3).map(e=><blockquote key={e.id} className="break-words text-xs">{e.title} · “{e.quote}”</blockquote>)}
+          <button className={secondary} onClick={()=>void save({...word,retired:true})}>Retire phrase</button>
+        </article>
+      })}
+    </div>
+  </details>
 }

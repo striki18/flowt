@@ -109,3 +109,27 @@ export function triggerFor(skill:string){
   if(/clarity|concise|structure|story/i.test(skill))return 'Someone interrupts with “What is your main point?” Respond in 15 seconds.'
   return 'Your listener challenges your last statement. Respond, then bring the conversation back to your goal.'
 }
+
+export type WordGoal={id:string;kind:'word';phrase:string;at:number;due:number;passes:number;source?:string;retired?:boolean}
+const lexical=(text:string)=>' '+(text.toLowerCase().normalize('NFC').match(/[\p{L}\p{M}\p{N}]+/gu)||[]).join(' ')+' '
+export function usageExamples(word:WordGoal,sessions:Result[]){
+  const target=lexical(word.phrase)
+  if(!target.trim())return []
+  const seen=new Set<string>()
+  return sessions.flatMap(session=>{
+    if(session.finishedAt<=word.at||seen.has(session.id)||session.config.itemId===word.source)return []
+    seen.add(session.id)
+    if([session.config.context,...session.config.prompts].some(text=>lexical(text).includes(target)))return []
+    for(const turn of session.transcript){
+      if(!lexical(turn.text).includes(target))continue
+      if(turn.speaker!=='user')break
+      return [{id:session.id,date:session.finishedAt,title:session.config.title,quote:turn.text}]
+    }
+    return []
+  })
+}
+export function nextWordCheck(word:WordGoal,remembered:boolean,at:number):WordGoal{
+  if(remembered&&at<word.due)return word
+  const passes=remembered?Math.min(5,word.passes+1):0
+  return {...word,passes,due:at+[1,3,7,14,30,30][passes]*day}
+}

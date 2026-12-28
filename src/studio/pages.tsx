@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { tools } from './catalog'
 import { scenarioVersion } from './scenario-depth'
-import { ReviewPanel } from './review-panel'
+import { ReviewPanel, VocabularyPractice } from './review-panel'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
@@ -168,6 +168,7 @@ export function TrackPage() {
       <DailyWorkout sessions={sessions} recommended={drill.id}/>
       <SpeechPatterns sessions={sessions}/>
       <PracticeArchive sessions={sessions}/>
+      <VocabularyPractice sessions={sessions}/>
       <ReviewPanel sessions={sessions} now={today.getTime()} />
       <section className={panel}>
         <h2 className={h2}>Practice streaks</h2>

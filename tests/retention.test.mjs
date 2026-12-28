@@ -7,7 +7,7 @@ const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('ba
 const comparison=asModule(transpile('../src/studio/comparison.ts'))
 const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
 const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
-const {reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const {usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
 const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
@@ -78,4 +78,15 @@ test('self-reported recall and missions never advance scored checks or prove tra
  assert.equal(plan.transfer,undefined)
  assert.equal(evidence.stages.length,6)
  assert.match(evidence.stages[5][1],/Needs repeated/)
+})
+
+test('word transfer excludes coach cues, source exercise, early attempts and substrings',()=>{
+ const word={phrase:'clear',at:start,source:'initial',passes:0,due:start}
+ const sample=(id,text,coach='Question')=>({...attempt(id,start+day),transcript:[{speaker:'coach',text:coach},{speaker:'user',text}],config:{itemId:id,prompts:[],context:'new setting',title:id}})
+ const examples=usageExamples(word,[sample('initial','clear'),sample('a','clearly'),sample('b','clear','say clear'),sample('c','Clear example'),{...sample('d','clear'),finishedAt:start}])
+ assert.deepEqual(examples.map(e=>e.id),['c'])
+ const next=nextWordCheck(word,true,start)
+ assert.equal(next.due,start+3*day)
+ assert.equal(nextWordCheck(next,true,start+day).passes,1)
+ assert.equal(nextWordCheck(next,false,start+day).due,start+2*day)
 })
