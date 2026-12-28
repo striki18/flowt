@@ -204,7 +204,12 @@ async function run() {
     await restored.getByLabel(/Include related words/).uncheck()
     await restored.getByRole('button',{name:/arabica beans/}).first().waitFor({state:'hidden'})
     assert.equal(await restored.getByRole('button',{name:/espresso beans/}).first().isVisible(),true)
-    console.log('Library context search passed')
+    await restored.getByRole('button',{name:/espresso beans/}).first().click()
+    await restored.getByRole('link',{name:'Practise this memory aloud'}).click()
+    await restored.getByText('Compare with saved source').click()
+    await restored.getByText('espresso beans roast grinder',{exact:true}).first().waitFor()
+    assert(!restored.url().includes('espresso'))
+    console.log('Library context search and private recall passed')
     await restored.setViewportSize({width:1280,height:800})
     for(const tab of ['train','flow','tools','track','settings','notes']){
       await restored.goto(url+'/studio/'+tab)

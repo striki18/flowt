@@ -1,8 +1,81 @@
+import {openNexus,makeMemory,insertTranscript} from './nexus-store'
+import {useEffect,useState} from 'react'
+import {SoloPractice} from './solo'
+import {readReviews,putReview} from './practice-local'
+import {reviewCycle,reviewEvidence,triggerFor,type JournalEntry} from './retention'
 import { Link } from 'react-router'
 import { drills } from './catalog'
 import { button, h2, panel, secondary } from './layout'
 import { buildReviewPlans, repeatPracticePath, retentionIntervals, type ReviewPlan } from './retention'
 import type { Result } from './services'
+
+function Playbook({plan}:{plan:ReviewPlan}){
+  const [entries,setEntries]=useState<JournalEntry[]>([])
+  const [note,setNote]=useState('')
+  const [clip,setClip]=useState('')
+  const [message,setMessage]=useState('')
+  const [saving,setSaving]=useState(false)
+  const [revealed,setRevealed]=useState(false)
+  const cycle=reviewCycle(plan)
+  useEffect(()=>{
+    let alive=true
+    void readReviews<JournalEntry>().then(rows=>{if(alive)setEntries(rows)}).catch(()=>setMessage('Review history unavailable.'))
+    return ()=>{alive=false}
+  },[cycle])
+  const evidence=reviewEvidence(plan,entries)
+  async function saveCorrection(){
+    setSaving(true)
+    try{
+      const db=await openNexus()
+      try{
+        const item=makeMemory('note',plan.skill.correction||'',plan.skill.name+' · Practice correction')
+        await insertTranscript(db,{...item,id:'playbook:'+plan.baseline.id+':'+plan.key})
+        setMessage('Saved in Nexus on this device.')
+      }finally{db.close()}
+    }catch{setMessage('Could not save to Nexus.')}
+    finally{setSaving(false)}
+  }
+  async function log(kind:JournalEntry['kind'],result:JournalEntry['result']){
+    if(saving)return
+    setSaving(true)
+    const entry:JournalEntry={id:crypto.randomUUID(),cycle,at:Date.now(),kind,result,
+      ...(kind==='mission'?{text:note.trim()}:kind==='recall'?{clip}:{})}
+    try{
+      await putReview(entry)
+      setEntries(old=>[entry,...old])
+      if(kind==='mission')setNote('')
+      if(kind==='recall')setClip('')
+      setMessage('Saved on this device. Scored checks are unchanged.')
+    }catch{setMessage('Could not save this reflection. Try again before leaving.')}
+    finally{setSaving(false)}
+  }
+  return <details className="mt-3 border-t border-border pt-3 text-sm">
+    <summary className="cursor-pointer font-medium">Personal playbook · {plan.skill.name}</summary>
+    <div className="mt-3 space-y-3">
+      <p>Without looking, explain what you would change about {plan.skill.name.toLowerCase()}. Give an example.</p>
+      <SoloPractice title={'Recall · '+plan.skill.name} prompt="Say the correction in your own words, then give an example." onSaved={row=>{setClip(row.id);setRevealed(false)}}/>
+      <button className={secondary} onClick={()=>setRevealed(!revealed)}>{revealed?'Hide correction':'Compare with correction'}</button>
+      {revealed&&<div className="space-y-2 rounded-xl bg-accent p-3">
+        <p>{plan.skill.correction}</p>
+        <button className={secondary} disabled={saving} onClick={()=>void saveCorrection()}>Save correction to Notes</button>
+        <button className={secondary} disabled={saving} onClick={()=>void log('explanation','explained')}>I can explain this</button>
+        {clip&&<div className="flex flex-wrap gap-2">
+          <button className={secondary} disabled={saving} onClick={()=>void log('recall','remembered')}>I recalled it</button>
+          <button className={secondary} disabled={saving} onClick={()=>void log('recall','prompted')}>I needed the tip</button>
+        </div>}
+        <p className="text-xs">Self-review only. Record a response above to log recall.</p>
+      </div>}
+      <dl className="divide-y divide-border">{evidence.stages.map(([name,label])=><div key={name} className="flex justify-between gap-2 py-2"><dt>{name}</dt><dd className="text-right text-xs text-muted">{label}</dd></div>)}</dl>
+      <SoloPractice title="Respond under pressure" prompt={triggerFor(plan.skill.name)}/>
+      <p className="font-medium">Real-world mission</p>
+      <p>Use this technique in your next conversation. What did you say, and how did the listener respond?</p>
+      <textarea aria-label="Mission reflection" value={note} onChange={e=>setNote(e.target.value)} className="w-full rounded-xl border border-border bg-card p-3"/>
+      <button className={secondary} disabled={!note.trim()||saving} onClick={()=>void log('mission','reflection')}>Save reflection</button>
+      {message&&<p role="status">{message}</p>}
+      {evidence.history.length>0&&<ol className="space-y-2 text-xs text-muted">{evidence.history.map(e=><li key={e.id} className="break-words">{new Date(e.at).toLocaleDateString()} · Self-reported · {e.text||e.result}</li>)}</ol>}
+    </div>
+  </details>
+}
 
 function ReviewCard({plan,now}:{plan:ReviewPlan;now:number}){
   const p=plan, due=p.dueAt!==null&&p.dueAt<=now
@@ -16,7 +89,7 @@ function ReviewCard({plan,now}:{plan:ReviewPlan;now:number}){
     {p.lastFailure&&<p className="mt-2 text-xs text-muted">The last repeat was below 7/10. Review intervals reset to practise the correction again.</p>}
     {p.transfer&&<p className="mt-2 text-xs text-muted">Also observed in a different {p.baseline.config.track==='flow'?'buyer situation':'drill'}: {p.transfer.result.config.title}, {p.transfer.value.toFixed(1)}/10. This is not a direct score comparison.</p>}
     {p.dueAt!==null?<><details className="mt-3 border-t border-border pt-2 text-sm"><summary className="cursor-pointer font-medium">Recall the correction, then reveal the tip</summary><p className="mt-2 text-muted">{p.skill.correction}</p></details><div className="mt-3 flex flex-wrap gap-2">{due?<Link className={button} to={repeatPracticePath(p.baseline.config)}>Review skill</Link>:<Link className={secondary} to={repeatPracticePath(p.baseline.config)}>Practise early</Link>}{drill&&<Link className={secondary} to={'/studio/train?drill='+encodeURIComponent(drill.id)}>Train: {drill.name}</Link>}</div></>:<p className="mt-2 text-xs text-muted">Repeated performance held across the scheduled checks. Real-world use still needs verification.</p>}
-  </article>
+    <Playbook key={reviewCycle(p)} plan={p}/>\n  </article>
 }
 export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
   const plans=buildReviewPlans(sessions,now)

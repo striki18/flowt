@@ -76,3 +76,35 @@ export function repeatPracticePath(config:Result['config']){
   query.set('level',config.level||'beginner')
   return '/studio/'+config.track+'?'+query.toString()
 }
+
+export type JournalEntry = {
+  id:string; cycle:string; at:number; kind:'recall'|'mission'|'explanation'
+  result:'remembered'|'prompted'|'reflection'|'explained'; text?:string; clip?:string
+}
+export const reviewCycle=(plan:ReviewPlan)=>JSON.stringify([plan.key,plan.baseline.id,plan.skill.correction])
+export function reviewEvidence(plan:ReviewPlan,entries:JournalEntry[]){
+  const history=entries.filter(e=>e.cycle===reviewCycle(plan)).sort((a,b)=>b.at-a.at)
+  const recall=history.filter(e=>e.kind==='recall')
+  const latestRecall=recall[0]
+  const mission=history.find(e=>e.kind==='mission')
+  const explained=history.some(e=>e.kind==='explanation')
+  const recalled=latestRecall?.result==='remembered'
+  // These are separate observations. Neither a self-rating nor a strong
+  // repeat alone can establish spontaneous transfer or internalisation.
+  const stages=[
+    ['Introduced','Correction recorded'],
+    ['Understood',explained?'Self-assessed explanation':'Explain in your own words'],
+    ['Recalled',recalled?'Self-reported recall':'Try without the tip'],
+    ['Applied',plan.passes>0?plan.passes+' comparable checks passed':'Awaiting scored repeat'],
+    ['Transferred',plan.transfer?'Observed on a different task':'Awaiting a different task'],
+    ['Internalised','Needs repeated unprompted evidence'],
+  ]
+  return {history,latestRecall,mission,stages}
+}
+
+export function triggerFor(skill:string){
+  if(/discovery|objection|selling|negotiat|persua/i.test(skill))return 'A buyer says “We already have a supplier.” Respond without a prepared script.'
+  if(/pace|filler|pause|fluency/i.test(skill))return 'You lose your next word halfway through a sentence. Recover and finish the point.'
+  if(/clarity|concise|structure|story/i.test(skill))return 'Someone interrupts with “What is your main point?” Respond in 15 seconds.'
+  return 'Your listener challenges your last statement. Respond, then bring the conversation back to your goal.'
+}

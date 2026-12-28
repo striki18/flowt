@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const port=Number(process.env.FLOWT_TEST_PORT||4181);
-const origin='http://127.0.0.1:'+port;
+const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:'+port;
 (async()=>{
 const server=spawn(process.execPath,[require('node:path').join(__dirname,'../node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
 let browser;
@@ -20,7 +20,7 @@ const context=await browser.newContext({viewport:{width:360,height:800},isMobile
 const id='22222222-2222-4222-8222-222222222222';let config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
 await context.addInitScript(()=>localStorage.setItem('flowt.gemini-key.v1','fake-local-test-key-no-real-api'));
 await context.route('**/*',async route=>{
- const req=route.request(),url=new URL(req.url());if(url.hostname==='127.0.0.1')return route.continue();
+ const req=route.request(),url=new URL(req.url());if(url.origin===origin)return route.continue();
  if(url.hostname.endsWith('supabase.co')){
   let data,blob;
   if((req.headers()['content-type']||'').startsWith('multipart/form-data')){
@@ -84,6 +84,18 @@ const reviewLink=page.getByRole('link',{name:'Review skill',exact:true});
 assert.equal(await reviewLink.getAttribute('href'),'/studio/train?drill=one-minute-talk&level=beginner');
 assert.equal(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible(),false);
 await page.getByText('Recall the correction, then reveal the tip',{exact:true}).click();assert(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible());
+await page.getByText(/Personal playbook · Structure/).click();
+await page.getByRole('button',{name:'Compare with correction'}).click()
+await page.getByRole('button',{name:'Save correction to Notes'}).click()
+await page.getByText('Saved in Nexus on this device.').waitFor()
+await page.getByLabel('Mission reflection').fill('A colleague restated my proposal.');
+await page.getByRole('button',{name:'Save reflection'}).click();
+await page.getByText(/Self-reported · A colleague/).waitFor();
+await page.reload();
+await page.getByText(/Personal playbook · Structure/).click();
+await page.getByText(/Self-reported · A colleague/).waitFor();
+assert.equal(await page.getByRole('progressbar',{name:'Scheduled review passes'}).getAttribute('aria-valuenow'),'0');
+console.log('Playbook reflection persisted without affecting scored review');
 await reviewLink.click();
 await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
 await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();

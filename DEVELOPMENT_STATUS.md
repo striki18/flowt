@@ -37,3 +37,7 @@ Verified ea7d768 context search on the production URL. Solo audio uses a separat
 ## Expire server recordings using scheduled Supabase Storage cleanup
 
 89a6835 verified live including solo recording and downloads. Supabase migration and separate authenticated expiry function deployed. Scheduler active every ten minutes. Live manual invocation returned HTTP 200 with zero eligible rows. No production files existed. Synthetic tests cover expired files, denied requests and retry preservation. 54 tests passed. Existing server transcripts remain intact.
+
+## Connect private Nexus recall to Train and add evidence-aware Track playbooks
+
+55 tests, production build and local browser checks passed including saving a correction to Nexus, recall without sending note contents to Gemini, pressure prompts, reflection persistence and score isolation. Self-reports never advance scored reviews. Six stages show the available evidence, with internalisation left unverified. Real Gemini, real Drive OAuth and physical Android still need verification.

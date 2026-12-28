@@ -503,6 +503,7 @@ export function NotesPage() {
       <section className="min-w-0">
         {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2"><span className="text-xs capitalize tracking-wide text-muted">{active.kind}{active.legacyCategory ? ' · '+active.legacyCategory : ''} · {drafts.has(active.id) ? 'Unsaved edits' : 'Saved locally'}</span><button className="text-xs text-muted underline" disabled={disabled || drafts.has(active.id)} onClick={()=>removeItem(active)}>Delete</button></div>
+          <Link className={quiet+' inline-flex'} to="/studio/train" state={{recallMemory:active.id}}>Practise this memory aloud</Link>
           <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
           {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
           <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>

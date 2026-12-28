@@ -7,7 +7,7 @@ const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('ba
 const comparison=asModule(transpile('../src/studio/comparison.ts'))
 const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
 const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
-const {buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const {reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
 const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
@@ -62,4 +62,20 @@ test('all six spaced checks require their due dates and a later weakness starts 
 test('review deep links preserve exact Flow and Train task conditions',()=>{
   assert.equal(repeatPracticePath(config),'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=beginner')
   assert.equal(repeatPracticePath({track:'train',itemId:'one-minute-talk',level:'intermediate'}),'/studio/train?drill=one-minute-talk&level=intermediate')
+})
+
+test('self-reported recall and missions never advance scored checks or prove transfer',()=>{
+ const [plan]=buildReviewPlans([attempt('first',start)],start+day)
+ const cycle=reviewCycle(plan)
+ const evidence=reviewEvidence(plan,[
+   {cycle,at:start+1,kind:'recall',result:'remembered'},
+   {cycle,at:start+2,kind:'mission',result:'reflection',text:'Tried it'},
+   {cycle:'other',at:start+3,kind:'recall',result:'prompted'}
+ ])
+ assert.equal(evidence.history.length,2)
+ assert.equal(evidence.latestRecall.result,'remembered')
+ assert.equal(plan.passes,0)
+ assert.equal(plan.transfer,undefined)
+ assert.equal(evidence.stages.length,6)
+ assert.match(evidence.stages[5][1],/Needs repeated/)
 })

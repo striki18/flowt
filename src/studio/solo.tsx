@@ -1,3 +1,5 @@
+import {useLocation} from 'react-router'
+import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
 import {useEffect,useRef,useState} from 'react'
 import {button,secondary,panel} from './layout'
 import {expiry,readSolo,removeSolo,saveSolo,readReviews,type Solo} from './practice-local'
@@ -18,6 +20,7 @@ function Clip({row}:{row:Solo}){
     <p className="text-xs text-muted">Expires {new Date(row.createdAt+expiry).toLocaleString()}</p>
   </div>
 }
+let activeCapture=false
 export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void}){
   const [recording,setRecording]=useState(false)
   const [elapsed,setElapsed]=useState(0)
@@ -38,11 +41,13 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{
   },[latest])
   async function start(){
     if(busy||recording||disabled)return
+    if(activeCapture){setError('Finish your current recording first.');return}
+    activeCapture=true
     setBusy(true);setError('')
     let stream:MediaStream|undefined
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:true})
-      if(!alive.current){stream.getTracks().forEach(t=>t.stop());return}
+      if(!alive.current){activeCapture=false;stream.getTracks().forEach(t=>t.stop());return}
       const mic=stream, rec=new MediaRecorder(mic)
       const parts:Blob[]=[]
       recorder.current=rec
@@ -50,6 +55,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{
       const createdAt=Date.now()
       let timer=0
       rec.onstop=async()=>{
+        activeCapture=false
         clearInterval(timer)
         mic.getTracks().forEach(t=>t.stop())
         recorder.current=null
@@ -69,7 +75,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{
         setElapsed(seconds)
         if(seconds>=180&&rec.state==='recording')rec.stop()
       },500)
-    }catch{stream?.getTracks().forEach(t=>t.stop());setError('Microphone unavailable. Check browser permissions.')}
+    }catch{activeCapture=false;stream?.getTracks().forEach(t=>t.stop());setError('Microphone unavailable. Check browser permissions.')}
     finally{setBusy(false)}
   }
   return <details className={panel}>
@@ -124,4 +130,37 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
       <button className={secondary} onClick={()=>{if(confirm('Permanently delete this solo attempt and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete solo attempt</button>
     </article>)}
   </details>
+}
+
+export function MemoryPractice({onRecording}:{onRecording:(active:boolean)=>void}){
+  const id=useLocation().state?.recallMemory
+  const [memory,setMemory]=useState<MemoryItem>()
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    if(!id)return
+    let alive=true
+    async function load(){
+      const db=await openNexus()
+      try{
+        const found=(await loadNexus(db)).items.find(i=>i.id===id)
+        if(!found)throw new Error()
+        if(alive)setMemory(found)
+      }finally{db.close()}
+    }
+    void load().catch(()=>{if(alive)setError('This memory is unavailable.')})
+    return ()=>{alive=false}
+  },[id])
+  if(!id)return null
+  if(!memory||memory.id!==id)return <p>{error||'Opening this memory…'}</p>
+  return <section className={panel}>
+    <h2 className="font-semibold">From Nexus · Speak from memory</h2>
+    <p className="my-2 text-xs text-muted">Local only. Your saved text stays out of AI sessions.</p>
+    <SoloPractice onRecording={onRecording} title="Nexus recall" prompt="Explain the main idea in 30 seconds, then give a concrete example of how you could use it."/>
+    <details className="mt-3 text-sm"><summary className="cursor-pointer">Compare with saved source</summary>
+      <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">
+        <strong>{memory.title}</strong>
+        <p>{memory.body}</p><p>{memory.pageSnapshot?.articleText||memory.pageSnapshot?.description||memory.url}</p>
+      </div>
+    </details>
+  </section>
 }
