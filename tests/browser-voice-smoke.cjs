@@ -77,6 +77,16 @@ await page.reload();await page.getByText(/Recovered an unsaved practice/).waitFo
 assert.equal(finishes.length,2);assert.deepEqual(finishes[0].data,finishes[1].data);assert.equal(finishes[0].audioSize,finishes[1].audioSize);assert.equal(starts,1);assert.deepEqual(errors,[]);
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
+const weakResult={...workspace.sessions[0],id:'review-fixture',finishedAt:Date.now()-1000,score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
+workspace.sessions=[weakResult];
+await page.goto(origin+'/studio/track');await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
+const reviewLink=page.getByRole('link',{name:'Review skill',exact:true});
+assert.equal(await reviewLink.getAttribute('href'),'/studio/train?drill=one-minute-talk&level=beginner');
+assert.equal(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible(),false);
+await page.getByText('Recall the correction, then reveal the tip',{exact:true}).click();assert(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible());
+await reviewLink.click();
+await page.getByText('Difficulty: beginner (comparable repeat).',{exact:true}).waitFor();
+console.log('Evidence-backed review appears after assessment and preserves the original drill and difficulty');
 await page.goto(origin+'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=intermediate');
 await page.getByRole('heading',{name:'Ready to practise'}).waitFor();
 assert(await page.getByText('Difficulty: intermediate (comparable repeat)',{exact:true}).isVisible());

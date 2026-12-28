@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { tools } from './catalog'
 import { scenarioVersion } from './scenario-depth'
+import { ReviewPanel } from './review-panel'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
@@ -138,6 +139,8 @@ export function TrackPage() {
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
   const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
   const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.config.scenarioVersion===scenarioVersion&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
+  const latestBenchmark=benchmarks[0]
+  const previousBenchmark=latestBenchmark?previousComparable(benchmarks,latestBenchmark):undefined
   const loop=flowSessions.flatMap(first=>{
     const weakness=[...first.score.skills].sort((a,b)=>a.value-b.value)[0]
     if(!weakness)return []
@@ -160,6 +163,7 @@ export function TrackPage() {
         <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
       </section>
+      <ReviewPanel sessions={sessions} now={today.getTime()} />
       <section className={panel}>
         <h2 className={h2}>Practice streaks</h2>
         <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Train drill or Flow call to keep your streak going.'}</p>
@@ -177,6 +181,7 @@ export function TrackPage() {
         <h2 className={h2}>Speaking benchmark</h2>
         <p className="mt-1 text-sm text-muted">Repeat the same prompt weekly or monthly. Benchmarks are kept out of everyday skill averages.</p>
         <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
+        {latestBenchmark&&<p className="mt-3 text-sm">Latest benchmark: <strong>{latestBenchmark.score.overall?.toFixed(1)}/10</strong>{previousBenchmark? ` · Previous comparable: ${previousBenchmark.score.overall?.toFixed(1)}/10`:' · No comparable previous benchmark yet.'}</p>}
         {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
       </section>
       <section className={panel}>

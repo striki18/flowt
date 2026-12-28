@@ -42,13 +42,16 @@ export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'
     s.config.track===task.track&&s.config.itemId===task.itemId&&s.config.mode===task.mode&&
     s.config.scenarioId===task.scenarioId&&s.config.scenarioVersion===task.scenarioVersion&&!s.config.benchmark&&s.score.rubricVersion==='flowt-v2'&&!!s.config.level)
     .sort((a,b)=>b.finishedAt-a.finishedAt)
-  const latest=attempts[0]
-  if(!latest)return 'beginner'
-  const level=latest.config.level??'beginner'
-  const previous=attempts[1]
+  if(!attempts.length)return 'beginner'
+  // An intentional lower-level review must not erase progression at higher levels.
+  const level=difficulty[Math.max(...attempts.map(s=>difficulty.indexOf(s.config.level??'beginner')))]??'beginner'
+  const atLevel=attempts.filter(s=>s.config.level===level)
+  const latest=atLevel[0]
+  const previous=atLevel[1]
   if(!previous||!comparableScores(latest,previous))return level
-  const mean=((latest.score.overall??0)+(previous.score.overall??0))/2
-  if(level==='beginner'&&mean>=5)return 'intermediate'
-  if(level==='intermediate'&&mean>=7)return 'advanced'
+  // Both attempts must demonstrate the threshold, not merely average to it.
+  const lower=Math.min(latest.score.overall??0,previous.score.overall??0)
+  if(level==='beginner'&&lower>=5)return 'intermediate'
+  if(level==='intermediate'&&lower>=7)return 'advanced'
   return level
 }

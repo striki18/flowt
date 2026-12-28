@@ -76,3 +76,20 @@ guarantee of actual model behaviour. Older attempts remain in history but
 do not unlock difficulty or comparison results for revised scenarios.
 A comparable repeat retains the original scenario version and difficulty.
 Tests validate all 120 scenario-mode combinations without calling Gemini.
+
+## Spaced practice (initial implementation)
+
+Track computes a review queue from current, evidence-backed scores below 7/10.
+It schedules a comparable repeat, then 1, 3, 7, 14 and 30 days after successful
+reviews. Repeat checks retain the same track, task, mode, scenario version,
+difficulty, rubric, assessment model and audio evidence availability. Retakes
+before the due time do not advance the interval; a weak retake resets the
+sequence. The correction stays behind an optional recall prompt. A strong
+result on another task is shown separately, never counted as a comparable
+improvement or proof of real-world automatic application.
+
+No new database or provider calls are required. The queue currently derives from
+the most recent 500 saved results; durable review plans beyond that history,
+validated unaided-recall measures and real-world transfer are future work.
+The review pass target and intervals are product heuristics, not calibrated
+scientific evidence of mastery.

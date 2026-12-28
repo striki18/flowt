@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
+const transpile=(path)=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('base64')
+const comparison=asModule(transpile('../src/studio/comparison.ts'))
+const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
+const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
+const {buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const day=86_400_000, start=Date.UTC(2026,11,1,9)
+const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
+const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
+const scoreSkill=(value=5)=>({name:'Discovery',value,evidence:['We can solve all of your operational issues'],correction:'Ask a specific discovery question before pitching.',nextDrill:'show-your-thinking'})
+const attempt=(id,finishedAt,value=5,changes={})=>({id,finishedAt,duration:60,config:{...config,...changes.config},transcript:changes.transcript??transcript,score:{status:'scored',overall:value,skills:[scoreSkill(value)],rubricVersion:'flowt-v2',model:'test-model',audioAnalyzed:true,...changes.score}})
+const base=attempt('base',start)
+const plan=(list,now=start+100*day)=>buildReviewPlans(list,now)[0]
+test('only evidence-backed current weak skills create retention reviews',()=>{
+  assert.equal(plan([base]).passes,0)
+  assert.equal(plan([base]).dueAt,start)
+  for(const invalid of [
+    attempt('a',start,8),
+    attempt('b',start,5,{score:{status:'insufficient_evidence'}}),
+    attempt('c',start,5,{score:{model:undefined}}),
+    attempt('d',start,5,{score:{rubricVersion:'legacy'}}),
+    attempt('e',start,5,{config:{scenarioVersion:undefined}}),
+    attempt('f',start,5,{config:{benchmark:true}}),
+    attempt('g',start,5,{transcript:[{speaker:'coach',text:transcript[1].text}]}),
+    attempt('h',start,5,{score:{skills:[{...scoreSkill(),correction:undefined}]}}),
+  ])assert.equal(plan([invalid]),undefined,invalid.id)
+})
+test('review passes advance at or after the scheduled interval, not by repeating early or duplicating a result',()=>{
+  const first=attempt('first',start+1000,8)
+  assert.equal(plan([base,first,first]).passes,1)
+  assert.equal(plan([base,first]).dueAt,first.finishedAt+day)
+  assert.equal(plan([base,first,attempt('early',start+2*1000,9)]).passes,1)
+  const second=attempt('second',first.finishedAt+day,7)
+  assert.equal(plan([second,first,base]).passes,2)
+  assert.equal(plan([base,first,second]).dueAt,second.finishedAt+3*day)
+})
+test('a later low score resets review intervals even before the next scheduled check',()=>{
+  const first=attempt('pass',start+1000,8), failed=attempt('fail',start+2000,6)
+  const x=plan([base,first,failed])
+  assert.equal(x.passes,0);assert.equal(x.lastFailure,true);assert.equal(x.dueAt,failed.finishedAt+day)
+  assert.equal(plan([base,first,failed,attempt('too-early',start+3000,8)]).passes,0)
+  assert.equal(plan([base,first,failed,attempt('retry',failed.finishedAt+day,8)]).passes,1)
+})
+test('different difficulty, scenarios, model and recordings cannot advance the comparable review',()=>{
+  const first=attempt('pass',start+1000,8), after=first.finishedAt+day
+  const variants=[{config:{level:'intermediate'}},{config:{scenarioId:'no-show'}},{score:{model:'different'}},{score:{audioAnalyzed:false}},{score:{skills:[{...scoreSkill(8),evidence:['not said']}]}}]
+  for(const [idx,change] of variants.entries())assert.equal(plan([base,first,attempt('v'+idx,after,8,change)]).passes,1)
+  const different=attempt('new-scenario',after,8,{config:{scenarioId:'no-show',subtitle:'Full call · No-show'}})
+  const p=plan([base,first,different]);assert.equal(p.transfer.result.id,'new-scenario');assert.equal(p.passes,1)
+})
+test('all six spaced checks require their due dates and a later weakness starts a new cycle',()=>{
+  const list=[base];let next=start+1000
+  for(let i=0;i<retentionIntervals.length;i++){list.push(attempt('pass'+i,next,8));next+=(retentionIntervals[i+1]??0)*day}
+  const completed=plan(list);assert.equal(completed.passes,6);assert.equal(completed.dueAt,null)
+  const relapse=attempt('relapse',next+day,4)
+  const renewed=plan([...list,relapse]);assert.equal(renewed.passes,0);assert.equal(renewed.baseline.id,'relapse');assert.equal(renewed.dueAt,relapse.finishedAt)
+})
+test('review deep links preserve exact Flow and Train task conditions',()=>{
+  assert.equal(repeatPracticePath(config),'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=beginner')
+  assert.equal(repeatPracticePath({track:'train',itemId:'one-minute-talk',level:'intermediate'}),'/studio/train?drill=one-minute-talk&level=intermediate')
+})

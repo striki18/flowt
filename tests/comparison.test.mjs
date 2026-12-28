@@ -42,3 +42,12 @@ test('revised scenarios start a new progression and cannot be compared to older 
   assert(!comparableScores(base,revised))
   assert(comparableScores(revised,result({id:'second-revised',finishedAt:4},{scenarioVersion:'flowt-scenario-v2'})))
 })
+test('intentional lower-level review does not erase higher difficulty progression',()=>{
+  const advanced=result({id:'advanced',finishedAt:3},{level:'advanced'})
+  const review=result({id:'review',finishedAt:4},{level:'beginner'})
+  assert.equal(nextDifficulty([advanced,base,review],base.config),'advanced')
+})
+test('difficulty requires both attempts to pass the threshold, not an inflated average',()=>{
+  const weak=result({id:'weak',finishedAt:2},{},{overall:3})
+  assert.equal(nextDifficulty([base,weak],base.config),'beginner')
+})

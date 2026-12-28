@@ -406,7 +406,7 @@ export function PracticePage({ track }: { track: Track }) {
   const rawLevel=search.get('level')
   const requestedLevel=rawLevel==='beginner'||rawLevel==='intermediate'||rawLevel==='advanced'?rawLevel:undefined
   const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
-  const level=isFlow&&requestedLevel?requestedLevel:adaptiveLevel
+  const level=requestedLevel&&(isFlow||drill.id!=='benchmark-speaking')?requestedLevel:adaptiveLevel
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
@@ -460,7 +460,7 @@ export function PracticePage({ track }: { track: Track }) {
           </>}
         </> : <>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-xs text-muted">{drills.length} drills</p></div>
-          <p className="mt-2 text-sm text-muted">{drill.id==='benchmark-speaking'?'Benchmark · fixed task for weekly or monthly comparison':`Difficulty: ${level}. Two comparable scored attempts advance the challenge.`}</p>
+          <p className="mt-2 text-sm text-muted">{drill.id==='benchmark-speaking'?'Benchmark · fixed task for weekly or monthly comparison':`Difficulty: ${level}${requestedLevel?' (comparable repeat).':' — two comparable scored attempts can advance the challenge.'}`}</p>
           <p className="mt-2 text-sm text-muted md:hidden">Choose a skill, then a drill. Your coach gives spoken feedback between attempts.</p>
           <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:hidden" role="group" aria-label="Drill category">
             {categories.map(c=><button key={c.id} type="button" className={`${drill.category===c.id?button:secondary} shrink-0`} aria-pressed={drill.category===c.id} onClick={()=>{const first=drills.find(d=>d.category===c.id);if(first)choose('drill',first.id)}}>{c.name} <span className="text-xs opacity-70">{drills.filter(d=>d.category===c.id).length}</span></button>)}
