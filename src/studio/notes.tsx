@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useBlocker } from 'react-router'
 import { cloud, getGeminiKey } from './services'
 import { Icon } from './layout'
+import { indexMemories } from './nexus-search'
 import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
 type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph'
@@ -261,14 +262,13 @@ export function NotesPage() {
   const active = selected ? drafts.get(selected) ?? data.items.find(i=>i.id===selected) : undefined
   const hasDrafts = drafts.size > 0
   const disabled = !ready || !writable || busy
-  const visible = useMemo(() => data.items.filter(item => {
-    if(view==='notes'&&item.kind!=='note')return false
-    if(view==='links'&&item.kind!=='link')return false
-    if(view==='bookmarks'&&item.kind!=='bookmark')return false
-    if(!search.trim())return true
-    const q = search.toLowerCase().trim()
-    return [item.title,item.body,item.url||'',...item.topics].join(' ').toLowerCase().includes(q)
-  }),[data.items,view,search])
+  const searching = search.trim().length > 0
+  const searchLibrary = useMemo(() => searching ? indexMemories(data.items) : null, [data.items, searching])
+  const visible = useMemo(() => {
+    if (searchLibrary) return searchLibrary(search)
+    const kind = view === 'notes' ? 'note' : view === 'links' ? 'link' : view === 'bookmarks' ? 'bookmark' : null
+    return kind ? data.items.filter(item => item.kind === kind) : data.items
+  }, [data.items, search, searchLibrary, view])
   const connections = active ? [...data.edges.filter(e=>e.a===active.id||e.b===active.id).map(e=>({item:data.items.find(i=>i.id===(e.a===active.id?e.b:e.a)),edge:e})), ...related(active,data.items).filter(p=>!data.edges.some(e=>[e.a,e.b].includes(active.id)&&[e.a,e.b].includes(p.item.id))).map(p=>({item:p.item,edge:null}))].filter(p=>p.item) : []
   const graphNodes = data.items.slice(0, 18)
   const graphLines = graphNodes.flatMap((item,i) => {
@@ -297,7 +297,7 @@ export function NotesPage() {
       {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
     </div>
     <nav aria-label="Nexus sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
-      {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null)}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
+      {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null);setSearch('')}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
     </nav>
     {error&&<div role="alert" className="rounded-xl border border-red-300 px-3 py-3 text-sm">{error} <button onClick={()=>setError('')} className="ml-2 underline">Dismiss</button></div>}
     {hasDrafts&&error&&<button className={quiet} disabled={disabled} onClick={()=>{setError('');drafts.forEach(saveDraft)}}>Retry unsaved edits</button>}
@@ -317,9 +317,9 @@ export function NotesPage() {
       {data.items.length>18&&<p className="text-xs text-muted">Showing 18 recently saved memories. Search opens everything in your library.</p>}
     </section>:<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="min-w-0">
-        <label htmlFor="nexus-search" className="sr-only">Search memories</label>
-        <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search your memory…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>
-        {visible.length===0?<div className="py-16 text-center text-sm text-muted">Nothing here yet. Save a thought to begin.</div>:<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        <label htmlFor="nexus-search" className="sr-only">Search all memories</label>
+        <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all memories…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>
+        {visible.length===0?<div className="py-16 text-center text-sm text-muted" role={searching ? 'status' : undefined}>{searching ? 'No memories match your search.' : 'Nothing here yet. Save a thought to begin.'}</div>:<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {visible.map(item=><button type="button" onClick={()=>setSelected(item.id)} key={item.id} className={`w-full px-4 py-3 text-left hover:bg-background ${selected===item.id?'bg-accent':''}`}>
             <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate font-medium">{titleFor(item)}</span><span className="shrink-0 text-xs text-muted">{displayDate(item.updatedAt)}</span></div>
             <p className="mt-1 truncate text-sm text-muted">{item.body||item.url||'Saved memory'}</p>

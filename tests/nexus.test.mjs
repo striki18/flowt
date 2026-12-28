@@ -11,6 +11,12 @@ const compiled = ts.transpileModule(source, {
 const { makeMemory, normalizeUrl, topicsFor, related, parseImport, parseLegacyNotes, exportNexus } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
 
+const searchSource = await fs.readFile(new URL('../src/studio/nexus-search.ts', import.meta.url), 'utf8')
+const searchCompiled = ts.transpileModule(searchSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const { indexMemories } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
+
 test('recognizes safe link schemes and rejects executable URLs', () => {
   assert.equal(normalizeUrl('https://example.com/article'), 'https://example.com/article')
   assert.equal(normalizeUrl('javascript:alert(1)'), null)
@@ -58,4 +64,37 @@ test('preserves fields and connections in a full backup and restores large expor
   }))
   const data = { items, edges: [{ id: 'link', a: '0', b: '10000', manual: true }] }
   assert.deepEqual(parseImport(exportNexus(data)), data)
+})
+
+test('searches notes, links and bookmarks together across fields and in any word order', () => {
+  const note = makeMemory('note', 'Annual plans', 'Pricing research')
+  const link = makeMemory('link', '', 'Reference', 'https://example.com/annual-pricing')
+  const bookmark = makeMemory('bookmark', '', 'Annual subscription pricing', 'https://example.com/guide')
+  const unrelated = makeMemory('note', 'Annual plans for a trip')
+  const search = indexMemories([note, link, bookmark, unrelated])
+  assert.deepEqual(search('PRIC annu'), [bookmark, note, link])
+  assert.deepEqual(search('annu pric'), search('pric annu'))
+  assert.deepEqual(search('annual missing'), [])
+  assert.deepEqual(search('---'), [])
+})
+
+test('ranks exact title terms above title prefixes, body matches and word interiors', () => {
+  const body = makeMemory('note', 'Pricing pricing pricing', 'Market research')
+  const prefix = makeMemory('note', '', 'Pricings')
+  const title = makeMemory('note', '', 'Pricing')
+  const interior = makeMemory('note', '', 'Repricing')
+  const older = { ...title, id: 'older', updatedAt: title.updatedAt - 1 }
+  const search = indexMemories([body, older, prefix, interior, title])
+  assert.deepEqual(search('pricing'), [title, older, prefix, body, interior])
+  assert.deepEqual(search('pricing pricing'), search('pricing'))
+})
+
+test('finds local metadata, accented text, encoded URLs and non-Latin text', () => {
+  const note = { ...makeMemory('note', 'मराठी भाषा', 'Café'), legacyCategory: 'Ideas', topics: ['Reference'] }
+  const link = makeMemory('link', '', 'Guide', 'https://example.com/caf%C3%A9')
+  const search = indexMemories([link, note])
+  assert.deepEqual(search('cafe'), [note, link])
+  assert.deepEqual(search('caf%C3%A9'), [note, link])
+  assert.deepEqual(search('ideas refer'), [note])
+  assert.deepEqual(search('मराठी'), [note])
 })
