@@ -21,8 +21,9 @@ export async function extractReading(file:File) {
       }
       body=pages.join('\n\n')
     }finally{await task.destroy()}
-  }else throw new Error('Choose a PDF, TXT or Markdown file.')
-  if(!body)throw new Error('No readable text found. Scanned pages need a text version.')
+  }else throw new Error('Choose a PDF, EPUB, TXT or Markdown file.')
+  if(!body && /\.pdf$/i.test(file.name))throw new Error('No selectable text found. For scanned pages, use text recognition (OCR) to create a searchable PDF, then import it again.')
+  if(!body)throw new Error('No readable text found. Choose a file with text.')
   if(body.length>3000000)throw new Error('Choose a shorter excerpt under 3 million characters.')
   return body
 }

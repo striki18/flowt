@@ -12,7 +12,7 @@ export async function epub(file: File) {
     },
   });
   function xml(path: string) {
-    if (!files[path]) throw Error("Missing EPUB chapter. Choose a DRM-free EPUB.");
+    if (!files[path]) throw Error("Missing EPUB chapter. Try a complete EPUB that opens without an app or account lock.");
     const doc = new DOMParser().parseFromString(strFromU8(files[path]), "application/xml");
     if (doc.querySelector("parsererror")) throw Error("Cannot read this EPUB. Try a text export.");
     return doc;

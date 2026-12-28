@@ -472,7 +472,7 @@ export function Reader() {
         <section className={panel}>
           <h2 className={h2}>Your bookshelf</h2>
           <p className="mt-2 text-sm">
-            Choose a text PDF, DRM-free EPUB, TXT or Markdown file. Up to 20 MB and 400 PDF pages.
+            Choose a PDF with selectable text, an EPUB that opens without an app or account lock, TXT or Markdown. PDFs can include pictures. Only text is imported. Files can be up to 20 MB, with a limit of 400 pages for PDFs.
             Extracted text and bookmarks stay in this browser. Keep the original file.
           </p>
         </section>

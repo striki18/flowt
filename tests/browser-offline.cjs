@@ -8,9 +8,9 @@ const port = Number(process.env.FLOWT_TEST_PORT || 4183)
 const origin = 'http://127.0.0.1:' + port
 
 
-function samplePdf(){
+function samplePdf(sentence='Synthetic mountain lesson'){
   let pdf='%PDF-1.4\n'
-  const stream='BT /F1 12 Tf 30 180 Td (Synthetic mountain lesson) Tj ET'
+  const stream='BT /F1 12 Tf 30 180 Td ('+sentence+') Tj ET'
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream']
@@ -283,6 +283,8 @@ async function run() {
     await restored.getByLabel('Article URL').fill('https://article.example/test')
     await click('Add to bookshelf')
     await restored.locator('article').filter({hasText:'A sample article'}).waitFor()
+    await upload('blank.pdf',samplePdf(''))
+    await restored.getByText(/No selectable text found.*searchable PDF/).waitFor()
     await upload('sample.pdf',samplePdf())
     await restored.locator('article').filter({hasText:'Synthetic mountain lesson'}).waitFor()
     const {zipSync,strToU8}=require('fflate')
