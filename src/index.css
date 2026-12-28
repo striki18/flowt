@@ -86,3 +86,11 @@
 @media(max-width:350px){
   .nexus-compose button {font-size:12px;padding-inline:6px}
 }
+
+.training-options > details:not([open]) {display:none}
+.training-options > details[open] {margin-bottom:16px}
+.training-options > details > summary {cursor:pointer}
+@media(max-width:400px){
+  .train-heading button {padding-inline:12px;font-size:13px;gap:6px}
+  .train-heading p {font-size:13px}
+}

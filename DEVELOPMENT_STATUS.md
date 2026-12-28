@@ -73,3 +73,4 @@ Track now offers opt-in offline copies of loaded history, CSV and feedback repor
 ## Mobile Studio
 
 Full-width correction and score, one expandable evidence quote, sticky-header clearance, compact Notes navigation, exercise-first Train and highlighted Track recommendation. Zero learner speech excluded from streaks and activity. User confirmed spoken feedback before written mobile assessment. Desktop mic returned no transcript twice, cause unresolved. Build, 59 tests, 6 routes at 6 widths, offline, voice and link suites passed locally.
+Train option A. Benchmark beside heading and equal Rehearse, Remix and Solo controls. Six widths, offline interaction, build, unit and simulated voice checks passed.

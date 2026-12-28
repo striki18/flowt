@@ -439,8 +439,19 @@ export function PracticePage({ track }: { track: Track }) {
   const isFlow = track === 'flow'
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
+  const [shortcut,setShortcut]=useState(custom?0:-1)
+  const shortcutPanel=useRef<HTMLDivElement>(null)
   const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
+  useEffect(()=>{
+    const panels=shortcutPanel.current?.querySelectorAll<HTMLDetailsElement>(':scope > details')
+    if(!panels)return
+    panels.forEach((el,i)=>{
+      el.open=i===shortcut
+      el.ontoggle=()=>{if(!el.open&&i===shortcut)setShortcut(-1)}
+    })
+    return ()=>panels.forEach(el=>{el.ontoggle=null})
+  },[shortcut,active,search])
   const drill = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
@@ -474,10 +485,23 @@ export function PracticePage({ track }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7">
+    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
       <div><title>Train — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Train</h1><p className="mt-1.5 text-sm text-muted">{drills.length - 1} speaking exercises</p></div>
-      <button type="button" className={secondary} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>choose('drill','benchmark-speaking')}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
-    </div>}
+      <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
+    </div>
+    <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
+      {['Rehearse','Remix','Solo'].map((label,i)=><button key={label} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
+        onClick={()=>setShortcut(shortcut===i?-1:i)}
+        className="flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-[13px] font-semibold shadow-xs aria-expanded:border-primary aria-expanded:bg-accent">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-primary" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={['M4 4h16v12H10l-6 4Z M8 9h8 M8 12h5','M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3','M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3'][i]}/></svg>
+        {label}
+      </button>)}
+    </div>
+    <div id="training-options" ref={shortcutPanel} className="training-options">
+      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
+      {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
+      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
+    </div></>}
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
@@ -512,9 +536,7 @@ export function PracticePage({ track }: { track: Track }) {
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
-      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
-      {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
-      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
+      {!active&&isFlow&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
     {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
