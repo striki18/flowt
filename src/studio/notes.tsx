@@ -1,4 +1,3 @@
-import { Reader } from "./reader";
 import { paginate } from "./pagination";
 import { setMany, delMany } from "idb-keyval";
 import { MemoryMap } from "./memory-map";
@@ -45,13 +44,13 @@ import {
   type PendingVoice,
 } from "./nexus-voice";
 
-type View = "home" | "read" | "search" | "graph";
+type View = "home" | "links" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
-  { id: "home", label: "Library" },
-  { id: "read", label: "Read" },
+  { id: "home", label: "Notes" },
+  { id: "links", label: "Links" },
+  { id: "favourites", label: "Favourites" },
   { id: "graph", label: "Graph" },
-  { id: "search", label: "Search" },
 ];
 const quiet =
   "rounded-xl border border-border bg-card px-3 py-2 text-sm transition hover:bg-background disabled:opacity-40";
@@ -161,9 +160,7 @@ export function NotesPage() {
       setClock(Date.now());
     });
   }
-  const [filter, filterBy] = useState("All");
   const [limit, setLimit] = useState(80);
-  const [bookId, openBook] = useState<string>();
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [attachment, attach] = useState<File>();
@@ -388,7 +385,6 @@ export function NotesPage() {
     setSelected(null);
     setView("home");
     setSearch("");
-    filterBy("All");
     setLimit(80);
     requestAnimationFrame(() => {
       if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
@@ -688,21 +684,11 @@ export function NotesPage() {
   );
   const visible = useMemo(() => {
     const items = searchLibrary ? searchLibrary(search, expand) : data.items;
-    if (view === "graph") return items;
-    return items.filter(
-      (i) =>
-        filter === "All" ||
-        (filter === "Favourites"
-          ? i.favourite
-          : filter === "Books"
-            ? i.bookId
-            : filter === "Links"
-              ? i.kind === "link"
-              : filter === "Bookmarks"
-                ? i.kind === "bookmark"
-                : i.kind === "note" && !i.bookId),
-    );
-  }, [data.items, search, searchLibrary, view, expand, filter]);
+    if (searching) return items;
+    if (view === "links") return items.filter((i) => !!i.url);
+    if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
+    return items;
+  }, [data.items, search, searchLibrary, view, expand]);
   const timeline = useMemo(() => {
     const clips = new Map(audioRows.map((row) => [row.id, row]));
     const ids = new Set(data.items.map((i) => i.id));
@@ -713,32 +699,17 @@ export function NotesPage() {
         createdAt: item.createdAt,
         clip: clips.get(item.id),
       }));
-    if (filter === "All" && !searching)
+    if (view === "home" && !searching)
       for (const clip of audioRows)
         if (!ids.has(clip.id)) entries.push({ id: clip.id, clip, createdAt: clip.createdAt });
-    return view === "search" ? entries : entries.sort((a, b) => a.createdAt - b.createdAt);
-  }, [audioRows, data.items, visible, filter, searching, view]);
-  const shown = view === "search" ? timeline.slice(0, limit) : timeline.slice(-limit);
+    return searching ? entries : entries.sort((a, b) => a.createdAt - b.createdAt);
+  }, [audioRows, data.items, visible, searching, view]);
+  const shown = searching ? timeline.slice(0, limit) : timeline.slice(-limit);
   useEffect(() => {
-    if (view === "home" && ready && !selected && feed.current)
-      feed.current.scrollTop = feed.current.scrollHeight;
-  }, [ready, view, filter, selected]);
-  const wasReading = useRef(false);
-  useEffect(() => {
-    const refresh = wasReading.current;
-    wasReading.current = view === "read";
-    if (refresh && view !== "read" && ready && writable && db.current) {
-      let live = true;
-      void loadNexus(db.current)
-        .then((next) => {
-          if (live) setData(next);
-        })
-        .catch(report);
-      return () => {
-        live = false;
-      };
-    }
-  }, [view, ready, writable]);
+    if (ready && !selected && feed.current)
+      feed.current.scrollTop = searching ? 0 : feed.current.scrollHeight;
+  }, [ready, view, search, selected]);
+
   useEffect(() => {
     if (!status || recording || status.includes("Retry") || status.includes("failed")) return;
     const id = setTimeout(() => setStatus(""), 5000);
@@ -787,7 +758,7 @@ export function NotesPage() {
   return (
     <div
       className={
-        view === "home" && !active && !importOpen
+        view !== "graph" && !active && !importOpen
           ? "library-shell mx-auto max-w-3xl"
           : "mx-auto max-w-4xl space-y-4 pb-12"
       }
@@ -807,7 +778,7 @@ export function NotesPage() {
           </Link>
         </div>
       </div>
-      {view === "home" && !active && !recording && due.length > 0 && (
+      {view === "home" && !searching && !active && !recording && due.length > 0 && (
         <section className="max-h-28 overflow-auto rounded-xl bg-accent p-3 text-sm">
           <h2 className="font-medium">Due for review</h2>
           {due.map((item) => (
@@ -839,12 +810,10 @@ export function NotesPage() {
             disabled={recording || !!voiceDraft || transcribing || busy}
             aria-pressed={view === tab.id}
             onClick={() => {
-              if (view === "read" && tab.id === "read") return;
               setView(tab.id);
+              setLimit(80);
               setSelected(null);
               setSearch("");
-              openBook(undefined);
-              filterBy("All");
               setImportOpen(false);
             }}
             className={
@@ -856,21 +825,6 @@ export function NotesPage() {
             {tab.label}
           </button>
         ))}
-        {(view === "home" || view === "search") && !active && (
-          <select
-            aria-label="Filter library"
-            className="ml-auto min-h-10 min-w-0 max-w-28 rounded-lg bg-background text-xs"
-            value={filter}
-            onChange={(e) => {
-              filterBy(e.target.value);
-              setLimit(80);
-            }}
-          >
-            {["All", "Notes", "Links", "Bookmarks", "Favourites", "Books"].map((label) => (
-              <option key={label}>{label}</option>
-            ))}
-          </select>
-        )}
       </nav>
       {status && (
         <p role="status" className="text-xs text-muted">
@@ -961,9 +915,7 @@ export function NotesPage() {
         onRestore={setData}
         disabled={disabled || hasDrafts}
       />
-      {view === "read" ? (
-        <Reader embedded initialBook={bookId} />
-      ) : view === "graph" ? (
+      {view === "graph" ? (
         <MemoryMap
           data={data}
           selected={selected}
@@ -980,35 +932,34 @@ export function NotesPage() {
         <>
           {!active && (
             <section className="library-stream min-w-0">
-              {view === "search" && (
-                <>
+              <input
+                id="nexus-search"
+                aria-label="Search all memories"
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(80);
+                }}
+                placeholder="Search all notes and links…"
+                className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
+              />
+              {searching && (
+                <label className="mb-3 flex items-center gap-2 text-xs text-muted">
                   <input
-                    autoFocus
-                    id="nexus-search"
-                    aria-label="Search all memories"
-                    type="search"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setLimit(80);
-                    }}
-                    placeholder="Search all memories…"
-                    className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
-                  />
-                  {searching && (
-                    <label className="mb-3 flex items-center gap-2 text-xs text-muted">
-                      <input
-                        type="checkbox"
-                        checked={expand}
-                        onChange={(e) => setExpand(e.target.checked)}
-                      />{" "}
-                      Include related words and synonyms
-                    </label>
-                  )}
-                </>
+                    type="checkbox"
+                    checked={expand}
+                    onChange={(e) => setExpand(e.target.checked)}
+                  />{" "}
+                  Include related words and synonyms
+                </label>
               )}
-              <div ref={feed} className="library-feed" aria-label="Saved messages">
-                {timeline.length > limit && view === "home" && (
+              <div
+                ref={feed}
+                className={searching ? "library-feed search-results" : "library-feed"}
+                aria-label="Saved messages"
+              >
+                {timeline.length > limit && !searching && (
                   <button
                     className={quiet}
                     onClick={() => {
@@ -1025,14 +976,14 @@ export function NotesPage() {
                   <p className="my-auto py-10 text-center text-sm text-muted" role="status">
                     {searching
                       ? "No memories match your search."
-                      : filter === "All"
+                      : view === "home"
                         ? "Send yourself a thought, link or book."
                         : "Nothing here yet."}
                   </p>
                 )}
                 {shown.map(({ item, id, clip: row, createdAt }, i) => (
                   <div key={id}>
-                    {view === "home" &&
+                    {!searching &&
                       (!i || displayDate(shown[i - 1].createdAt) !== displayDate(createdAt)) && (
                         <p className="my-3 text-center text-xs text-muted">
                           {displayDate(createdAt) === displayDate(clock)
@@ -1073,16 +1024,12 @@ export function NotesPage() {
                         </button>
                       )}
                       {item?.bookId && (
-                        <button
-                          className="mt-2 text-sm font-medium text-primary"
-                          disabled={recording || transcribing || !!voiceDraft}
-                          onClick={() => {
-                            openBook(item.bookId);
-                            setView("read");
-                          }}
+                        <Link
+                          className="mt-2 inline-block text-sm font-medium text-primary"
+                          to={"/studio/read?book=" + encodeURIComponent(item.bookId)}
                         >
                           Open in Read →
-                        </button>
+                        </Link>
                       )}
                       {row && (
                         <div className="text-xs">
@@ -1154,7 +1101,7 @@ export function NotesPage() {
                         {item?.favourite && <span>★</span>}
                         <time>
                           {new Date(createdAt).toLocaleString(undefined, {
-                            ...(view === "search" ? { month: "short", day: "numeric" } : {}),
+                            ...(searching ? { month: "short", day: "numeric" } : {}),
                             hour: "numeric",
                             minute: "2-digit",
                           })}
@@ -1163,7 +1110,7 @@ export function NotesPage() {
                     </div>
                   </div>
                 ))}
-                {timeline.length > limit && view === "search" && (
+                {timeline.length > limit && searching && (
                   <button className={quiet} onClick={() => setLimit(limit + 80)}>
                     More results
                   </button>

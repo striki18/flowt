@@ -511,11 +511,12 @@ export function PracticePage({ track }: { track: Track }) {
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
     </div>
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
-      {['Rehearse','Remix','Solo'].map((label,i)=><button key={label} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
+      {['Rehearse','Remix','Solo'].map((label,i)=><button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
         onClick={()=>setShortcut(shortcut===i?-1:i)}
         className="flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-[13px] font-semibold shadow-xs aria-expanded:border-primary aria-expanded:bg-accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-primary" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={['M4 4h16v12H10l-6 4Z M8 9h8 M8 12h5','M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3','M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3'][i]}/></svg>
-        {label}
+        <span>{label}</span>
+        <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Practise conversations","Vary delivery","Record yourself"][i]}</span>
       </button>)}
     </div>
     <div id="training-options" ref={shortcutPanel} className="training-options">

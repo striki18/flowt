@@ -162,10 +162,11 @@ async function assess(audio: Blob, passage: string, signal: AbortSignal) {
   if (!result) throw Error("No review returned. Retry the recording.");
   return String(result);
 }
-export function Reader({
-  embedded = false,
-  initialBook,
-}: { embedded?: boolean; initialBook?: string } = {}) {
+export function Reader() {
+  const [initialBook] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get("book");
+    return id && /^book:[a-f0-9-]{36}$/i.test(id) ? id : undefined;
+  });
   const [shelf, books] = useState<Book[]>([]),
     [book, open] = useState<Book>(),
     [pages, load] = useState<string[]>([]);
@@ -192,6 +193,15 @@ export function Reader({
     disabled = busy || recording;
   const fail = (e: unknown) =>
     warn(e instanceof Error ? e.message : "Could not save on this device.");
+  function pauseNarration() {
+    if (!speaking || paused) return;
+    if (prefs.voice && audio.current) void audio.current.suspend();
+    else {
+      run.current++;
+      window.speechSynthesis?.cancel();
+    }
+    pause(true);
+  }
   function stop() {
     cancelVoice();
     run.current++;
@@ -698,7 +708,7 @@ export function Reader({
   }, [book?.highlights]);
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
-      {!embedded && <h1 className="font-display text-3xl font-semibold">Read</h1>}
+      <h1 className="font-display text-3xl font-semibold">Read</h1>
       <div className="grid grid-cols-3 gap-2">
         {["URL", "Paste text"].map((m) => (
           <button
@@ -972,7 +982,12 @@ export function Reader({
                 aria-label="Reading progress"
               />
             </div>
-            <WordPopup key={book.id + ":" + page + ":" + mode + ":" + full} article={article} />
+            <WordPopup
+              beforeSpeak={pauseNarration}
+              recording={recording}
+              key={book.id + ":" + page + ":" + mode + ":" + full}
+              article={article}
+            />
             <div className="flex items-center gap-3">
               <button
                 className={secondary}
@@ -1061,14 +1076,13 @@ export function Reader({
                       warn("");
                       speak(page, ++run.current);
                     } else {
-                      if (prefs.voice && audio.current) {
-                        void (paused ? audio.current.resume() : audio.current.suspend());
-                      } else if (paused) speak(page, ++run.current, Math.max(0, cursor));
+                      if (!paused) pauseNarration();
                       else {
-                        run.current++;
                         window.speechSynthesis?.cancel();
+                        if (prefs.voice && audio.current) void audio.current.resume();
+                        else speak(page, ++run.current, Math.max(0, cursor));
+                        pause(false);
                       }
-                      pause(!paused);
                     }
                   }}
                 >

@@ -73,7 +73,54 @@ type Lookup = {
   senses?: Sense[];
   error?: string;
 };
-export function WordPopup({ article }: { article: RefObject<HTMLElement | null> }) {
+export function WordPopup({
+  article,
+  beforeSpeak,
+  recording,
+}: {
+  article: RefObject<HTMLElement | null>;
+  beforeSpeak: () => void;
+  recording: boolean;
+}) {
+  const [audioError, warn] = useState("");
+  const [playing, play] = useState(false);
+  const speech = useRef<SpeechSynthesisUtterance | null>(null);
+  function silence() {
+    if (!speech.current) return;
+    speech.current = null;
+    window.speechSynthesis?.cancel();
+  }
+  function pronounce(word: string) {
+    if (recording) return;
+    warn("");
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      warn("Speech is unavailable in this browser.");
+      return;
+    }
+    beforeSpeak();
+    silence();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = "en-US";
+    utterance.rate = 0.9;
+    utterance.voice =
+      speechSynthesis.getVoices().find((v) => v.localService && /^en[-_]US/i.test(v.lang)) ?? null;
+    speech.current = utterance;
+    play(true);
+    utterance.onend = () => {
+      if (speech.current === utterance) {
+        speech.current = null;
+        play(false);
+      }
+    };
+    utterance.onerror = () => {
+      if (speech.current === utterance) {
+        speech.current = null;
+        play(false);
+        warn("Pronunciation unavailable. Try again.");
+      }
+    };
+    speechSynthesis.speak(utterance);
+  }
   const [item, set] = useState<Lookup>();
   const close = useRef<() => void>(() => {});
   const popup = useRef<HTMLDivElement>(null);
@@ -81,6 +128,9 @@ export function WordPopup({ article }: { article: RefObject<HTMLElement | null> 
     let version = 0;
     let timer: number | undefined;
     function dismiss() {
+      silence();
+      play(false);
+      warn("");
       version++;
       clearTimeout(timer);
       set(undefined);
@@ -155,6 +205,7 @@ export function WordPopup({ article }: { article: RefObject<HTMLElement | null> 
     return () => {
       version++;
       clearTimeout(timer);
+      silence();
       document.removeEventListener("selectionchange", capture);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("scroll", outside, true);
@@ -178,7 +229,30 @@ export function WordPopup({ article }: { article: RefObject<HTMLElement | null> 
       }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-card">
-        <strong className="font-display text-xl break-all">{item.lemma || item.word}</strong>
+        <strong className="font-display text-xl break-all">{item.word}</strong>
+        <button
+          type="button"
+          aria-label={"Pronounce " + item.word}
+          title="Pronounce"
+          disabled={recording || playing}
+          className="mr-auto grid min-h-11 min-w-11 place-items-center text-primary disabled:opacity-50"
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => pronounce(item.word)}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          >
+            <path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
+          </svg>
+        </button>
         <button
           aria-label="Close dictionary"
           className="min-h-11 min-w-11 text-xl"
@@ -188,6 +262,10 @@ export function WordPopup({ article }: { article: RefObject<HTMLElement | null> 
         </button>
       </div>
       <div aria-live="polite">
+        {audioError && <p className="text-xs text-muted">{audioError}</p>}
+        {item.lemma && item.lemma !== item.word && (
+          <p className="text-xs text-muted">{item.lemma}</p>
+        )}
         {item.senses?.map(([part, ...meanings]) => (
           <div key={part} className="mb-2">
             <em className="text-xs text-muted">{part}</em>

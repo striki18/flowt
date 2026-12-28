@@ -149,7 +149,7 @@ export function MemoryMap({
     >
       <div className="flex items-center gap-2 py-1">
         <input
-          aria-label="Find a graph memory"
+          aria-label="Search all memories"
           type="search"
           value={search}
           onChange={(e) => {
@@ -159,7 +159,7 @@ export function MemoryMap({
           onKeyDown={(e) => {
             if (e.key === "Enter" && matches.length) pick(matches[0].id, true);
           }}
-          placeholder="Find a memory…"
+          placeholder="Search all notes and links…"
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3"
         />
         <button className={secondary} onClick={() => expand(!expanded)}>
