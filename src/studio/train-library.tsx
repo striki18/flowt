@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { categories, drills } from './catalog'
+import { categories, drills, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { Icon } from './layout'
 
 type Drill = (typeof drills)[number]
@@ -7,14 +7,18 @@ const benchmark = drills.find(item => item.id === 'benchmark-speaking')!
 const practiceDrills = drills.filter(item => item.id !== benchmark.id)
 export const defaultTrainDrill = practiceDrills[0]
 
-export function TrainLibrary({ drill, level, repeat, onChoose, startAction }: {
+export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, onChooseLevel, startAction }: {
   drill: Drill
-  level: string
+  level: TrainDifficulty
+  unlockedLevel: TrainDifficulty
   repeat: boolean
   onChoose: (id: string) => void
+  onChooseLevel: (level: TrainDifficulty) => void
   startAction: ReactNode
 }) {
   const isBenchmark = drill.id === benchmark.id
+  const difficulty = ['beginner', 'intermediate', 'advanced'] as const
+  const challenge = trainLevelChallenge(drill.id, level)
   const skill = categories.find(item => item.id === drill.category)!
   const available = isBenchmark ? [benchmark] : practiceDrills.filter(item => item.category === skill.id)
   const selectSkill = (id: string) => {
@@ -24,7 +28,7 @@ export function TrainLibrary({ drill, level, repeat, onChoose, startAction }: {
   }
 
   return <div className="min-w-0 space-y-4">
-    <div className="hidden grid-cols-5 gap-2 md:grid" role="group" aria-label="Choose a skill">
+    <div className="hidden grid-cols-4 gap-2 md:grid lg:grid-cols-7" role="group" aria-label="Choose a skill">
       {categories.map(category => {
         const selected = !isBenchmark && skill.id === category.id
         return <button key={category.id} type="button" aria-pressed={selected} onClick={() => selectSkill(category.id)}
@@ -68,19 +72,30 @@ export function TrainLibrary({ drill, level, repeat, onChoose, startAction }: {
         <div className="px-5 pb-5 pt-5 sm:px-7 sm:pt-7">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-muted"><Icon name="mic" />{isBenchmark ? 'Speaking benchmark' : skill.name}</span>
-            {!isBenchmark && <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium capitalize">{level}</span>}
           </div>
           <h2 className="mt-4 font-display text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{drill.name}</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">{drill.tagline}</p>
-          {repeat && !isBenchmark && <p className="mt-2 text-xs text-muted">Comparable repeat at the same difficulty.</p>}
+          {!isBenchmark && <div className="mt-5">
+            <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Level</p>{repeat && <span className="text-xs text-muted">Fixed difficulty practice</span>}</div>
+            <div role="group" aria-label="Exercise difficulty" className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl bg-background p-1.5">
+              {difficulty.map((item,index) => {
+                const locked = index > difficulty.indexOf(unlockedLevel) && item !== level
+                return <button key={item} type="button" disabled={locked} aria-pressed={item===level} onClick={()=>onChooseLevel(item)} className={`min-h-12 min-w-0 rounded-lg px-1 py-2 text-center text-xs font-medium capitalize transition-colors sm:px-2 sm:text-sm ${item===level?'bg-white text-primary shadow-xs':locked?'text-muted/75':'text-foreground hover:bg-card'}`}>
+                  <span className="block">{item}</span><span className="mt-0.5 block text-[10px] font-normal normal-case text-muted">{item===level?'Current':locked?'Locked':'Available'}</span>
+                </button>
+              })}
+            </div>
+            <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How levels unlock</summary><p className="mt-1 leading-relaxed">Two comparable Beginner attempts scoring at least 5/10 unlock Intermediate. Two comparable Intermediate attempts scoring at least 7/10 unlock Advanced. Earlier levels remain available.</p></details>
+          </div>}
         </div>
         <div className="mx-4 rounded-xl bg-accent px-4 py-4 sm:mx-7 sm:p-5">
           <h3 className="text-xs font-semibold text-primary">Your prompt</h3>
           <p className="mt-2 break-words text-base font-medium leading-relaxed text-foreground sm:text-lg">{drill.prompt}</p>
+          {challenge && !isBenchmark && <p className="mt-3 border-t border-primary/15 pt-3 text-sm leading-relaxed"><strong className="text-primary">Level challenge:</strong> {challenge}</p>}
         </div>
         <div className="flex flex-col gap-3 p-5 sm:px-7 sm:py-6">
           {isBenchmark ? <p className="text-sm text-muted">Up to 2 minutes · Fixed task for weekly or monthly comparison</p>
-            : <p className="flex items-start gap-2 text-sm leading-relaxed text-muted"><Icon name="audio" /> <span>Your coach gives spoken feedback between attempts.</span></p>}
+            : <p className="flex items-start gap-2 text-sm leading-relaxed text-muted"><Icon name="audio" /> <span>{skill.id === 'negotiation' && drill.id !== 'negotiation-preparation' ? 'Practise with a negotiating counterpart, then get spoken feedback before a retry.' : 'Your coach gives spoken feedback between attempts.'}</span></p>}
           <div className="w-full sm:max-w-xs">{startAction}</div>
         </div>
       </section>

@@ -93,3 +93,7 @@ the most recent 500 saved results; durable review plans beyond that history,
 validated unaided-recall measures and real-world transfer are future work.
 The review pass target and intervals are product heuristics, not calibrated
 scientific evidence of mastery.
+
+### Train: Clear expression and Negotiation
+
+Clear expression adds eight semantic communication drills (point-first, simplifying, organizing thoughts, direct answers, opinions, grammar, precision and audience adaptation), separate from acoustic articulation. Negotiation adds ten targeted exercises including preparation and nine counterpart roleplays. The Edge Function defines per-exercise criteria, minimum evidence and coaching instructions, including private counterpart constraints and conditional agreements. The existing evidence-backed scoring, comparison and retention system applies; negotiation outcome feedback is a simulated transcript-based judgment, not a verified real transaction. No schema migration is required. Real Gemini coaching and scoring for the new drills have not yet been validated.

@@ -1,9 +1,11 @@
 export const categories = [
-  { id: 'articulation', name: 'Articulation', blurb: 'Clear, crisp, easy to follow.' },
+  { id: 'articulation', name: 'Articulation', blurb: 'Pronunciation, speech sounds and delivery.' },
   { id: 'flow', name: 'Flow', blurb: 'Smooth, steady, fewer fillers.' },
   { id: 'vocabulary', name: 'Vocabulary', blurb: 'Sharper words, on the spot.' },
   { id: 'publicspeaking', name: 'Public speaking', blurb: 'Structure, hook and close.' },
   { id: 'control', name: 'Story & control', blurb: 'Stories, steering and steady thinking.' },
+  { id: 'expression', name: 'Clear expression', blurb: 'Express your thoughts clearly, precisely and naturally.' },
+  { id: 'negotiation', name: 'Negotiation', blurb: 'Find interests, protect value and reach workable agreements.' },
 ] as const
 
 type Category = typeof categories[number]['id']
@@ -42,7 +44,55 @@ export const drills = [
   drill('control', 'reset-mid-sentence', 'Reset mid-sentence', 'Recover cleanly when words tangle.', 'Start a sentence, intentionally lose the thread, then pause and restate the thought in plain words.'),
   drill('control', 'show-your-thinking', 'Show your thinking', "Say what's in your head, step by step.", 'Choose between two routes home and talk through how you weigh the trade-offs.'),
   drill('control', 'explain-what-you-thought', 'Explain what you thought', 'Walk someone through your reasoning.', 'Describe a recent decision: what you knew, what you considered and why you chose what you did.'),
+  drill('expression', 'state-point-first', 'Make your point first', 'Lead with your main idea, not a long preamble.', 'A colleague asks why you prefer working in the morning. Give your answer in one clear sentence, then explain two reasons in under 45 seconds.'),
+  drill('expression', 'explain-simply', 'Explain a complex idea simply', 'Make a difficult idea easy for a beginner.', 'Explain how a subscription business makes money to someone who has never worked in business. Use plain language and one concrete example.'),
+  drill('expression', 'organize-thoughts', 'Organize scattered thoughts', 'Turn disconnected ideas into a logical explanation.', 'Your team misses deadlines, has unclear ownership, and holds too many meetings. Explain the main problem, the likely causes, and one practical improvement in a logical order.'),
+  drill('expression', 'answer-directly', 'Answer a question directly', 'Give a relevant, confident answer before elaborating.', 'An interviewer asks: “How do you handle competing priorities?” Give a direct answer, briefly explain your method, and illustrate it with a real or hypothetical example. Label hypothetical examples.'),
+  drill('expression', 'support-opinion', 'Explain and support an opinion', 'State a position and back it with reasoning.', 'Should teams have one meeting-free day each week? State your position, give two reasons, address one reasonable counterargument and finish with your conclusion.'),
+  drill('expression', 'natural-phrasing', 'Natural grammar and phrasing', 'Choose clear complete sentences that sound natural.', 'Express these ideas in your own words: we need a person who communicates clearly; the team has finished its work; each person has a different approach. Then explain why clear communication matters at work.'),
+  drill('expression', 'be-precise', 'Say exactly what you mean', 'Replace vague language with specific meaning.', 'A teammate says “The project is going well, but there are some issues.” Explain the update more precisely using these facts: four of five tasks are completed, a missing approval delays the final task, and the owner can follow up tomorrow.'),
+  drill('expression', 'adapt-to-listener', 'Adapt to your listener', 'Explain the same idea to different audiences.', 'Explain why a team needs a shared task tracker, first to a new colleague and then to a time-pressed manager. Keep the meaning the same, but change the level of detail and emphasis.'),
+  drill('negotiation', 'negotiation-preparation', 'Prepare your negotiation', 'Know your target, limit and fallback before speaking.', 'You are buying software. The quote is $12,000 annually, your target is $9,000 and your maximum is $10,500. A workable alternative costs $10,000. Explain your opening offer, priorities, walk-away point and fallback.'),
+  drill('negotiation', 'negotiation-interests', 'Uncover hidden interests', 'Ask what matters before offering concessions.', 'You are arranging a service contract. The other party asks for a lower price. Find out what is driving the request using open questions, confirm their priorities, then suggest a relevant option.'),
+  drill('negotiation', 'negotiation-anchor', 'Anchor an opening offer', 'Make a credible first proposal with a reason.', 'You are negotiating a project fee. Your intended price is $8,000, minimum $6,500; the work includes four milestones. Open with a price and defensible rationale, then respond to the other party’s counteroffer.'),
+  drill('negotiation', 'negotiation-protect-value', 'Protect value under price pressure', 'Respond to a price objection without reflexively discounting.', 'You offer a $5,000 training package consisting of four workshops and written feedback. The buyer wants $3,500. Explore the request, connect the scope to value, and offer a smaller package if a lower price is essential.'),
+  drill('negotiation', 'negotiation-concessions', 'Trade concessions', 'Use conditional give-and-get, not free concessions.', 'Your annual service fee is $12,000. You may reduce it to $11,000 only for annual prepayment. A buyer asks for $1,000 off and monthly payment. Negotiate a conditional exchange.'),
+  drill('negotiation', 'negotiation-package', 'Negotiate multiple issues', 'Find a workable trade-off across price, timing and scope.', 'You can deliver eight sessions at $8,000 in six weeks, or six sessions at $6,500 in four weeks. The client wants eight sessions for $6,500 in four weeks. Explore priorities and negotiate a feasible package.'),
+  drill('negotiation', 'negotiation-boundaries', 'Hold a boundary calmly', 'Decline an unreasonable condition while preserving the relationship.', 'You agreed on a reasonable project scope, but the client now wants unlimited revisions at no extra charge. Your policy includes two revision rounds; additional rounds require an agreed fee. Respond respectfully and offer a workable alternative.'),
+  drill('negotiation', 'negotiation-alternatives', 'Know when to walk away', 'Protect your minimum and use your fallback honestly.', 'A contract offers $4,000 for work you cannot sustainably do below $5,000. You have a credible $5,200 alternative. Ask whether scope or terms can change; if not, decline without threats or bluffing.'),
+  drill('negotiation', 'negotiation-pressure', 'Handle a difficult counterpart', 'Stay composed under interruptions and take-it-or-leave-it pressure.', 'A counterpart insists you accept their offer today and says another vendor is cheaper. Your minimum is $7,000 for the stated scope. Clarify the comparison, respond to pressure, and insist on workable terms without becoming combative.'),
+  drill('negotiation', 'negotiation-close', 'Close and confirm an agreement', 'Turn tentative consensus into specific next steps.', 'You and a buyer have tentatively agreed on a $6,000 project, two milestones and a start next month. Summarize what is agreed, clarify any open terms, obtain confirmation and propose the next step. Do not claim agreement before the other party confirms.'),
+
 ]
+
+
+// Deterministic challenges within a drill. Changes are tied to difficulty, so
+// an exact-level review still repeats the same task and visible constraints.
+export type TrainDifficulty = 'beginner' | 'intermediate' | 'advanced'
+const trainLevelChallenges: Record<string, [string, string, string]> = {
+  'state-point-first': ['Take a moment to plan your main point and two reasons.', 'Answer without an outline, then clarify one reason in a follow-up.', 'Deliver the main point in one sentence under pressure, then defend it concisely when challenged.'],
+  'explain-simply': ['Use one concrete example and define any unfamiliar term.', 'Explain without coaching prompts; answer a beginner’s follow-up.', 'Give a concise explanation to a skeptical beginner, then correct a misunderstanding without adding jargon.'],
+  'organize-thoughts': ['Plan the problem, causes and action before speaking.', 'Group the given facts independently and answer a follow-up on your proposed action.', 'Present an executive-ready summary, then reorganize your response when challenged on the main cause.'],
+  'answer-directly': ['Use a direct answer, method and example.', 'Answer without a prepared outline, then handle a clarifying interview question.', 'Handle a skeptical follow-up without rambling or claiming experience you do not have.'],
+  'support-opinion': ['Plan your position, two reasons and counterargument.', 'Give the argument independently and respond to one relevant objection.', 'Respond to a strong counterargument, acknowledge its merit and refine your position without losing clarity.'],
+  'natural-phrasing': ['Say each idea as a complete natural sentence; retry after a correction.', 'Combine the ideas into a short natural explanation without sentence-by-sentence hints.', 'Speak spontaneously in several connected sentences, then rephrase an unclear statement without changing its meaning.'],
+  'be-precise': ['Use all the provided facts and a specific next step.', 'Give the update without hints, then answer a follow-up using only the supplied facts.', 'Give the same update succinctly under a challenging follow-up; clearly acknowledge information you do not know.'],
+  'adapt-to-listener': ['Plan one explanation for each of the two listeners.', 'Switch audience without preparation; answer one audience-specific follow-up.', 'Adapt in real time as the listener changes from novice to busy manager; preserve the facts and key message.'],
+  'negotiation-preparation': ['Explain your plan using the supplied target, limit and fallback.', 'Explain and justify the plan independently, including why your alternative matters.', 'Defend your plan when challenged to raise your limit; identify what new information would justify a legitimate change.'],
+  'negotiation-interests': ['Ask at least one open question before proposing an option.', 'Explore the counterpart’s needs independently; confirm what you discovered before proposing terms.', 'Handle an evasive initial answer and uncover the underlying constraint without reflexively offering a discount.'],
+  'negotiation-anchor': ['Open with a specific fee and a scope-based rationale.', 'Respond to a lower counteroffer without volunteering your minimum.', 'Handle a skeptical counteroffer and a probing justification question while protecting your minimum.'],
+  'negotiation-protect-value': ['Acknowledge the price objection and explain the given scope.', 'Discover what can be removed and offer a narrower package.', 'Respond to pressure for all deliverables at a lower price; propose a realistic alternative or decline.'],
+  'negotiation-concessions': ['State the prepayment condition clearly before offering the reduction.', 'Handle a request for both concessions and explain the two feasible options.', 'Resist repeated requests for an extra concession, make a conditional offer and confirm the payment terms.'],
+  'negotiation-package': ['Ask which of price, scope and deadline matters most.', 'Independently negotiate a feasible package using the provided options.', 'Handle a late request to add scope while keeping the deadline and budget; protect the feasible trade-off.'],
+  'negotiation-boundaries': ['State the two-round policy and offer one reasonable option.', 'Answer pushback calmly and frame the alternative in terms of predictability.', 'Handle a second pressure attempt; maintain the boundary and preserve the relationship.'],
+  'negotiation-alternatives': ['State your limit and explore one legitimate scope change.', 'Use your fallback to decide whether terms are workable; decline when necessary.', 'Respond to a last-minute appeal to accept below your minimum without bluffing or surrendering sustainability.'],
+  'negotiation-pressure': ['Acknowledge urgency and ask what the competing offer covers.', 'Handle a sharp counteroffer and clarify the scope comparison.', 'Handle an interruption and a final deadline claim; maintain workable terms without becoming combative.'],
+  'negotiation-close': ['Recap the stated terms, ask about an open term and request confirmation.', 'Identify the remaining payment term independently and propose a clear owner and next step.', 'Handle a late ambiguity in the agreement, clarify it and obtain explicit confirmation of the complete terms.'],
+}
+export function trainLevelChallenge(id: string, level: TrainDifficulty) {
+  const index = level === 'advanced' ? 2 : level === 'intermediate' ? 1 : 0
+  return trainLevelChallenges[id]?.[index]
+}
 
 type Scenario = { id: string; title: string; brief: string }
 const scene = (id: string, title: string, brief: string): Scenario => ({ id, title, brief })

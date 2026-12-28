@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
+import { categories, drills } from './studio/catalog'
 
 const studioUrl = '/studio'
 const wrap = 'mx-auto w-full max-w-5xl px-4 sm:px-5'
@@ -28,7 +29,7 @@ function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) 
   )
 }
 
-const stats = [['15', 'AI buyers to call'], ['32', 'speaking drills'], ['11', 'free practice tools']]
+const stats = [['15', 'AI buyers to call'], [String(drills.length - 1), 'speaking drills'], ['11', 'free practice tools']]
 const steps = [
   ['Pick a track', 'Flow for cold calls, Train for everyday speaking, Tools for the free-tool directory.'],
   ['Just talk', 'Hands-free. The AI buyer or coach talks back, and your side is auto-recorded.'],
@@ -46,9 +47,9 @@ const tracks = [
   {
     icon: 'mic', name: 'Train', subtitle: 'Personal · speaking drills',
     title: 'Train — speaking drills', label: 'Personal track',
-    description: 'Short, focused drills with a voice coach who gives feedback between attempts. 32 drills across five categories.',
-    summary: ['32 drills in five categories', 'Articulation, flow, vocabulary, public speaking, story & control', 'A coach who gives feedback between attempts'],
-    details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought'],
+    description: 'Short, focused drills with a voice coach who gives feedback between attempts. Includes clear expression and negotiation.',
+    summary: [`${drills.length - 1} drills across ${categories.length} skill groups, plus a speaking benchmark`, 'Clear expression, negotiation, articulation, flow, vocabulary, public speaking and story & control', 'A coach who gives feedback between attempts'],
+    details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought', 'Clear expression — point first, explain simply, organize thoughts, direct answers, support opinions, natural phrasing, precision and audience adaptation', 'Negotiation — prepare, discover interests, anchor, protect value, exchange concessions, trade-offs, boundaries, alternatives, pressure and agreement'],
   },
   {
     icon: 'compass', name: 'Tools', subtitle: 'Free practice directory',
@@ -239,3 +240,4 @@ export default function App() {
     </div>
   )
 }
+
