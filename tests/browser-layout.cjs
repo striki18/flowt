@@ -15,6 +15,11 @@ await page.evaluate(()=>document.fonts.ready)
 for(const width of [320,360,390,430,768,1280]){
 await page.setViewportSize({width,height:800})
 const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
+if(route!=='notes'){
+const nav=page.getByRole('navigation',{name:width<768?'Studio mobile navigation':'Studio',exact:true})
+const labels=await nav.getByRole('link').allTextContents()
+if(labels.map(x=>x.trim()).join('|')!=='Flow|Train|Read|Track|Settings')throw Error('Navigation '+width+' '+labels)
+}
 if(route==='train'){
 const skills=await page.getByRole('group',{name:'Choose a skill'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top, hint:n.lastElementChild.textContent,overflow:n.scrollWidth>n.clientWidth})))
 if(skills.length!==8 || skills.some(s=>s.top!==skills[0].top||s.overflow||/\d/.test(s.hint)||!/^\S+(?: \S+){1,2}$/.test(s.hint)))throw Error('Skill row '+width)
@@ -37,6 +42,12 @@ if(route==='train'){
  await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Marketing agreed to draft/}).waitFor()
 }
 if(route==='flow')await page.getByRole('heading',{name:'Train',exact:true}).waitFor()
+if(route==='tools')await page.getByRole('heading',{name:'External Tools',exact:true}).waitFor()
+if(route==='settings'){
+ await page.getByRole('link',{name:'External Tools',exact:true}).click()
+ await page.waitForURL('**/studio/settings/tools')
+ await page.getByRole('heading',{name:'External Tools',exact:true}).waitFor()
+}
 console.log(route,'checked')
 }
 }finally{await browser.close()}

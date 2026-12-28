@@ -46,7 +46,8 @@ export function ToolsPage() {
     })
   }
   return <>
-    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Tap any tool below to put it first." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
+    <Link to="/studio/settings" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground">← Settings</Link>
+    <PageTitle label="External Tools" title="External Tools" action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
     <section ref={featured} tabIndex={-1} aria-label="Featured tool" className={panel+" tools-next scroll-mt-24 focus:outline-none"}>
       <p className={`${eyebrow} flex items-center gap-2`}><Icon name="phone" /> Next up {next&&used(next)&&" · Used up"}</p>
       <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight">{next ? next.name : 'Free minutes are used up'}</h2>
@@ -254,6 +255,10 @@ export function SettingsPage() {
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="settings-page mx-auto max-w-2xl"><Themes/>
+    <Link to="/studio/settings/tools" className="flex min-h-12 items-center justify-between gap-3 border-y border-border py-3 font-medium hover:text-primary">
+      <span className="inline-flex items-center gap-3"><Icon name="grid" size={18}/>External Tools</span>
+      <Icon name="arrow" size={16}/>
+    </Link>
     <DeviceCheck/><DeviceBackup/>
     <div className="max-w-2xl space-y-5">
       <section className={panel}>

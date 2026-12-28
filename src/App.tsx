@@ -31,7 +31,7 @@ function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) 
 
 const stats = [['15', 'AI buyers to call'], [String(drills.length - 1), 'speaking drills'], ['11', 'free practice tools']]
 const steps = [
-  ['Pick a track', 'Train for cold calls, Flow for everyday speaking, Tools for the free-tool directory.'],
+  ['Pick a track', 'Train for cold calls, Flow for everyday speaking. Find External Tools in Settings.'],
   ['Just talk', 'Hands-free. The AI buyer or coach talks back, and your side is auto-recorded.'],
   ['Get scored, then told what next', 'A scorecard the moment you stop, and Track recommends the drill that fixes your weakest skill.'],
 ]
@@ -52,8 +52,8 @@ const tracks = [
     details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought', 'Clear expression — point first, explain simply, organize thoughts, direct answers, support opinions, natural phrasing, precision and audience adaptation', 'Negotiation — prepare, discover interests, anchor, protect value, exchange concessions, trade-offs, boundaries, alternatives, pressure and agreement', 'Business Communication — updates, meetings, feedback and client conversations'],
   },
   {
-    icon: 'compass', name: 'Tools', subtitle: 'Free practice directory',
-    title: 'Tools — free practice directory', label: 'Every allowance in one place',
+    icon: 'compass', name: 'External Tools', subtitle: 'Free practice directory',
+    title: 'External Tools — free practice directory', label: 'Every allowance in one place',
     description: 'Eleven free cold-call practice tools from around the web, each with its free allowance, in one list.',
     summary: ['11 free cold-call practice tools in one place', 'Allowances tracked so you always know what is left', 'One tap to the next tool when one runs out'],
     details: ['Know what each tool gives you free, and how it resets', 'Mark a tool used up and the hub points you to the next one', 'Restore any tool, or all of them, with one tap'],
@@ -190,7 +190,7 @@ function HomePage() {
       </section>
       <section className={`${wrap} ${section}`}>
         <h2 className={sectionHeading}>Four parts, one studio</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Train and Flow feed each other, Tools keeps the free practice in one place, and Track ties it together.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Train and Flow feed each other, and Track shows your progress. Find External Tools in Settings.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">{tracks.map(track => <TrackCard key={track.name} track={track} />)}</div>
       </section>
       <section id="faq" className={band}>
