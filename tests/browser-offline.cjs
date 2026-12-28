@@ -176,7 +176,33 @@ async function run() {
       await restored.getByText(/Drive disconnected/).waitFor()
       console.log('Simulated Drive app-data grant, upload, idempotent restore and disconnect passed')
     }
+    await restored.setViewportSize({width:1280,height:800})
+    for(const tab of ['train','flow','tools','track','settings','notes']){
+      await restored.goto(url+'/studio/'+tab)
+      await restored.getByRole('navigation',{name:'Switch workspace'}).waitFor()
+      assert.equal(await restored.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    }
     await fresh.close()
+    console.log('Desktop studio routes passed')
+    await context.setOffline(false)
+    await page.evaluate(()=>localStorage.setItem('flowt.gemini-key.v1','fake-test-only'))
+    let tries=0
+    await context.route('**/functions/v1/flowt-api',route=>{
+      if(!route.request().postDataBuffer()?.includes('transcribeNote'))return route.abort()
+      tries++
+      return route.fulfill(tries===1?{status:503,json:{error:'Simulated outage'}}:{json:{text:'Cedar voice transcript'}})
+    })
+    await button('Transcribe saved recording').click()
+    await page.getByText(/Simulated outage/).waitFor()
+    await page.reload()
+    await button('Transcribe saved recording').click()
+    await page.getByText(/Voice note saved/).waitFor()
+    await page.reload()
+    await page.getByLabel('Search all memories').fill('transcript')
+    await page.getByRole('button',{name:/Cedar voice transcript/}).first().waitFor()
+    assert.equal(await button('Transcribe saved recording').count(),0)
+    assert.equal(await button('Download audio').count(),1)
+    console.log('Transcription outage, retry after reload, retained original and transcript passed')
     console.log('Draft, reminder, duplicates, graph dismissal, JSON restore and related-word search passed')
     console.log('Offline reopen and search passed')
   } finally { await browser?.close(); server.kill() }

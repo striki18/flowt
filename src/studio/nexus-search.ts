@@ -31,16 +31,20 @@ export function indexMemories(items: MemoryItem[]) {
     }
   }
 
-  return (query: string): MemoryItem[] => {
+  let associations:ReturnType<typeof buildAssociations>|undefined
+  return (query: string, expand=true): MemoryItem[] => {
+    if(expand) associations ??= buildAssociations(items)
     const queryWords = new Set(words(decode(query)))
     let scores: Map<MemoryItem, number> | undefined
     for (const word of queryWords) {
+      const learned=expand?associations?.(word):undefined
       const matches = new Map<MemoryItem, number>()
       for (const [term, postings] of index) {
-        const synonym = term !== word && concepts.get(word)?.has(term)
-        const position = synonym ? 0 : term.indexOf(word)
+        const synonym = expand && term !== word && concepts.get(word)?.has(term)
+        const similarity=learned?.get(term)
+        const position = synonym || similarity ? 0 : term.indexOf(word)
         if (position < 0 || (position > 0 && word.length < 3)) continue
-        const quality = synonym ? 0.18 : term === word ? 1 : position === 0 ? 0.5 : 0.25
+        const quality = similarity ? 0.1*similarity : synonym ? 0.18 : term === word ? 1 : position === 0 ? 0.5 : 0.25
         for (const [item, weight] of postings) {
           if (scores && !scores.has(item)) continue
           matches.set(item, Math.max(weight * quality, matches.get(item) ?? 0))
@@ -103,4 +107,49 @@ export function duplicateOf(input:string, url:string|null, items:MemoryItem[]) {
     if(similarity>best){ best=similarity; match=item }
   }
   if(match) return {item:match,exact:false}
+}
+
+// Sparse word-context vectors learned from this device only. Short documents
+// contribute a bounded vocabulary so large page imports cannot dominate.
+export function buildAssociations(items: MemoryItem[]) {
+  const contexts = new Map<string,Map<string,number>>()
+  const stop = new Set('that this with from your have they their there will when what about into would could some only then also were been which should more than after before these those'.split(' '))
+  for(const item of items) {
+    const terms = [...new Set(words([item.title,...item.topics,item.body.slice(0,600),item.pageSnapshot?.title,item.pageSnapshot?.description].join(' ')))]
+      .filter(t=>t.length>=4&&!stop.has(t)).slice(0,16)
+    for(const term of terms){
+      let row=contexts.get(term)
+      if(!row) contexts.set(term,row=new Map())
+      for(const neighbor of terms)if(term!==neighbor)row.set(neighbor,(row.get(neighbor)??0)+1)
+    }
+  }
+  const norms=new Map<string,number>()
+  for(const [term,row] of contexts)norms.set(term,Math.sqrt([...row.values()].reduce((sum,n)=>sum+n*n,0)))
+  const cache=new Map<string,Map<string,number>>()
+  return (term:string)=>{
+    const known=cache.get(term)
+    if(known)return known
+    const row=contexts.get(term)
+    const matches=new Map<string,number>()
+    if(row&&row.size>=3){
+      const candidates=new Map<string,{dot:number;overlap:number}>()
+      for(const [neighbor,weight] of row){
+        const other=contexts.get(neighbor)!
+        if(other.size>120)continue
+        for(const [candidate,w] of other){
+          if(candidate===term||row.has(candidate))continue
+          const value=candidates.get(candidate)??{dot:0,overlap:0}
+          value.dot+=weight*w
+          value.overlap++
+          candidates.set(candidate,value)
+        }
+      }
+      for(const [candidate,{dot,overlap}] of candidates){
+        const similarity=dot/(norms.get(term)!*norms.get(candidate)!)
+        if(overlap>=3&&similarity>=0.55)matches.set(candidate,similarity)
+      }
+    }
+    cache.set(term,matches)
+    return matches
+  }
 }

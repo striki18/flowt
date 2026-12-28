@@ -144,3 +144,12 @@ test('local reminder dates, calendar escaping and backup recovery',async()=>{
  assert.equal(parseImport(exportNexus({items:[item],edges:[]})).items[0].remindAt,+now)
  assert(!calendarFile('Example\\nEND:VEVENT',+now).includes('Example\\nEND:VEVENT'))
 })
+
+test('local context retrieval finds substitutes and can be disabled',()=>{
+ const one=makeMemory('note','espresso beans roast grinder')
+ const two=makeMemory('note','arabica beans roast grinder')
+ const unrelated=makeMemory('note','recruiter salary negotiation')
+ const find=indexMemories([one,two,unrelated])
+ assert.deepEqual(find('espresso'),[one,two])
+ assert.deepEqual(find('espresso',false),[one])
+})

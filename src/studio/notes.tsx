@@ -27,6 +27,7 @@ export function NotesPage() {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState<View>('home')
+  const [expand,setExpand]=useState(true)
   const [zoom,setZoom] = useState(1)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
@@ -389,10 +390,10 @@ export function NotesPage() {
   const searching = search.trim().length > 0
   const searchLibrary = useMemo(() => searching ? indexMemories(data.items) : null, [data.items, searching])
   const visible = useMemo(() => {
-    if (searchLibrary) return searchLibrary(search)
+    if (searchLibrary) return searchLibrary(search,expand)
     const kind = view === 'notes' ? 'note' : view === 'links' ? 'link' : view === 'bookmarks' ? 'bookmark' : null
     return kind ? data.items.filter(item => item.kind === kind) : data.items
-  }, [data.items, search, searchLibrary, view])
+  }, [data.items, search, searchLibrary, view, expand])
   const duplicate = useMemo(()=>duplicateOf(capture,normalizeUrl(capture),data.items),[capture,data.items])
   const connections = useMemo(()=>{
     if (!active) return []
@@ -490,6 +491,7 @@ export function NotesPage() {
       <section className="min-w-0">
         <label htmlFor="nexus-search" className="sr-only">Search all memories</label>
         <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all memories…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>
+        {searching&&<label className="mb-3 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={expand} onChange={e=>setExpand(e.target.checked)}/> Include related words learned from this library and common synonyms</label>}
         {visible.length===0?<div className="py-16 text-center text-sm text-muted" role={searching ? 'status' : undefined}>{searching ? 'No memories match your search.' : 'Nothing here yet. Save a thought to begin.'}</div>:<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {visible.map(item=><button type="button" onClick={()=>setSelected(item.id)} key={item.id} className={`w-full px-4 py-3 text-left hover:bg-background ${selected===item.id?'bg-accent':''}`}>
             <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate font-medium">{titleFor(item)}</span><span className="shrink-0 text-xs text-muted">{displayDate(item.updatedAt)}</span></div>

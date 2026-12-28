@@ -25,3 +25,7 @@ Verified 4488488 on production with simulated audio. Current build, 52 tests, br
 ## Add optional Drive app-data backups and conflict-safe recovery
 
 63b2a41 verified live on mobile Chromium with offline capture, graph, reminders and restore. Drive grant, upload, list, repeat restore and disconnect passed with simulated Google services. All 52 tests, build and three browser suites passed. Enable Drive API and create a Web OAuth client with authorized JS origin https://flowt.vasnt1808.workers.dev then configure public VITE_GOOGLE_CLIENT_ID at build time or enter the client ID in Import / export. Never configure a client secret. Automatic snapshots require an active authorized Notes session and are opt-in. Real OAuth unverified.
+
+## Learn related search terms from local memory context
+
+a654ac8 live browser checks passed with simulated OAuth and transcription failure/retry. Sparse cosine similarity now finds locally related words with at least three shared context terms. Toggle expansion off for keyword-only search. No external inference. Production build, 53 tests and mobile plus desktop browser suite passed locally.
