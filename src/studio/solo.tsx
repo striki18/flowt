@@ -21,7 +21,7 @@ function Clip({row}:{row:Solo}){
   </div>
 }
 let activeCapture=false
-export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void}){
+export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,seconds=180,label="Solo practice · offline"}:{seconds?:number;label?:string;onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void}){
   const [recording,setRecording]=useState(false)
   const [elapsed,setElapsed]=useState(0)
   const [busy,setBusy]=useState(false)
@@ -53,6 +53,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{
       recorder.current=rec
       rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
       const createdAt=Date.now()
+      const limit=seconds
       let timer=0
       rec.onstop=async()=>{
         activeCapture=false
@@ -73,16 +74,16 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording}:{
       timer=window.setInterval(()=>{
         const seconds=Math.floor((Date.now()-createdAt)/1000)
         setElapsed(seconds)
-        if(seconds>=180&&rec.state==='recording')rec.stop()
+        if(seconds>=limit&&rec.state==='recording')rec.stop()
       },500)
     }catch{activeCapture=false;stream?.getTracks().forEach(t=>t.stop());setError('Microphone unavailable. Check browser permissions.')}
     finally{setBusy(false)}
   }
   return <details className={panel}>
-    <summary className="cursor-pointer font-medium">Solo practice · offline</summary>
+    <summary className="cursor-pointer font-medium">{label}</summary>
     <p className="mt-3 text-sm font-medium">{title}</p>
     <p className="my-2 text-sm">{prompt}</p>
-    <p className="mb-3 text-xs text-muted">Speak for up to 3 minutes. Saved on this device in Track for self-review. No AI score.</p>
+    <p className="mb-3 text-xs text-muted">Speak for up to {seconds} seconds. Saved on this device in Track for self-review. No AI score.</p>
     <div className="flex flex-wrap gap-2">
       {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
       <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop solo · '+elapsed+'s':'Record solo'}</button>

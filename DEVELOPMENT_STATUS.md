@@ -41,3 +41,7 @@ Verified ea7d768 context search on the production URL. Solo audio uses a separat
 ## Connect private Nexus recall to Train and add evidence-aware Track playbooks
 
 55 tests, production build and local browser checks passed including saving a correction to Nexus, recall without sending note contents to Gemini, pressure prompts, reflection persistence and score isolation. Self-reports never advance scored reviews. Six stages show the available evidence, with internalisation left unverified. Real Gemini, real Drive OAuth and physical Android still need verification.
+
+## Add timed Remix rounds, evidence-based Replay and recurring speech patterns
+
+Verified 1b74444 playbook and Nexus round trip using production assets and simulated providers. Scheduled Supabase cleanup ran automatically with HTTP 200 at 05:50 UTC. Remix and Replay use local audio and self-comparison. Speech patterns require three comparable observations and at least two low results. Build, 55 tests, local offline browser and voice fixture passed.

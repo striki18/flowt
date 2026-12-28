@@ -96,6 +96,15 @@ await page.getByText(/Personal playbook · Structure/).click();
 await page.getByText(/Self-reported · A colleague/).waitFor();
 assert.equal(await page.getByRole('progressbar',{name:'Scheduled review passes'}).getAttribute('aria-valuenow'),'0');
 console.log('Playbook reflection persisted without affecting scored review');
+await page.getByRole('button',{name:/5.0 \/ 10/}).first().click()
+await page.getByText('Replay · Retry this moment').click()
+await page.getByText('Record a revised answer').click()
+await page.getByRole('button',{name:'Record solo',exact:true}).click()
+await page.getByRole('button',{name:/Stop solo/}).waitFor()
+await page.waitForTimeout(1200)
+await page.getByRole('button',{name:/Stop solo/}).click()
+await page.getByText(/Compare the recording with your original/).waitFor()
+console.log('Replay records a revised answer without a new Gemini call')
 await reviewLink.click();
 await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
 await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();
