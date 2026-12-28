@@ -1,3 +1,4 @@
+import { WordPopup } from "./word-popup";
 import { narrate, narrators } from "./narration";
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
@@ -856,6 +857,7 @@ export function Reader() {
                 );
               })}
             </article>
+            <WordPopup key={book.id + ":" + page + ":" + mode + ":" + full} article={article} />
             <div className="flex items-center gap-3">
               <button
                 className={secondary}

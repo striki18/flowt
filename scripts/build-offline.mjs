@@ -33,6 +33,16 @@ self.addEventListener('fetch', event => {
       } catch {}
       return await caches.match('/', {cacheName:CACHE, ignoreVary:true}) || fetch(request);
     })());
+  } else if (url.pathname.startsWith('/dictionary/v1/')) {
+    event.respondWith(caches.open(CACHE).then(async cache => {
+      const saved = await cache.match(request);
+      if (saved) return saved;
+      const fresh = await fetch(request);
+      if (fresh.ok && !fresh.headers.get('content-type')?.includes('text/html')) {
+        await cache.put(request, fresh.clone()).catch(()=>{});
+      }
+      return fresh;
+    }));
   } else if (FILES.includes(url.pathname) && !url.search) {
     event.respondWith(caches.open(CACHE).then(cache => cache.match(request, { ignoreVary: true })).then(response => response || fetch(request)));
   }
