@@ -319,7 +319,7 @@ export function NotesPage() {
         if (audio.size > 8_000_000) { setStatus('Saved locally. This recording exceeds the 8 MB transcription limit.'); return }
         if (!db.current) return
         if (navigator.onLine && getGeminiKey()) void transcribe(pending)
-        else setStatus('Recording saved locally. Transcribe when online with your Gemini key.')
+        else setStatus('Recording saved locally. Transcribe when online with your API key.')
       }
       recorder.onerror = () => setStatus('Recording failed.')
       recorder.start(1000); rec.current = recorder; stream.current = mic; setRecording(true); setStatus('Listening…')

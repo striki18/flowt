@@ -37,6 +37,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
       for(const route of ['train','flow','notes','read','tools','track','settings']){
         await visit('/studio/'+route)
         await verify(theme)
+        if(route!=='settings')assert(!/gemini/i.test(await p.locator('body').innerText()),route)
         if(route==='train')await p.waitForFunction(()=>!document.querySelector('.drill-sheet > button').disabled)
         if(process.env.FLOWT_CAPTURE)await p.screenshot({path:'../'+route+theme+'.png'})
         if(route==='train'){

@@ -69,9 +69,9 @@ const tracks = [
 
 const questions = [
   ['Do I need an account?', 'No account or device key is required. Open Studio and start practising. Anyone with the URL can access the same workspace.'],
-  ['What does it cost?', 'Studio uses your own Gemini API key and Supabase project. Free-tier quotas apply; there is no paid model fallback.'],
+  ['What does it cost?', 'Studio uses your own API key. Free-tier limits apply.'],
   ['Does it work on my phone?', 'Yes — open Flowt in your phone browser. Microphone access requires permission. Flowt tries to keep the screen awake during practice; manually locked-screen operation depends on Android and the browser.'],
-  ['How am I scored?', 'Gemini assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
+  ['How am I scored?', 'Your coach assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
   ['Does Flow feed Train?', 'Yes. If a cold call shows filler words or weak vocabulary, Studio recommends the exact Train drill that targets it.'],
 ]
 

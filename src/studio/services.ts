@@ -1,3 +1,4 @@
+import {displayCopy} from './display-copy'
 export type Track = 'train' | 'flow'
 export type Accent = 'us' | 'uk' | 'au'
 export type Settings = { accent: Accent; reminder: boolean; time: string; dismissedOn: string; notifiedOn: string; record: boolean; readAloud: boolean }
@@ -22,7 +23,7 @@ export function getGeminiKey() { try { return localStorage.getItem(geminiStorage
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
 async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
-  if (['start','reconnect','finish','transcribeNote'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your Gemini API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
+  if (['start','reconnect','finish','transcribeNote'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
@@ -30,7 +31,7 @@ async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; s
   try { res=await fetch(endpoint,{method:'POST',headers,body,signal:options.signal,cache:'no-store',credentials:'omit'}) }
   catch(e) { if(options.signal?.aborted)throw e;throw new Error('Cannot reach Flowt backend. Check your connection and try again.') }
   const value=await res.json().catch(()=>({error:'Flowt backend did not return a valid response.'}))
-  if(!res.ok)throw new Error(value.error || 'Flowt backend request failed.')
+  if(!res.ok)throw new Error(displayCopy(String(value.error || 'Flowt backend request failed.')))
   return value as T
 }
 export const cloud = {

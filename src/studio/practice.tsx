@@ -1,3 +1,4 @@
+import {displayCopy} from './display-copy'
 import {practiceMic} from './input'
 import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
@@ -58,7 +59,7 @@ export function recommend(result?: Result) {
 }
 
 export function Scorecard({ result, previous }: { result: Result; previous?: Result }) {
-  const { score } = result
+  const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill } = recommend(result)
   const sameCoverage = previous && comparableScores(previous,result)
   const change = sameCoverage && previous?.score.overall != null && score.overall != null ? Math.round((score.overall - previous.score.overall) * 10) / 10 : undefined
@@ -294,7 +295,7 @@ function usePractice(track:Track) {
         media.onerror=()=>{resolve(new Blob(parts,{type:media.mimeType}));if(request===pending.current){setRecording(false);setMessage('Recording was interrupted; the captured audio and captions can still be assessed.')}}
       })
       media.start(1000);recorder.current={media,done};setRecording(true)
-    }catch{setMessage('Recording unavailable. Gemini can still assess transcribed speech.')}
+    }catch{setMessage('Recording unavailable. Your coach can still review the transcript.')}
   }
   async function start(config:SessionConfig) {
     if(phase.current||recovering)return
@@ -322,7 +323,7 @@ function usePractice(track:Track) {
     }catch(e){
       mic?.getTracks().forEach(t=>t.stop())
       if(ticketId)void cloud.abandon(ticketId).catch(()=>{})
-      if(request===pending.current){cleanup();sessionId.current='';phase.current=null;setRun(null);setRecording(false);setMessage(e instanceof Error?e.message:'Could not start Gemini Live.')}
+      if(request===pending.current){cleanup();sessionId.current='';phase.current=null;setRun(null);setRecording(false);setMessage(e instanceof Error?e.message:'Could not start live practice.')}
     }
   }
   async function reconnect(){
@@ -365,7 +366,7 @@ function usePractice(track:Track) {
       phase.current=null;durableDraft.current=false;setDraftOnDevice(false)
       void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
-      setResult(saved.result);setRun(null);setRecording(false);setMessage(saved.warning||'')
+      setResult(saved.result);setRun(null);setRecording(false);setMessage(displayCopy(saved.warning||''))
     }catch(e){if(request===pending.current){
       phase.current='save_failed';setRun(old=>old?{...old,status:'save_failed'}:old)
       setMessage((e instanceof Error?e.message:'Could not save session.')+' Retry to save the same attempt.'+(durableDraft.current?' Your draft is saved on this device.':' Keep this page open; local draft storage is unavailable.'))
@@ -418,24 +419,24 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const stalled=run.duration>=3&&performance.now()-mic.last>2500
   return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session">
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className={eyebrow}>Gemini Live session</p><h2 className={`${h2} mt-2`}>{run.config.title}</h2><p className="mt-1 text-sm text-muted">{run.config.subtitle}</p></div>
+      <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.title}</h2><p className="mt-1 text-sm text-muted">{run.config.subtitle}</p></div>
       <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
-    {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your Gemini coach or buyer.</p>}
+    {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your coach or buyer.</p>}
     {started && <>
       <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
       {run.status==='live'&&<>
         <meter aria-label="Microphone signal" ref={practice.meter} className="mt-1 w-full" min={0} max={1}/>
         {(stalled||noCaption)&&<p role="status" className="mt-1 text-sm">{stalled?'No audio frames sent recently. Check your connection and microphone.':!mic.loud?'No clear input yet. If you spoke, check mute or select a microphone in Settings → Device check.':'Audio detected. Waiting for your first caption. Pause briefly after speaking.'}</p>}
       </>}
-      <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
+      <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.speaker==="coach"?displayCopy(t.text):t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
     </>}
     <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
       {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
-      {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and requesting a real Gemini assessment…</p>}
+      {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and preparing feedback…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
     </div>
   </section>
@@ -522,7 +523,7 @@ export function PracticePage({ track }: { track: Track }) {
       {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
       {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div></>}
-    {!connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
+    {!connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />

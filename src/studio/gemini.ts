@@ -86,7 +86,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   function send(value:unknown){
     if(ws.readyState!==WebSocket.OPEN)return
     try{ws.send(JSON.stringify(value))}
-    catch{disconnect(new Error('Gemini Live connection was interrupted.'))}
+    catch{disconnect(new Error('The voice connection was interrupted.'))}
   }
   function close(){
     if(closed)return
@@ -100,7 +100,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   try{
     const configured=new Promise<void>((resolve,reject)=>{
       rejectSetup=reject
-      timeout=window.setTimeout(()=>failSetup(new Error('Gemini Live connection timed out.')),15000)
+      timeout=window.setTimeout(()=>failSetup(new Error('The voice connection timed out.')),15000)
       ws.onopen=()=>send({setup:ticket.setup})
       ws.onmessage=event=>{
         if(closed)return
@@ -130,11 +130,11 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
             }
             if(sc.turnComplete){current=undefined;finishWaiting?.()}
           }
-          if(msg.goAway&&!ending)events.onError(new Error('Gemini Live may reconnect shortly. Your captured practice is retained.'))
-        }catch{if(!closed)events.onError(new Error('Gemini returned an unreadable message.'))}
+          if(msg.goAway&&!ending)events.onError(new Error('Live practice may reconnect shortly. Your captured practice is retained.'))
+        }catch{if(!closed)events.onError(new Error('The voice service returned an unreadable message.'))}
       }
-      ws.onerror=()=>disconnect(new Error('Gemini Live connection was interrupted.'))
-      ws.onclose=()=>disconnect(new Error('Gemini Live disconnected.'))
+      ws.onerror=()=>disconnect(new Error('The voice connection was interrupted.'))
+      ws.onclose=()=>disconnect(new Error('Live practice disconnected.'))
     })
     void configured.catch(()=>{})
     options.signal?.addEventListener('abort',close,{once:true})
@@ -163,10 +163,10 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
       send({realtimeInput:{audio:{data:encode(pcm16(event.data,context.sampleRate)),mimeType:'audio/pcm;rate=16000'}}})
     }
     await configured
-    if(!ready||closed)throw new Error('Gemini Live disconnected before practice began.')
+    if(!ready||closed)throw new Error('Live practice disconnected before practice began.')
     return {
       begin(continuation=false){
-        if(!ready||closed)throw new Error('Gemini Live disconnected before practice began.')
+        if(!ready||closed)throw new Error('Live practice disconnected before practice began.')
         begun=true;paused=false;resetSpeech()
         stream.getAudioTracks().forEach(t=>t.enabled=true)
         send({realtimeInput:{text:continuation?'Continue the existing practice from the supplied conversation history; do not restart.':'Begin the practice now with your opening line.'}})

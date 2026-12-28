@@ -1,3 +1,4 @@
+import {displayCopy} from './display-copy'
 import {useLocation} from 'react-router'
 import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
 import {useEffect,useRef,useState} from 'react'
@@ -125,7 +126,7 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     const sections=sessions.map(row=>[
       row.config.title+' · '+new Date(row.finishedAt).toLocaleString(),
       row.score.overall==null?'No overall score':row.score.overall+' / 10',
-      row.score.feedback,
+      displayCopy(row.score.feedback),
       ...row.score.skills.map(skill=>[skill.name+' · '+skill.value+' / 10',
         ...(skill.evidence||[]).map(q=>'“'+q+'”'),skill.issue,skill.correction].filter(Boolean).join('\n')),
       row.score.exercise

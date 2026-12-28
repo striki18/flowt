@@ -54,3 +54,15 @@ export async function cacheHistory(sessions:Result[]){
     return store.count()
   })
 }
+
+// A restore must never replace a session, recording or review edited on this device.
+export async function restoreMissing(name:'reviews'|'solo',rows:{id:string}[]){
+  if(!rows.length)return
+  await transaction(name,store=>{
+    for(const row of rows){
+      const request=store.getKey(row.id)
+      request.onsuccess=()=>{if(request.result===undefined)store.add(row)}
+    }
+    return store.count()
+  })
+}

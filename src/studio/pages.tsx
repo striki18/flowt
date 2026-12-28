@@ -1,3 +1,4 @@
+import {DeviceBackup} from './device-backup-panel'
 import {Themes} from './themes'
 import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
@@ -240,7 +241,7 @@ export function SettingsPage() {
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="settings-page mx-auto max-w-2xl"><Themes/>
-    <DeviceCheck/>
+    <DeviceCheck/><DeviceBackup/>
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
 

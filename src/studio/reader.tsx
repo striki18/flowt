@@ -1,3 +1,4 @@
+import {displayCopy} from './display-copy'
 import {PassageActions} from "./passage-actions"
 import { fetchPageSnapshot } from "./nexus-link-extraction";
 import { useEffect, useState, useRef } from "react";
@@ -38,7 +39,7 @@ export function ReadingLog() {
           <p>
             {new Date(e.time).toLocaleString()} · {e.seconds}s
           </p>
-          <p className="whitespace-pre-line">{e.feedback}</p>
+          <p className="whitespace-pre-line">{displayCopy(e.feedback)}</p>
         </div>
       ))}
       <button
@@ -90,7 +91,7 @@ async function assess(audio: Blob, passage: string, signal: AbortSignal) {
   );
   if (!response.ok)
     throw Error(
-      "Gemini review failed (" + response.status + "). Check your key and connection, then retry.",
+      "Reading review failed (" + response.status + "). Check your key and connection, then retry.",
     );
   const result = (await response.json()).candidates?.[0]?.content?.parts?.find(
     (p: { text?: string }) => p.text,
@@ -308,7 +309,7 @@ export function Reader() {
     try {
       const feedback = await assess(audio, text, request.signal);
       if (!alive.current) return;
-      review(feedback);
+      review(displayCopy(feedback));
       attempt.current = null;
       const entry = { title: book.title, page, time: Date.now(), seconds, feedback };
       await update<Entry[]>(historyKey, (old) => [entry, ...(old || [])].slice(0, 100));
@@ -322,7 +323,7 @@ export function Reader() {
   async function start() {
     reset();
     if (!getGeminiKey()) {
-      warn("Save your Gemini key in Settings first.");
+      warn("Save your API key in Settings first.");
       return;
     }
     lock(true);
@@ -686,7 +687,7 @@ export function Reader() {
             <div className="space-y-3">
               <p className="text-sm text-muted">
                 Read this passage in English. Stop within 90 seconds. Audio and this passage go to
-                Gemini for feedback. Live highlighting uses browser speech recognition where
+                an external AI service for feedback. Live highlighting uses browser speech recognition where
                 available and may send audio to its provider. The last 100 reviews stay in Track on
                 this device.
               </p>
