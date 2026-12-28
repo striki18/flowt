@@ -295,3 +295,16 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .settings-group .theme-picker{border:0;padding:0}
 .settings-group legend{position:absolute;clip-path:inset(100%)}
 .settings-group fieldset{min-width:0}
+
+@media (max-width:767px) {
+  .settings-group details[name=preferences]>summary::after {
+    content:"+";width:20px;height:auto;border:0;transform:none;text-align:center;
+    font:400 21px/1 system-ui;color:var(--color-primary);opacity:1
+  }
+  .settings-group details[name=preferences][open]>summary::after {content:"−";color:white}
+  .settings-group details[name=preferences][open]>summary {
+    margin:4px -12px 10px;padding-inline:12px;border-radius:14px;background:#19305b;color:white
+  }
+  .settings-group .theme-picker input:checked+span,
+  .settings-group button[aria-pressed=true] {background:#19305b;border-color:#19305b;color:white}
+}

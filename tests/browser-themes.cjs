@@ -35,6 +35,9 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
       await p.reload();await p.getByText('Appearance',{exact:true}).click()
       await p.getByRole('radio',{name:theme,checked:true}).waitFor({state:'attached'})
       await verify(theme)
+      for(const el of [p.locator('.settings-group details[open] > summary'),p.locator('.theme-picker input:checked + span')]){
+        assert.deepEqual(await el.evaluate(node=>[getComputedStyle(node).backgroundColor,getComputedStyle(node).color]),['rgb(25, 48, 91)','rgb(255, 255, 255)'])
+      }
       for(const route of ['train','flow','notes','read','tools','track','settings']){
         await visit('/studio/'+route)
         await verify(theme)
