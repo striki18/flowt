@@ -50,11 +50,12 @@ function validateConfig(c: Json) {
   requireValue(c && ['train','flow'].includes(c.track) && str(c.itemId,100) && str(c.title,200) && str(c.subtitle,300) && str(c.other,100) && str(c.context,4000),'Invalid exercise configuration.')
   requireValue(array(c.prompts) && c.prompts.length>0 && c.prompts.length<=10 && c.prompts.every((p:unknown)=>str(p,1000)),'Invalid exercise prompts.')
   requireValue(c.track==='train' ? !c.mode && !c.scenarioId : ['call','opener','objection'].includes(c.mode) && str(c.scenarioId,100),'Invalid session mode or scenario.')
+  requireValue(c.scenarioVersion===undefined || c.track==='flow' && c.scenarioVersion==='flowt-scenario-v2','Invalid scenario version.')
   requireValue(!c.benchmark || c.track==='train' && c.itemId==='benchmark-speaking','Invalid benchmark.')
   requireValue(!c.level || ['beginner','intermediate','advanced'].includes(c.level),'Invalid difficulty.')
   requireValue(c.track!=='train'||Object.hasOwn(rubrics,c.itemId),'Unknown exercise.')
   const benchmark=c.track==='train'&&c.itemId==='benchmark-speaking'
-  return {track:c.track,itemId:c.itemId,title:c.title,subtitle:c.subtitle,other:c.other,context:c.context,prompts:c.prompts,...(c.track==='flow'?{mode:c.mode,...(c.scenarioId?{scenarioId:c.scenarioId}:{})}:{}),...(benchmark?{benchmark:true,level:'beginner'}:c.level?{level:c.level}:{})}
+  return {track:c.track,itemId:c.itemId,title:c.title,subtitle:c.subtitle,other:c.other,context:c.context,prompts:c.prompts,...(c.track==='flow'?{mode:c.mode,...(c.scenarioId?{scenarioId:c.scenarioId}:{}),...(c.scenarioVersion?{scenarioVersion:c.scenarioVersion}:{})}:{}),...(benchmark?{benchmark:true,level:'beginner'}:c.level?{level:c.level}:{})}
 }
 function instructions(c: Json, accent:string) {
   const accentName = ({us:'American',uk:'British',au:'Australian'} as Json)[accent] || 'British'
@@ -63,12 +64,16 @@ function instructions(c: Json, accent:string) {
       ? 'You are administering a repeatable benchmark. Read only the fixed prompt and let the learner speak. Do not coach, vary the prompt, add follow-up questions or interrupt. Wait for the learner to end the session.'
       : 'You are an attentive real-time speaking coach. Give one instruction at a time and listen fully. After every completed learner attempt, speak brief, specific feedback about what you heard. Name one thing done well and one concrete improvement the learner can use in the next attempt. Only after that feedback may you invite a retry or offer the next prompt, including the next story in a storytelling exercise. Do not move to another prompt without speaking feedback first. Let the learner speak; do not dominate.'
     : c.mode==='call'
-    ? 'You are the realistic buyer, not a coach. Stay in character, react naturally to the specific pitch, ask discovery questions or objections appropriate to the persona. Do not provide feedback until the call ends.'
+    ? 'You are the realistic buyer, not a coach. Stay in character. React to specific claims, ask follow-ups based on what the learner said, and respect the scenario constraints. Do not coach or evaluate during the call. You may agree to a realistic next step only if the seller earns it; otherwise decline politely or end an unqualified call.'
     : c.mode==='opener'
-    ? 'Act as the buyer for three opener attempts; after each attempt briefly coach the opener and reset the buyer role. Give the learner space to speak.'
-    : 'Act as a buyer presenting one realistic objection at a time, listen to the reply, briefly coach and present another objection.'
-  const level=c.benchmark?'Fixed benchmark difficulty.':c.level==='advanced'?'Advanced difficulty: reduce scaffolding, add realistic time pressure and demand a precise response.':c.level==='intermediate'?'Intermediate difficulty: allow less preparation and ask one probing follow-up.':'Beginner difficulty: give a clear prompt, time to think and supportive coaching.'
-  return role+' Speak conversational English with a natural '+accentName+' accent. Keep replies short, practical and relevant; never invent user history. Start with the first prompt, then adapt to what the learner actually says unless this is a benchmark. Never give a numeric final score during the call. '+level+'\nExercise: '+c.title+' — '+c.subtitle+'\n'+c.context+'\nStarting prompt: '+c.prompts[0]
+    ? 'Act as the buyer for three opener attempts. Listen to the complete opener, respond in character, then briefly coach one specific improvement and reset the buyer role for the next attempt. Keep the private facts private unless appropriately discovered. Give the learner space to speak.'
+    : 'Act as the buyer presenting one scenario-specific objection at a time. Listen to the complete reply, respond in character, briefly coach one improvement and then present a different objection. Do not mechanically repeat the list. Use realistic follow-ups when the answer is vague.'
+  const level=c.benchmark?'Fixed benchmark difficulty.':c.track==='flow'
+    ? c.level==='advanced'?'Advanced difficulty: respond with realistic time pressure, competing priorities and probing questions; insist on credible evidence and fit.':c.level==='intermediate'?'Intermediate difficulty: ask probing follow-ups and challenge vague claims without unfairly blocking progress.':'Beginner difficulty: be patient and ask clear questions, but do not volunteer hidden facts or agree without credible fit.'
+    : c.level==='advanced'?'Advanced difficulty: reduce scaffolding, add realistic time pressure and demand a precise response.':c.level==='intermediate'?'Intermediate difficulty: allow less preparation and ask one probing follow-up.':'Beginner difficulty: give a clear prompt, time to think and supportive coaching.'
+  const behaviour=c.track==='flow'?' Treat the scenario as a private buyer brief. Reveal private facts only after the specified discovery behaviour. Never read the brief aloud or invent seller product capabilities, references, prices or guarantees. Respect buyer authority, constraints, progress criteria and exit conditions. Do not force a meeting if there is no fit. Objections are possible reactions, not a required sequence.':''
+
+  return role+' Speak conversational English with a natural '+accentName+' accent. Keep replies short, practical and relevant; never invent user history. Start with the first prompt, then adapt to what the learner actually says unless this is a benchmark. Never give a numeric final score during the call. '+level+behaviour+'\nExercise: '+c.title+' — '+c.subtitle+'\n'+c.context+'\nStarting prompt: '+c.prompts[0]+(c.track==='flow'&&c.prompts.length>1?'\nOther possible buyer reactions: '+c.prompts.slice(1).join(' | '):'')
 }
 function liveSetup(c:Json,accent:string,continuation?:Json[]){
   let system=instructions(c,accent)

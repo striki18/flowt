@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes } from './catalog'
+import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { readPending, putPending, removePending, type PendingSave } from './practice-drafts'
@@ -396,26 +397,25 @@ export function PracticePage({ track }: { track: Track }) {
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
-  const [flowStep, setFlowStep] = useState(0)
+  const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
   const active = practice.run !== null
   const drill = drills.find(item => item.id === search.get('drill')) ?? drills[0]
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
-  const level = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
+  const rawLevel=search.get('level')
+  const requestedLevel=rawLevel==='beginner'||rawLevel==='intermediate'||rawLevel==='advanced'?rawLevel:undefined
+  const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
+  const level=isFlow&&requestedLevel?requestedLevel:adaptiveLevel
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
+    if (search.get(key)!==value) next.delete('level')
     if (key === 'buyer') next.delete('scenario')
     setSearch(next, { replace: true, preventScrollReset: true })
   }
   function begin() {
-    const config: SessionConfig = isFlow ? {
-      track, mode: mode.id, scenarioId: scenario.id, level, context: `${buyer.name}, ${buyer.role} at ${buyer.company}. Personality: ${buyer.tagline}. Priority: ${buyerContext[buyer.id]?.priority}. Pushback: ${buyer.pushback}. ${scenario.brief} Mode: ${mode.blurb}`, title: buyer.name, itemId: buyer.id, subtitle: `${mode.name} · ${scenario.title}`, other: buyer.name,
-      prompts: mode.id === 'opener' ? [`${buyer.name} speaking. ${scenario.brief} You have thirty seconds.`, `${buyer.pushback} Try the opener again with a narrower point.`, 'One last try: start with the reason for calling, then ask one question.']
-        : mode.id === 'objection' ? [`${scenario.brief} ${buyer.pushback}`, 'I don’t have time to make this a priority. Why now?', 'Send me something instead. What exactly would you send?']
-          : [`${buyer.name} speaking. ${scenario.id === 'no-show' ? 'Sorry I missed you earlier. What did you want to cover?' : 'I have a minute. What’s this about?'}`, buyer.pushback, 'What would you need to know about how we work today?', 'What exactly are you asking me to do next?'],
-    } : {
+    const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id]?.priority||'A relevant business outcome') : {
       track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${drill.prompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: 'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[drill.prompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
@@ -455,6 +455,7 @@ export function PracticePage({ track }: { track: Track }) {
           {flowStep===3&&<>
             <h2 className={`${h2} mt-4`}>Ready to practise</h2>
             <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name} · {scenario.title}</p>
+            <p className="mt-1 text-xs text-muted">Difficulty: {level}{requestedLevel?' (comparable repeat)':''}</p>
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
         </> : <>

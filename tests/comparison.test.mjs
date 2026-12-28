@@ -33,3 +33,12 @@ test('difficulty advances one step using two comparable scored attempts only',()
   assert.equal(nextDifficulty([newer,result({id:'newer',finishedAt:4},{level:'intermediate'})],t),'advanced')
   assert.equal(nextDifficulty([base],{...t,benchmark:true}),'beginner')
 })
+
+test('revised scenarios start a new progression and cannot be compared to older versions',()=>{
+  const old=[base,result({id:'two',finishedAt:2})]
+  const revised=result({id:'revised',finishedAt:3},{scenarioVersion:'flowt-scenario-v2'})
+  assert.equal(nextDifficulty(old,revised.config),'beginner')
+  assert.equal(previousComparable(old,revised),undefined)
+  assert(!comparableScores(base,revised))
+  assert(comparableScores(revised,result({id:'second-revised',finishedAt:4},{scenarioVersion:'flowt-scenario-v2'})))
+})

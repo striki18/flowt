@@ -16,6 +16,7 @@ export function samePracticeConditions(a: Result, b: Result) {
   return validScoredAttempt(a) && validScoredAttempt(b) &&
     a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
+    a.config.scenarioVersion === b.config.scenarioVersion &&
     !!a.config.benchmark === !!b.config.benchmark &&
     a.config.level === b.config.level &&
     a.score.rubricVersion === b.score.rubricVersion &&
@@ -35,11 +36,11 @@ export function previousComparable(sessions: Result[], result: Result) {
 
 // Advance one level only after two comparable attempts at the current level.
 // Older results at a different scenario or model cannot unlock a harder task.
-export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'track'|'itemId'|'mode'|'scenarioId'|'benchmark'>): Difficulty {
+export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'track'|'itemId'|'mode'|'scenarioId'|'scenarioVersion'|'benchmark'>): Difficulty {
   if(task.benchmark)return 'beginner'
   const attempts=sessions.filter(s=>validScoredAttempt(s)&&
     s.config.track===task.track&&s.config.itemId===task.itemId&&s.config.mode===task.mode&&
-    s.config.scenarioId===task.scenarioId&&!s.config.benchmark&&s.score.rubricVersion==='flowt-v2'&&!!s.config.level)
+    s.config.scenarioId===task.scenarioId&&s.config.scenarioVersion===task.scenarioVersion&&!s.config.benchmark&&s.score.rubricVersion==='flowt-v2'&&!!s.config.level)
     .sort((a,b)=>b.finishedAt-a.finishedAt)
   const latest=attempts[0]
   if(!latest)return 'beginner'

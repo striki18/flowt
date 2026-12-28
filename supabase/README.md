@@ -61,3 +61,18 @@ The regression suite also checks that zero-duration or short benchmark attempts 
 Passing mock tests and an active Edge Function is not proof of a live Gemini
 session; the configured Gemini key and actual device must be tested.
 
+
+## Buyer scenarios
+
+All 15 buyers and 40 existing scenarios have individually authored fictional
+behaviour profiles (scenario version `flowt-scenario-v2`), including buying
+authority, constraints, discovery-dependent facts, objections, next-step
+criteria and exit conditions. The user preview does not display the private
+brief. It is included in the live model's context, not a security boundary.
+Full calls stay in buyer character; opener and objection drills include
+brief coaching between attempts. The model may decline an unsuitable call;
+the outcome is not scripted. These are instructions to Gemini, not a
+guarantee of actual model behaviour. Older attempts remain in history but
+do not unlock difficulty or comparison results for revised scenarios.
+A comparable repeat retains the original scenario version and difficulty.
+Tests validate all 120 scenario-mode combinations without calling Gemini.

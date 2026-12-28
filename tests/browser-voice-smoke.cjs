@@ -77,5 +77,15 @@ await page.reload();await page.getByText(/Recovered an unsaved practice/).waitFo
 assert.equal(finishes.length,2);assert.deepEqual(finishes[0].data,finishes[1].data);assert.equal(finishes[0].audioSize,finishes[1].audioSize);assert.equal(starts,1);assert.deepEqual(errors,[]);
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
+await page.goto(origin+'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=intermediate');
+await page.getByRole('heading',{name:'Ready to practise'}).waitFor();
+assert(await page.getByText('Difficulty: intermediate (comparable repeat)',{exact:true}).isVisible());
+assert.equal(await page.getByText(/PRIVATE FACT AND DISCLOSURE RULE/).count(),0);
+await page.locator('section').getByRole('button',{name:'Start call',exact:true}).click();
+await page.getByText(/· In practice/).waitFor({timeout:15000});
+assert.equal(starts,2);assert.equal(config.scenarioVersion,'flowt-scenario-v2');assert.equal(config.scenarioId,'bad-quarter');assert.equal(config.level,'intermediate');
+assert(config.context.includes('PRIVATE FACT AND DISCLOSURE RULE:'));assert(config.prompts.length>=4);
+assert.deepEqual(errors,[]);console.log('Comparable Flow repeat launches the correct versioned buyer brief and difficulty');
+
 }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exit(1)})

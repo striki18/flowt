@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { tools } from './catalog'
+import { scenarioVersion } from './scenario-depth'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
@@ -136,7 +137,7 @@ export function TrackPage() {
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
   const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
-  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
+  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.config.scenarioVersion===scenarioVersion&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
   const loop=flowSessions.flatMap(first=>{
     const weakness=[...first.score.skills].sort((a,b)=>a.value-b.value)[0]
     if(!weakness)return []
@@ -180,8 +181,8 @@ export function TrackPage() {
       </section>
       <section className={panel}>
         <h2 className={h2}>Train → Flow check</h2>
-        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode and scenario to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Flow call, do its recommended Train drill, then repeat the same buyer and scenario to measure improvement.</p>}
-        {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}`}>Repeat comparable call</Link>}
+        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Flow call, do its recommended Train drill, then repeat the same buyer and scenario to measure improvement.</p>}
+        {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
       </section>
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Flow vs Train</p></div>

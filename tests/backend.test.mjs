@@ -145,3 +145,19 @@ test('impossible audio activity is not presented as measured speech',async()=>{
   reset();const res=await finish([validTurn],5,{activity:{speakingMs:90000,listeningMs:5000,pausesMs:[500],responseLatenciesMs:[900]}})
   const a=(await res.json()).result.score.analytics;assert.equal(a.source,'transcript');assert.equal(a.speakingSeconds,undefined);assert.equal(a.responseLatency,undefined)
 })
+test('versioned buyer brief is preserved and its constraints shape the live call prompt',async()=>{
+  reset()
+  const flow={...config,track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',level:'advanced',title:'Dana',subtitle:'Full call · Bad quarter',other:'Dana',context:'CURRENT SITUATION: Delayed shipments. PRIVATE FACT AND DISCLOSURE RULE: Reveal the renewal risk only if asked about consequences. BUYING AUTHORITY: CFO must approve.',prompts:['I have a minute.','Why add another dispatch tool?','How would you measure it?']}
+  const res=await invoke({action:'start',config:flow,accent:'uk'});assert.equal(res.status,200)
+  assert.equal(inserted.config.scenarioVersion,'flowt-scenario-v2')
+  const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  for(const phrase of ['Delayed shipments','CFO must approve','Reveal the renewal risk only if asked about consequences','Do not coach','Reveal private facts only','Advanced difficulty','Why add another dispatch tool?','Do not force a meeting'])assert(prompt.includes(phrase),phrase)
+  const reconnect=await invoke({action:'reconnect',id,accent:'uk',turns:[{speaker:'user',text:'What happens when a shipment is delayed?'}]});assert.equal(reconnect.status,200)
+  const continuation=geminiCalls()[1].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert(continuation.includes('CFO must approve'));assert(continuation.includes('What happens when a shipment is delayed?'))
+})
+test('unrecognized scenario versions and version tags on Train tasks are rejected',async()=>{
+  reset();assert.equal((await invoke({action:'start',config:{...config,scenarioVersion:'flowt-scenario-v2'},accent:'uk'})).status,400)
+  assert.equal((await invoke({action:'start',config:{...config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'unknown'},accent:'uk'})).status,400)
+  assert.equal(geminiCalls().length,0)
+})
