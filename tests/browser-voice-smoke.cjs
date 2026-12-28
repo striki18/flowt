@@ -85,7 +85,8 @@ assert.equal(await reviewLink.getAttribute('href'),'/studio/train?drill=one-minu
 assert.equal(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible(),false);
 await page.getByText('Recall the correction, then reveal the tip',{exact:true}).click();assert(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible());
 await reviewLink.click();
-await page.getByText('Difficulty: beginner (comparable repeat).',{exact:true}).waitFor();
+await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
+await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();
 console.log('Evidence-backed review appears after assessment and preserves the original drill and difficulty');
 await page.goto(origin+'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=intermediate');
 await page.getByRole('heading',{name:'Ready to practise'}).waitFor();

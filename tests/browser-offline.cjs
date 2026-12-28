@@ -1,0 +1,57 @@
+// Run after npm run build with node tests/browser-offline.cjs.
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+const path = require('node:path')
+const { chromium } = require('playwright')
+
+const port = Number(process.env.FLOWT_TEST_PORT || 4183)
+const origin = 'http://127.0.0.1:' + port
+
+
+async function run() {
+  const server = spawn(process.execPath, [path.join(__dirname, '../node_modules/vite/bin/vite.js'),
+    'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
+  let browser
+  try {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (server.exitCode !== null) throw new Error('Preview server failed.')
+      if (await fetch(origin).then(response => response.ok).catch(() => false)) break
+      if (attempt === 39) throw new Error('Preview server did not start.')
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+    browser = await chromium.launch({ executablePath })
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    context.setDefaultTimeout(15000)
+    const url = process.env.FLOWT_ORIGIN || origin
+    await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort())
+    let page = await context.newPage()
+    await page.goto(url)
+    for (const section of ['train','notes']) {
+      const target = page.locator('main:visible a[href="/studio/'+section+'"]:visible')
+      const box = await target.boundingBox()
+      console.log(section,box)
+      assert(box.width === 390 && Math.abs(box.height - 422) < 2)
+      await target.click()
+      await page.waitForURL('**/studio/'+section)
+      if (section === 'train') await page.goto(url)
+    }
+    await page.waitForFunction(() => navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    const switchTo = name => page.getByRole('navigation',{name:'Switch workspace'}).getByRole('link',{name,exact:true}).click()
+    await switchTo('Flowt')
+    await page.waitForURL('**/studio/train')
+    await switchTo('Notes')
+    const note = 'Offline cedar forest'
+    await page.getByLabel('Capture a memory').fill(note)
+    await page.getByRole('button',{name:'Save memory'}).click()
+    await page.getByRole('button',{name:/Offline cedar/}).first().waitFor()
+    await page.close()
+    page = await context.newPage()
+    await page.goto(url+'/studio/notes')
+    await page.getByLabel('Search all memories').fill('cedar')
+    await page.getByRole('button',{name:/Offline cedar/}).first().waitFor()
+    console.log('Offline reopen and search passed')
+  } finally { await browser?.close(); server.kill() }
+}
+run().catch(error => { console.error(error); process.exitCode = 1 })
