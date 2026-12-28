@@ -4,7 +4,7 @@ import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
 import { fetchPageSnapshot } from "./nexus-link-extraction";
-import { useLayoutEffect, useEffect, useState, useRef } from "react";
+import { memo, useMemo, useLayoutEffect, useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "idb-keyval";
 import { Link } from "react-router";
 import { button, secondary, panel, h2 } from "./layout";
@@ -20,6 +20,58 @@ type Book = {
   highlights?: Highlight[];
   count: number;
 };
+
+const blockSize = 48;
+// Only the block containing the spoken word needs to render on a playback tick.
+const BookBlock = memo(function BookBlock({
+  start,
+  pages,
+  active,
+  cursor,
+  marks,
+}: {
+  start: number;
+  pages: string[];
+  active: number;
+  cursor: number;
+  marks: Map<number, Highlight[]>;
+}) {
+  return (
+    <>
+      {pages.slice(start, start + blockSize).map((paragraph, i) => {
+        const n = start + i,
+          highlights = marks.get(n);
+        let offset = 0;
+        return (
+          <p
+            key={n}
+            data-passage={n}
+            data-active-passage={n === active ? "" : undefined}
+            className="mx-auto mb-[1em] max-w-[62ch] last:mb-0"
+          >
+            {n !== active && !highlights
+              ? paragraph
+              : paragraph.split(" ").map((w, j) => {
+                  const a = offset;
+                  offset += w.length + 1;
+                  const current = n === active && cursor >= a && cursor < offset;
+                  return (
+                    <span key={j} data-current={current ? "" : undefined}>
+                      {current || highlights?.some((h) => a < h.end && offset - 1 > h.start) ? (
+                        <mark>{w}</mark>
+                      ) : (
+                        w
+                      )}
+                      {offset <= paragraph.length ? " " : ""}
+                    </span>
+                  );
+                })}
+          </p>
+        );
+      })}
+    </>
+  );
+});
 type Entry = { title: string; page: number; time: number; seconds: number; feedback: string };
 const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "System", voice: "", rate: 1 };
 const themes: Record<string, string[]> = {
@@ -269,6 +321,7 @@ export function Reader({
     if (!book) return;
     reset();
     remember(n, 0);
+    if (n === page) alignPage(n, 0);
     save({ ...book, page: n });
   }
   function style(change: Partial<typeof defaults>) {
@@ -306,29 +359,109 @@ export function Reader({
     const [n, w] = position(mode);
     reset();
     save({ ...book, page: n });
-    if (mode === 2) speak(n, ++run.current, w);
-    else {
-      requestAnimationFrame(() => {
-        if (article.current) article.current.scrollTop = w;
-      });
-    }
+    if (mode === 2) {
+      alignPage(n, 0);
+      speak(n, ++run.current, w);
+    } else requestAnimationFrame(() => alignPage(n, w));
     readerBox.current?.scrollIntoView({ block: "start" });
   }
-  useLayoutEffect(() => {
+  const indicator = useRef<HTMLDivElement>(null);
+  const fade = useRef<number | undefined>(undefined);
+  const scrollingTo = useRef<number | null>(null);
+  const manual = useRef<number | null>(null);
+  const scrollDelay = useRef<number | undefined>(undefined);
+  function flash(n = page) {
+    const pane = article.current,
+      label = indicator.current;
+    if (!pane || !label || !book) return;
+    const extent = pane.scrollHeight - pane.clientHeight;
+    const percent =
+      extent <= 1
+        ? 100
+        : pane.scrollTop >= extent - 1
+          ? 100
+          : Math.min(99, Math.max(0, Math.floor((100 * pane.scrollTop) / extent)));
+    const pdfPage = book.title.toLowerCase().endsWith(".pdf")
+      ? book.sections
+          ?.filter((section) => section.page <= n && /^Page [0-9]+$/.test(section.title))
+          .at(-1)
+      : undefined;
+    const number = pdfPage?.title ?? "Page " + (n + 1);
+    label.textContent = number + " · " + percent + "%";
+    label.style.opacity = "1";
+    clearTimeout(fade.current);
+    fade.current = window.setTimeout(() => {
+      label.style.opacity = "0";
+    }, 1500);
+  }
+  function alignPage(n: number, offset: number) {
     const pane = article.current;
-    if (!pane) return;
-    const current = pane.querySelector("[data-active-passage]");
-    if (!speaking || page % 4 === 0) pane.scrollTop = 0;
-    if (current) {
-      const top =
-        current.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
-      if (
-        top > 50 &&
-        (!speaking || current.getBoundingClientRect().bottom > pane.getBoundingClientRect().bottom)
-      )
-        pane.scrollTop = top - 24;
+    const target = pane?.children[n] as HTMLElement | undefined;
+    if (!pane || !target) return;
+    clearTimeout(scrollDelay.current);
+    pane.scrollTop = target.offsetTop - 24 + offset;
+    scrollingTo.current = pane.scrollTop;
+    flash(n);
+  }
+  function scrollBook() {
+    const pane = article.current;
+    if (!pane || !book) return;
+    if (scrollingTo.current !== null && Math.abs(pane.scrollTop - scrollingTo.current) < 1) {
+      scrollingTo.current = null;
+      return;
     }
-  }, [page, book?.id, mode]);
+    scrollingTo.current = null;
+    let low = 0,
+      high = pages.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if ((pane.children[mid] as HTMLElement).offsetTop <= pane.scrollTop + 25) low = mid;
+      else high = mid - 1;
+    }
+    const end = pane.scrollHeight - pane.clientHeight;
+    const n = end > 1 && pane.scrollTop >= end - 1 ? pages.length - 1 : low;
+    flash(speaking || recording ? page : n);
+    clearTimeout(scrollDelay.current);
+    if (disabled || speaking) return;
+    const offset = Math.max(
+      0,
+      Math.round(pane.scrollTop - (pane.children[n] as HTMLElement).offsetTop + 24),
+    );
+    if (mode !== 2) remember(n, offset);
+    else if (n !== page) remember(n, 0);
+    if (n !== page)
+      scrollDelay.current = window.setTimeout(() => {
+        if (!alive.current || audio.current || window.getSelection()?.toString()) return;
+        manual.current = n;
+        save({ ...book, page: n });
+      }, 140);
+  }
+  useLayoutEffect(() => {
+    clearTimeout(scrollDelay.current);
+    if (!book) return;
+    if (manual.current === page) {
+      manual.current = null;
+      return;
+    }
+    const pane = article.current;
+    const target = pane?.children[page] as HTMLElement | undefined;
+    if (!pane || !target) return;
+    if (
+      speaking &&
+      target.offsetTop >= pane.scrollTop &&
+      target.offsetTop < pane.scrollTop + pane.clientHeight - 36
+    ) {
+      flash(page);
+      return;
+    }
+    const [n, w] = position(mode);
+    alignPage(page, n === page && mode !== 2 ? w : 0);
+  }, [page, book?.id, mode, full, prefs.size, prefs.font, prefs.space]);
+  useLayoutEffect(() => {
+    clearTimeout(scrollDelay.current);
+    return () => clearTimeout(scrollDelay.current);
+  }, [book, mode, speaking, recording, busy]);
+  useEffect(() => () => clearTimeout(fade.current), []);
   useEffect(() => {
     if (!full) return;
     const previous = document.body.style.overflow;
@@ -350,7 +483,7 @@ export function Reader({
       rect = word.getBoundingClientRect();
     if (rect.bottom > box.bottom || rect.top < box.top)
       pane.scrollTop += rect.top - box.top - box.height / 3;
-  }, [cursor]);
+  }, [cursor, page]);
   const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | null> } | null>(null);
   function cancelVoice() {
     nextAudio.current = null;
@@ -555,8 +688,14 @@ export function Reader({
     }
   }
   const [bg, color] = themes[prefs.theme];
-  const first = mode === 1 ? page : page - (page % 4);
-  const visiblePages = pages.slice(first, first + (mode === 1 ? 1 : 4));
+  const marks = useMemo(() => {
+    const groups = new Map<number, Highlight[]>();
+    for (const h of book?.highlights || []) {
+      if (!groups.has(h.page)) groups.set(h.page, []);
+      groups.get(h.page)!.push(h);
+    }
+    return groups;
+  }, [book?.highlights]);
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
       {!embedded && <h1 className="font-display text-3xl font-semibold">Read</h1>}
@@ -669,8 +808,7 @@ export function Reader({
                 className="min-h-11 rounded-full text-sm font-medium aria-pressed:bg-primary aria-pressed:text-white"
                 onClick={() => {
                   stop();
-                  if (i !== mode && mode !== 2 && position(mode)[0] === page)
-                    remember(page, Math.round(article.current?.scrollTop || 0));
+
                   switchMode(i);
                 }}
               >
@@ -772,7 +910,6 @@ export function Reader({
             }
           >
             <div className="flex items-center justify-between text-sm gap-1">
-              <span>Passage {page + 1}</span>
               <button
                 className="min-h-11 text-primary font-medium"
                 aria-pressed={full}
@@ -793,74 +930,48 @@ export function Reader({
                 {marked ? "Unmark" : "Bookmark"}
               </button>
             </div>
-            <article
-              ref={article}
-              className={
-                "rounded-lg border border-border px-[clamp(18px,5vw,64px)] py-6 shadow-sm [overflow-wrap:anywhere] overflow-y-auto " +
-                (full ? "min-h-40 flex-1" : "h-[70svh]")
-              }
-              onScroll={(e) => {
-                if (mode !== 2 && (e.currentTarget.scrollTop > 0 || position(mode)[0] === page))
-                  remember(page, Math.round(e.currentTarget.scrollTop));
-              }}
-              style={{
-                background: bg,
-                color,
-                fontFamily: prefs.font,
-                fontSize: prefs.size,
-                lineHeight: prefs.space,
-              }}
-            >
-              {visiblePages.map((paragraph, index) => {
-                const number = first + index;
-                let offset = 0;
-                return (
-                  <p
-                    key={number}
-                    data-passage={number}
-                    data-active-passage={number === page ? "" : undefined}
-                    onClick={() => {
-                      if (
-                        number !== page &&
-                        !disabled &&
-                        !speaking &&
-                        !window.getSelection()?.toString()
-                      )
-                        go(number);
-                    }}
-                    style={{
-                      boxShadow:
-                        number === page && visiblePages.length > 1
-                          ? " -2px 0 0 #8299bf"
-                          : undefined,
-                    }}
-                    className="mx-auto mb-[1em] max-w-[62ch] pl-3 last:mb-0"
-                  >
-                    {paragraph.split(" ").map((w, i) => {
-                      const start = offset;
-                      offset += w.length + 1;
-                      return (
-                        <span
-                          key={i}
-                          data-current={
-                            number === page && cursor >= start && cursor < offset ? "" : undefined
-                          }
-                        >
-                          {(number === page && cursor >= start && cursor < offset) ||
-                          book.highlights?.some(
-                            (h) => h.page === number && start < h.end && offset - 1 > h.start,
-                          ) ? (
-                            <mark>{w}</mark>
-                          ) : (
-                            w
-                          )}{" "}
-                        </span>
-                      );
-                    })}
-                  </p>
-                );
-              })}
-            </article>
+            <div className={full ? "relative min-h-40 flex-1" : "relative h-[70svh]"}>
+              <article
+                tabIndex={0}
+                aria-label="Book text"
+                ref={article}
+                onClick={(e) => {
+                  flash();
+                  const p = (e.target as HTMLElement).closest<HTMLElement>("[data-passage]");
+                  if (!p || speaking || disabled || window.getSelection()?.toString()) return;
+                  const n = Number(p.dataset.passage);
+                  if (n !== page) go(n);
+                }}
+                className="relative h-full rounded-lg border border-border px-[clamp(18px,5vw,64px)] py-6 shadow-sm [overflow-wrap:anywhere] overflow-y-auto [overflow-anchor:none]"
+                onScroll={scrollBook}
+                style={{
+                  background: bg,
+                  color,
+                  fontFamily: prefs.font,
+                  fontSize: prefs.size,
+                  lineHeight: prefs.space,
+                }}
+              >
+                {Array.from({ length: Math.ceil(pages.length / blockSize) }, (_, i) => {
+                  const active = Math.floor(page / blockSize) === i ? page : -1;
+                  return (
+                    <BookBlock
+                      key={i}
+                      start={i * blockSize}
+                      pages={pages}
+                      active={active}
+                      cursor={active === -1 ? -1 : cursor}
+                      marks={marks}
+                    />
+                  );
+                })}
+              </article>
+              <div
+                ref={indicator}
+                className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-4 py-1.5 text-xs text-background opacity-0 transition-opacity duration-150 motion-reduce:transition-none"
+                aria-label="Reading progress"
+              />
+            </div>
             <WordPopup key={book.id + ":" + page + ":" + mode + ":" + full} article={article} />
             <div className="flex items-center gap-3">
               <button
