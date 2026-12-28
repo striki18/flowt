@@ -6,7 +6,21 @@ import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
 function Home() {
-  return <><div className="flex min-h-dvh flex-col justify-center bg-background px-5 md:hidden"><title>Flowt</title><div className="mx-auto w-full max-w-sm"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Flowt</p><h1 className="mt-3 font-display text-4xl font-semibold">What would you like to do?</h1><div className="mt-8 grid gap-3"><Link className="flex min-h-20 items-center justify-between rounded-2xl bg-primary px-5 text-lg font-semibold text-white" to="/studio/notes">Nexus <span aria-hidden="true">→</span></Link><Link className="flex min-h-20 items-center justify-between rounded-2xl border border-border bg-card px-5 text-lg font-semibold" to="/studio">Practice <span aria-hidden="true">→</span></Link></div></div></div><div className="hidden md:block"><Marketing /></div></>
+  return <>
+    <main className="flex min-h-dvh flex-col bg-background md:hidden"><title>Flowt</title>
+      <Link to="/studio/train" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 bg-primary px-6 pt-[env(safe-area-inset-top)] text-center text-white">
+        <span className="font-display text-5xl font-semibold tracking-tight">Flowt</span>
+        <span className="text-sm opacity-90">Train · Flow · Track</span>
+        <span className="mt-2 text-sm font-medium">Open practice →</span>
+      </Link>
+      <Link to="/studio/notes" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 border-t border-border bg-card px-6 pb-[env(safe-area-inset-bottom)] text-center">
+        <span className="font-display text-5xl font-semibold tracking-tight">Notes</span>
+        <span className="text-sm text-muted">Nexus · Capture and remember</span>
+        <span className="mt-2 text-sm font-medium text-primary">Open notes →</span>
+      </Link>
+    </main>
+    <div className="hidden md:block"><Marketing /></div>
+  </>
 }
 
 function NotFound() {
