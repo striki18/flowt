@@ -423,10 +423,10 @@ export function NotesPage() {
   return <div className="mx-auto max-w-4xl space-y-5 pb-12">
     <title>Nexus — Flowt</title>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="hidden sm:block text-xs tracking-widest text-muted">FLOWT / MEMORY</p><h1 className="mt-1 font-display text-4xl font-medium tracking-tight">Nexus</h1><p className="hidden sm:block mt-1 text-sm text-muted">Keep anything. Find it when you need it.</p></div>
+      <h1 className="font-display text-4xl">Nexus</h1>
       <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
     </div>
-    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <div className="notes-capture rounded-2xl border border-border bg-card p-4 sm:p-5">
       <form onSubmit={e=>{e.preventDefault();addText(capture)}} className="nexus-compose space-y-3">
         <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
         <textarea id="nexus-capture" value={capture} onChange={e=>changeCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
@@ -482,7 +482,7 @@ export function NotesPage() {
         <label className={quiet+' inline-block cursor-pointer'}>Import reading material<input type="file" aria-label="Import reading material" className="sr-only" disabled={disabled} accept=".pdf,.txt,.md" onChange={importReading}/></label>
         <p className="text-xs text-muted">PDF, TXT or Markdown · Local text extraction only. Image-only pages are skipped. Original files are not stored.</p>
       </div>
-      <p className="text-sm text-muted">Download backup saves your notes, links, bookmarks, saved page text, reminders and connections as JSON. Audio, original files and books in Read stay out of the backup. Keep it private. On another device, choose Import file to merge it. Conflicting edits are kept as copies. You can also import original Notes JSON or browser bookmarks in HTML.</p>
+      <p className="text-sm text-muted">Backups include memories, saved page text, reminders and connections. Keep the JSON private. Audio, original files and Read books are excluded.</p><details className="text-sm"><summary>Restore on another device</summary><p>Choose Import file to merge a backup. Conflicting edits stay as copies. You can also import original Notes JSON or browser bookmarks in HTML.</p></details>
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
     <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
@@ -509,8 +509,8 @@ export function NotesPage() {
       <section className="min-w-0">
         <label htmlFor="nexus-search" className="sr-only">Search all memories</label>
         <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all memories…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>
-        {searching&&<label className="mb-3 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={expand} onChange={e=>setExpand(e.target.checked)}/> Include related words learned from this library and common synonyms</label>}
-        {visible.length===0?<div className="py-16 text-center text-sm text-muted" role={searching ? 'status' : undefined}>{searching ? 'No memories match your search.' : 'Nothing here yet. Save a thought to begin.'}</div>:<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        {searching&&<label className="mb-3 flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={expand} onChange={e=>setExpand(e.target.checked)}/> Include related words and synonyms</label>}
+        {visible.length===0?<div className="py-16 text-center text-sm text-muted" role={searching ? 'status' : undefined}>{searching ? 'No memories match your search.' : 'Save a thought to begin.'}</div>:<div className="divide-y divide-border overflow-hidden">
           {visible.map(item=><button type="button" onClick={()=>setSelected(item.id)} key={item.id} className={`w-full px-4 py-3 text-left hover:bg-background ${selected===item.id?'bg-accent':''}`}>
             <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate font-medium">{titleFor(item)}</span><span className="shrink-0 text-xs text-muted">{displayDate(item.updatedAt)}</span></div>
             <p className="mt-1 truncate text-sm text-muted">{item.body||item.url||'Saved memory'}</p>

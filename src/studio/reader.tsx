@@ -8,8 +8,9 @@ import { extractReading } from "./reading";
 
 type Book = { id: string; title: string; page: number; marks: number[]; count: number };
 type Entry = { title: string; page: number; time: number; seconds: number; feedback: string };
-const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "Paper", voice: "", rate: 1 };
+const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "System", voice: "", rate: 1 };
 const themes: Record<string, string[]> = {
+  System: ["var(--color-card)", "var(--color-foreground)"],
   Paper: ["#fff", "#202126"],
   Sepia: ["#faf0d9", "#493827"],
   Night: ["#191d26", "#ede9dc"],
@@ -469,11 +470,11 @@ export function Reader() {
         </form>
       )}
       {!book && (
-        <section className={panel}>
+        <section className={panel+" shelf-info"}>
           <h2 className={h2}>Your bookshelf</h2>
           <p className="mt-2 text-sm">
-            Choose a PDF with selectable text, an EPUB that opens without an app or account lock, TXT or Markdown. PDFs can include pictures. Only text is imported. Files can be up to 20 MB, with a limit of 400 pages for PDFs.
-            Extracted text and bookmarks stay in this browser. Keep the original file.
+            PDF with selectable text, unlocked EPUB, TXT or Markdown. Up to 20 MB and 400 PDF pages.
+            Text and bookmarks stay in this browser. Keep the original.
           </p>
         </section>
       )}

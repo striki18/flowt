@@ -74,3 +74,9 @@ Track now offers opt-in offline copies of loaded history, CSV and feedback repor
 
 Full-width correction and score, one expandable evidence quote, sticky-header clearance, compact Notes navigation, exercise-first Train and highlighted Track recommendation. Zero learner speech excluded from streaks and activity. User confirmed spoken feedback before written mobile assessment. Desktop mic returned no transcript twice, cause unresolved. Build, 59 tests, 6 routes at 6 widths, offline, voice and link suites passed locally.
 Train option A. Benchmark beside heading and equal Rehearse, Remix and Solo controls. Six widths, offline interaction, build, unit and simulated voice checks passed.
+
+## Matte studio release
+
+Settings → Themes now offers Light, Charcoal, Black and System. System defaults to Light or Charcoal based on the OS. The browser stores flowt.theme.v1 separately from shared workspace settings. Read retains its own optional paper palettes. Train keeps its full prompts. Use All exercises on mobile to select Skill and Exercise, and the difficulty heading for levels. Daily workout also opens from Train. The catalog, assessment rules and retention schedules are unchanged.
+
+After npm run build, run node tests/browser-themes.cjs in addition to the suites in HANDOVER.md. It uses mocked workspace data and isolated storage. FLOWT_ORIGIN selects the production shell and FLOWT_CAPTURE=1 writes preview screenshots in the parent directory.

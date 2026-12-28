@@ -3,7 +3,7 @@ import {buildReviewPlans,repeatPracticePath} from './retention'
 import {drills} from './catalog'
 import {useCallback,useState} from 'react'
 import {SoloPractice} from './solo'
-import {panel,secondary} from './layout'
+import { Icon,panel,secondary} from './layout'
 import type {Result,SessionConfig} from './services'
 import {samePracticeConditions,validScoredAttempt} from './comparison'
 
@@ -133,7 +133,7 @@ export function DailyWorkout({sessions,recommended}:{sessions:Result[];recommend
     catch{setError('Plan storage unavailable. You can still follow this workout.')}
   }
   return <details className={panel}>
-    <summary className="cursor-pointer font-medium">Daily workout · {minutes} minutes</summary>
+    <summary className="cursor-pointer font-medium"><span className="workout-icon"><Icon name="trend"/></span>Daily workout · {minutes} minutes</summary>
     <div className="mt-4 space-y-3 text-sm">
       <Link className={secondary} to={drillLink('benchmark-speaking')}>Take a speaking baseline</Link>
       <div className="flex flex-wrap gap-2">

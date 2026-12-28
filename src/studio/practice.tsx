@@ -1,4 +1,4 @@
-import {CustomConversation,Remix,Replay} from './workouts'
+import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -11,6 +11,7 @@ import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
+import {validScoredAttempt} from "./comparison"
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -422,7 +423,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
 }
 
 function Choice({ active, disabled, onClick, title, detail, extra, action }: { active: boolean; disabled: boolean; onClick: () => void; title: string; detail?: string; extra?: string; action?: ReactNode }) {
-  return <div className={`${selection(active)} flex min-w-0 flex-col`}>
+  return <div className={`flow-choice ${selection(active)} flex min-w-0 flex-col`}>
     <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="min-h-12 flex-1 cursor-pointer rounded-xl p-3 text-left disabled:cursor-not-allowed">
       <span className="block text-sm font-semibold leading-snug">{title}</span>
       {detail && <span className={`mt-1 block text-sm leading-snug ${active ? 'text-primary' : 'text-muted'}`}>{detail}</span>}
@@ -485,8 +486,8 @@ export function PracticePage({ track }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
-      <div><title>Train — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Train</h1><p className="mt-1.5 text-sm text-muted">{drills.length - 1} speaking exercises</p></div>
+    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
+      <div><title>Train — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Train</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
     </div>
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
@@ -502,7 +503,7 @@ export function PracticePage({ track }: { track: Track }) {
       {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
       {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div></>}
-    {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
+    {!connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
@@ -512,9 +513,9 @@ export function PracticePage({ track }: { track: Track }) {
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
-            <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios. Choose a mode, buyer and situation.</p>
+            <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
-            <details className="mt-4 rounded-xl border border-border p-3"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
+            <details className="mt-4 border-t border-border py-2"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
           </>}
           {flowStep===1&&<>
             <h2 className={`${h2} mt-4`}>Pick your buyer</h2>
@@ -536,9 +537,10 @@ export function PracticePage({ track }: { track: Track }) {
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
+      {!active&&!isFlow&&<div className="train-workout"><DailyWorkout sessions={workspace.sessions} recommended={recommend(workspace.sessions.find(item=>!item.config.benchmark && validScoredAttempt(item))).drill.id}/></div>}
       {!active&&isFlow&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
-    {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
+    {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{buyer.name}</p><p className="mt-0.5 truncate text-xs text-muted">{scenario.title}</p></div>
         <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>

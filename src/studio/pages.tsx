@@ -1,3 +1,4 @@
+import {Themes} from './themes'
 import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
@@ -31,8 +32,8 @@ export function ToolsPage() {
     })
   }
   return <>
-    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Every free tool with its allowance. When one runs out, mark it used and the hub points you to the next one." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
-    <section className={panel}>
+    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Mark a tool used up to see the next one." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
+    <section className={panel+" tools-next"}>
       <p className={`${eyebrow} flex items-center gap-2`}><Icon name="phone" /> Next up</p>
       <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight">{next ? next.name : 'Free minutes are used up'}</h2>
       {next ? <>
@@ -44,7 +45,7 @@ export function ToolsPage() {
     </section>
     <section className="mt-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>All free tools</h2><p className="text-sm text-muted">Allowances change — check each tool’s page</p></div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="tool-list grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {tools.map(item => <article className={`${panel} flex flex-col`} key={item.id}>
           <div className="flex items-start justify-between gap-2"><h3 className={h2}>{item.name}</h3><span className={badge}>{used(item) ? 'Used up' : 'Available'}</span></div>
           <p className="mt-2 text-sm font-medium">{item.allowance}</p>
@@ -160,13 +161,13 @@ export function TrackPage() {
     ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
   ]
   return <>
-    <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. Only real, evidence-backed assessments contribute to your scores." />
+    <PageTitle label="Progress" title="Track" description="Only assessed attempts count toward scores." />
     <ReadingLog/>
     <div className="space-y-5">
       <section className={panel+" next-practice"}>
         <p className={eyebrow}>Recommended next practice</p>
         <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Train: ${drill.name}` : 'Start with a Flow call'}</h2>
-        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Run a Flow call or a Train drill to start building your practice history.'}</p>
+        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
       </section>
       <DailyWorkout sessions={sessions} recommended={drill.id}/>
@@ -184,12 +185,12 @@ export function TrackPage() {
         <ol className="mt-4 grid grid-cols-7 gap-1.5">{sevenDays.map(item => <li key={item.key} className={`rounded-lg border p-1.5 text-center sm:p-3 ${item.sessions.length ? 'border-primary/40 bg-accent' : 'border-border bg-background'}`}><span className="block text-xs leading-tight text-muted">{item.label}</span><span className="mt-1 block text-sm font-semibold" aria-label={`${item.sessions.length} sessions`}>{item.sessions.length}</span></li>)}</ol>
       </section>
       <section className={panel}>
-        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Only observed skills are included. Different exercises and audio availability can affect which skills are scored.</p>
+        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Skills vary by exercise and available audio.</p>
         <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
       </section>
       <section className={panel}>
         <h2 className={h2}>Speaking benchmark</h2>
-        <p className="mt-1 text-sm text-muted">Repeat the same prompt weekly or monthly. Benchmarks are kept out of everyday skill averages.</p>
+        <p className="mt-1 text-sm text-muted">Repeat weekly or monthly. Benchmarks are separate from skill averages.</p>
         <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
         {latestBenchmark&&<p className="mt-3 text-sm">Latest benchmark: <strong>{latestBenchmark.score.overall?.toFixed(1)}/10</strong>{previousBenchmark? ` · Previous comparable: ${previousBenchmark.score.overall?.toFixed(1)}/10`:' · No comparable previous benchmark yet.'}</p>}
         {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
@@ -238,12 +239,13 @@ export function SettingsPage() {
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
+    <div className="settings-page mx-auto max-w-2xl"><Themes/>
     <DeviceCheck/>
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
-        <p className={eyebrow}>Gemini key</p>
+
         <h2 className={`${h2} mt-3`}>Your free Gemini key</h2>
-        <p className="mt-1 text-sm text-muted">Use your own free key from Google AI Studio. Saved on this device.</p>
+        <p className="mt-1 text-sm text-muted">Saved on this device.</p>
         {keySaved&&<div className="mt-4 flex flex-wrap items-center gap-3"><span className="text-sm">Key saved — ending in {getGeminiKey().slice(-4)}</span><button type="button" className={secondary} onClick={()=>{saveGeminiKey('');setKeySaved(false);setGeminiKey('');void connect()}}>Remove</button></div>}
         <form className="mt-4 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();saveGeminiKey(geminiKey.trim());setKeySaved(true);setGeminiKey('');void connect()}}>
           <input aria-label="Gemini API key" className={`${textField} min-w-0 flex-1`} type="password" autoComplete="off" spellCheck={false} placeholder="Paste Gemini API key" value={geminiKey} onChange={e=>setGeminiKey(e.target.value)} />
@@ -255,7 +257,7 @@ export function SettingsPage() {
       <section className={panel}>
         <p className={eyebrow}>Voice accent</p>
         <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Pick the accent the AI speaks with in every Train drill and Flow call.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Applies to Train and Flow.</p>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section>
       <section className={panel}>
@@ -268,7 +270,7 @@ export function SettingsPage() {
         <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
       </section>
       </fieldset>
-    </div>
+    </div></div>
   </>
 }
 

@@ -1,17 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap');
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
-  --color-background: hsl(60 14% 97%);
+  --font-sans: 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Times New Roman', Georgia, serif;
+  --color-background: #f7f6f2;
   --color-foreground: hsl(220 20% 8%);
-  --color-muted: hsl(220 9% 46%);
+  --color-muted: #59647a;
   --color-card: #fff;
-  --color-primary: hsl(228 94% 58%);
+  --color-primary: #19305b;
   --color-border: hsl(43 13% 90%);
   --color-input: hsl(43 13% 88%);
-  --color-accent: hsl(228 94% 96%);
+  --color-accent: #e6ebf3;
   --color-secondary: hsl(45 20% 94%);
 }
 
@@ -74,12 +73,6 @@
   .nexus-compose button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;padding-inline:9px}
   .nexus-compose button svg {flex-shrink:0}
   .nexus-compose button[type=submit] {flex-grow:1}
-  .next-practice {background:var(--color-primary);color:white;padding:22px;border-radius:24px}
-  .next-practice p {color:inherit}
-  .next-practice a {background:white;color:var(--color-primary)}
-  [aria-label="Selected exercise"] > div:first-child {padding:16px}
-  [aria-label="Selected exercise"] h2 {margin-top:8px}
-  [aria-label="Selected exercise"] > div:last-child {flex-direction:column-reverse;padding:16px}
   [aria-label="Exercise difficulty"] {gap:2px;padding:3px}
   [aria-label="Exercise difficulty"] button {padding-inline:1px;font-size:clamp(10px,3.2vw,13px)}
 }
@@ -93,4 +86,164 @@
 @media(max-width:400px){
   .train-heading button {padding-inline:12px;font-size:13px;gap:6px}
   .train-heading p {font-size:13px}
+}
+
+/* Matte studio palettes. Ink and filled actions have separate contrast needs. */
+:root {
+  color-scheme: light;
+  --navy: #19305b;
+  --hero: linear-gradient(119deg,#19305b,#13244a 49%,#0b1736);
+  --paper: #f7f6f2;
+}
+:root:is([data-theme=Black],[data-theme=Charcoal]) {
+  color-scheme: dark;
+  --color-background:#292a2c;
+  --color-card:#353639;
+  --color-foreground:#f7f6f2;
+  --color-muted:#bec2ca;
+  --color-primary:#c0d5f4;
+  --color-accent:#1a3055;
+  --color-border:#494a4e;
+  --color-input:#62646b;
+  --color-secondary:#414247;
+}
+:root[data-theme=Black] {
+  --color-background:#000;
+  --color-card:#121214;
+  --color-muted:#a4acba;
+  --color-accent:#172848;
+  --color-border:#28282b;
+  --color-input:#484850;
+  --color-secondary:#202125;
+}
+.bg-primary.text-white,.bg-foreground.text-background,.bg-foreground.text-white,
+[aria-pressed=true][class*="aria-pressed:bg-primary"] {background:var(--navy);color:white}
+:root:not([data-theme=Light]) :is(button,a).bg-primary.text-white {box-shadow:inset 0 0 0 1px #52698c}
+:is(button,a).bg-primary.text-white:hover {background:#254578}
+:root .font-display {font-weight:400;letter-spacing:-.035em}
+.studio-main h1 {font-size:clamp(36px,5vw,44px);line-height:1.12}
+.studio-header {background:var(--color-background);backdrop-filter:none;border:none}
+.studio-header nav {background:transparent;box-shadow:none}
+.studio-header .font-display {font:bold 22px Georgia,serif;letter-spacing:-1px}
+.studio-main .shadow-xs {box-shadow:none}
+.studio-main summary {cursor:pointer}
+.studio-main button,.studio-main a {touch-action:manipulation}
+.studio-main :is(button,a):focus-visible {outline-offset:1px}
+.studio-main :is(input,select,textarea) {accent-color:var(--color-primary)}
+.studio-main option {background:var(--color-card);color:var(--color-foreground)}
+.studio-main :is(section,article) > .text-lg.font-display {font-size:23px}
+.studio-main .train-heading button {
+  color:var(--color-primary);background:var(--color-accent);box-shadow:none;font-size:13px
+}
+[aria-label="Training shortcuts"] button {height:76px;gap:8px;font-size:14px}
+[aria-label="Training shortcuts"] button[aria-expanded=true] {background:var(--color-accent)}
+.drill-sheet,.next-practice,.result-hero,.tools-next {
+  background:var(--hero);color:#fff;border:0
+}
+.drill-sheet {border-radius:22px;padding:26px;min-width:0;align-self:start}
+.drill-label {color:#bfd0e9;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:600}
+summary.drill-label,.exercise-picker summary,.train-workout summary {display:flex;align-items:center;gap:12px;list-style:none}
+:is(summary.drill-label,.exercise-picker summary,.train-workout summary)::-webkit-details-marker {display:none}
+:is(summary.drill-label,.exercise-picker summary,.train-workout summary)::after {
+  content:"";width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);margin-left:auto;margin-right:4px;flex:none
+}
+.exercise-picker summary::after {margin-left:0}
+details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout summary)::after {transform:rotate(225deg)}
+.level-panel {color:var(--color-foreground);background:var(--color-card);border-radius:14px;padding:12px;margin:10px 0}
+.drill-sheet h2 {font-size:clamp(32px,5vw,42px);line-height:1.12;margin:6px 0}
+.drill-tag {font-size:15px;line-height:1.45;color:#dae3f1}
+.drill-sheet blockquote {margin:18px 0;padding-left:13px;border-left:2px solid #8299bf;font:italic 21px/1.28 Georgia,serif}
+.drill-sheet > button,.next-practice a,.tools-next a,.tools-next button,
+.drill-sheet > button:hover,.next-practice a:hover,.tools-next a:hover {
+  background:var(--paper)!important;color:#101b34!important;border:0;box-shadow:none!important
+}
+.drill-sheet > button {min-height:49px;border-radius:16px;font-size:16px}
+:is(.next-practice,.tools-next) .text-muted {color:#dbe5f3}
+.exercise-picker,.train-workout {margin-block:0!important}
+.exercise-picker {margin-top:16px!important;border-bottom:1px solid var(--color-border)}
+.exercise-picker[open] {padding-bottom:16px}
+.exercise-picker summary,.train-workout summary {min-height:56px;font-size:15px;font-weight:600}
+.exercise-picker svg,.train-workout svg {color:var(--color-primary)}
+.train-workout > details,.settings-page > details,[data-page=track] details:not(.result-card details) {
+  background:transparent;border:0;border-bottom:1px solid var(--color-border);border-radius:0;
+  padding:6px 0;margin:0
+}
+.train-workout > details {padding:0;border:0}
+.train-workout > details[open],.settings-page > details[open],[data-page=track] details[open] {padding-bottom:18px}
+[data-page=track] details > summary,.settings-page > details > summary {min-height:44px;align-content:center}
+.settings-page section,.tool-list article,[data-page=flow] .space-y-5 > section:not(.result-card) {
+  border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;padding:18px 0
+}
+.settings-page {margin-inline:0}
+.settings-page > details {border:0;margin:14px 0}
+.theme-picker {padding-bottom:20px;border-bottom:1px solid var(--color-border)}
+.theme-picker span {display:grid;justify-items:center;gap:8px;border-radius:14px;padding:10px 2px;cursor:pointer;border:1px solid var(--color-border);font-size:13px;font-weight:500}
+.theme-picker span::before {content:"";width:28px;height:28px;border:1px solid #838a99;border-radius:50%;background:#f7f6f2}
+.theme-picker [data-swatch=Black]::before {background:#000}
+.theme-picker [data-swatch=Charcoal]::before {background:#292a2c}
+.theme-picker [data-swatch=System]::before {background:linear-gradient(90deg,#f7f6f2 50%,#292a2c 50%)}
+.theme-picker input:checked + span {background:var(--color-accent);border-color:var(--color-primary);color:var(--color-primary)}
+.theme-picker input:focus-visible + span {outline:2px solid currentColor;outline-offset:2px}
+.notes-capture {background:var(--hero);color:white;border:0;border-radius:21px}
+.notes-capture textarea::placeholder,.notes-capture .text-muted {color:#c3d2e9}
+.notes-capture :is(input,select,.bg-card,.bg-background) {color:var(--color-foreground)}
+.notes-capture button[type=submit] {color:#13244a;background:var(--paper)}
+.notes-capture .nexus-compose button[type=button] {background:transparent;color:white;border-color:#6c80a1}
+[aria-label="Nexus sections"] button {font-weight:500}
+@media(max-width:767px){
+  .studio-main {padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .studio-header > div {min-height:72px;padding-inline:20px}
+  .studio-header nav[aria-label="Switch workspace"] a {font-size:12px;min-height:36px}
+  [aria-label="Studio mobile navigation"] {
+    bottom:calc(14px + env(safe-area-inset-bottom));left:10px;right:10px;background:var(--color-card);
+    border:1px solid var(--color-border);border-radius:26px;padding:5px 3px;backdrop-filter:none
+  }
+  [aria-label="Studio mobile navigation"] a {border-radius:20px}
+  [aria-label="Studio mobile navigation"] a[aria-current=page] {background:var(--color-accent)}
+  .practice-dock {bottom:calc(88px + env(safe-area-inset-bottom));background:var(--color-background)}
+  .studio-main .train-heading {margin-bottom:22px}
+  [aria-label="Training shortcuts"] {margin-bottom:22px}
+  .studio-main .drill-sheet {padding:17px 18px 18px}
+  .drill-sheet summary.drill-label {margin:-12px 0 -7px;font-size:11px}
+  .studio-main [aria-label="Selected exercise"] h2 {margin-top:6px}
+  .studio-main .level-panel {margin-inline:-8px}
+  .studio-main :is(input,textarea,button,summary) {scroll-margin-block:98px 145px}
+  .studio-main .tool-list {gap:0}
+  .notes-capture {padding:14px}
+  .nexus-compose > div {gap:4px}
+}
+@media(max-width:359px){
+  .studio-main,.studio-header > div {padding-inline:12px}
+  [aria-label="Studio mobile navigation"] a {font-size:10px}
+  .nexus-compose button {font-size:12px}
+}
+[data-page=track] .workout-icon {display:none}
+.shelf-info {background:var(--hero);color:#fff;border:0;padding:22px}
+.shelf-info .text-muted {color:#dae3f1}
+[data-page=tools] h1 {font-size:clamp(28px,5vw,40px)}
+@media(max-width:767px){
+  .studio-main .next-practice a {padding-inline:11px;font-size:13px}
+  .studio-main .settings-page {margin-top:8px}
+}
+
+/* Keep lists flat. Only selected actions and the recommendation need emphasis. */
+[data-page=track] > .space-y-5 > section:not(.next-practice) {
+  background:transparent;border:0;border-bottom:1px solid var(--color-border);
+  border-radius:0;margin:0;padding:22px 0
+}
+[data-page=track] dl > div, [data-page=track] ol.grid-cols-7 > li {
+  border:0;background:transparent;padding:6px 0
+}
+[data-page=flow] .flow-choice {background:transparent;border:0;border-bottom:1px solid var(--color-border);border-radius:0}
+[data-page=flow] .flow-choice:has(> button[aria-pressed=true]) {background:var(--hero);border-radius:16px;color:white}
+[data-page=flow] .flow-choice > button[aria-pressed=true] span:not(:first-child) {color:#dae3f1}
+.notes-capture textarea[readonly] {background:var(--color-card);color:var(--color-foreground)}
+.notes-capture .nexus-compose button[type=button]:hover {background:#ffffff15}
+.notes-capture a,.notes-capture .text-primary {color:#c5d9fa}
+[data-page=notes] .nexus-compose textarea {caret-color:white}
+@media(min-width:768px) {
+  .studio-main .train-heading, [data-page=settings] > div:first-child {margin-bottom:24px}
+  .studio-main [aria-label="Choose a skill"] button {border:0;background:transparent}
+  .studio-main [aria-label="Choose a skill"] button:is(:hover,[aria-pressed=true]) {background:var(--color-accent)}
 }
