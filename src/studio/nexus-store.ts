@@ -4,8 +4,8 @@ export const PAGE_TITLE_LIMIT = 300
 export const PAGE_DESCRIPTION_LIMIT = 1_000
 export const PAGE_ARTICLE_LIMIT = 30_000
 export type PageSnapshot = { title: string; description: string; articleText: string; fetchedAt: number }
-export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; legacyCategory?: string; pageSnapshot?: PageSnapshot }
-export type MemoryEdge = { id: string; a: string; b: string; manual: boolean }
+export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; legacyCategory?: string; pageSnapshot?: PageSnapshot; remindAt?: number }
+export type MemoryEdge = { id: string; a: string; b: string; manual: boolean; dismissed?: boolean }
 export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
 const STORE_ITEMS = 'items', STORE_EDGES = 'edges', STORE_META = 'meta'
@@ -190,6 +190,7 @@ export function parseImport(json: string): NexusData {
     if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id)
       || (item.kind !== 'note' && item.kind !== 'link' && item.kind !== 'bookmark')
       || typeof item.title !== 'string' || typeof item.body !== 'string'
+      || (item.remindAt !== undefined && (!Number.isSafeInteger(item.remindAt) || item.remindAt<1 || item.remindAt>8640000000000000))
       || !Number.isFinite(item.createdAt) || !Number.isFinite(item.updatedAt)
       || (item.url !== undefined && (typeof item.url !== 'string' || !normalizeUrl(item.url)))
       || (item.legacyCategory !== undefined && typeof item.legacyCategory !== 'string')
@@ -206,7 +207,7 @@ export function parseImport(json: string): NexusData {
     const edge = entry as Partial<MemoryEdge> | null
     if (!edge || typeof edge.id !== 'string' || !edge.id || edgeIds.has(edge.id)
       || typeof edge.a !== 'string' || typeof edge.b !== 'string' || edge.a === edge.b
-      || !ids.has(edge.a) || !ids.has(edge.b) || typeof edge.manual !== 'boolean') {
+      || !ids.has(edge.a) || !ids.has(edge.b) || (edge.dismissed !== undefined && typeof edge.dismissed !== 'boolean') || typeof edge.manual !== 'boolean') {
       throw new Error('Backup contains an invalid or duplicate connection.')
     }
     edgeIds.add(edge.id)
@@ -219,7 +220,7 @@ function sameMemory(a: MemoryItem, b: MemoryItem) {
   const one = a.pageSnapshot
   const two = b.pageSnapshot
   const samePage = !one || !two || (one.title === two.title && one.description === two.description && one.articleText === two.articleText)
-  return samePage && a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
+  return samePage && a.remindAt===b.remindAt && a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
     && a.legacyCategory === b.legacyCategory && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
 }
 

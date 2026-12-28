@@ -17,3 +17,7 @@ PR 1 merged as 0e9190e. Verified both home targets on production. Cloudflare red
 ## Voice queue
 
 Verified 40d173a offline deep links and search on production. Replaced single pending slot with ID-keyed records while keeping legacy reads. Transcribed originals remain available for 14 days unless discarded. Active and startup cleanup, no audio in JSON. Local build, 50 tests, fake-microphone two-recording offline reload, download and selective deletion passed. Closed browsers cannot run scheduled cleanup.
+
+## Add Nexus reminders, draft recovery, duplicate suggestions and searchable connections
+
+Verified 4488488 on production with simulated audio. Current build, 52 tests, browser draft recovery, graph dismissal, duplicates, calendar controls, JSON restore into a fresh context and search passed locally. English synonyms are limited to a local dictionary. Calendar export is available for closed-app reminders. No automatic removal of duplicates.

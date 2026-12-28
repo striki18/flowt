@@ -15,7 +15,7 @@ const searchSource = await fs.readFile(new URL('../src/studio/nexus-search.ts', 
 const searchCompiled = ts.transpileModule(searchSource, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { indexMemories } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
+const { indexMemories, duplicateOf } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
 
 test('recognizes safe link schemes and rejects executable URLs', () => {
   assert.equal(normalizeUrl('https://example.com/article'), 'https://example.com/article')
@@ -121,4 +121,26 @@ test('searches stored page titles, descriptions and article text with existing m
   assert.deepEqual(search('measur valley'), [link])
   assert.deepEqual(new Set(search('glaci retreat')), new Set([link, note, bookmark]))
   assert.equal(search('glaci retreat').at(-1), link)
+})
+
+test('offline concepts and non-destructive duplicate suggestions',()=>{
+  const note=makeMemory('note','Discuss salary negotiation with the recruiter')
+  const direct=makeMemory('note','Compensation')
+  assert.deepEqual(indexMemories([note,direct])('compensation'),[direct,note])
+  assert.equal(duplicateOf(note.body,null,[note]).exact,true)
+  assert.equal(duplicateOf(note.body+' tomorrow',null,[note]).exact,false)
+  assert.equal(duplicateOf('unrelated',null,[note]),undefined)
+})
+
+test('local reminder dates, calendar escaping and backup recovery',async()=>{
+ const src=await fs.readFile(new URL('../src/studio/nexus-reminders.ts',import.meta.url),'utf8')
+ const {reminderTime,calendarFile}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'))
+ const now=new Date(2026,11,28,16)
+ assert.equal(reminderTime('Remind me tomorrow morning',now),+new Date(2026,11,29,9))
+ assert.equal(reminderTime('Remind me about this article next Friday at 3 pm',now),+new Date(2027,0,1,15))
+ assert.equal(reminderTime('Review this negotiation technique in three days',now),+new Date(2026,11,31,9))
+ assert.equal(reminderTime('tomorrow at 27:00',now),undefined)
+ const item={...makeMemory('note','testing'),remindAt:+now}
+ assert.equal(parseImport(exportNexus({items:[item],edges:[]})).items[0].remindAt,+now)
+ assert(!calendarFile('Example\\nEND:VEVENT',+now).includes('Example\\nEND:VEVENT'))
 })
