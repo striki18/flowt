@@ -20,8 +20,8 @@ async function run() {
       await new Promise(resolve => setTimeout(resolve, 250))
     }
     const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
-    browser = await chromium.launch({ executablePath })
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    browser = await chromium.launch({ executablePath, args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] })
+    const context = await browser.newContext({ permissions:['microphone'], viewport: { width: 390, height: 844 } })
     context.setDefaultTimeout(15000)
     const url = process.env.FLOWT_ORIGIN || origin
     await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort())
@@ -49,13 +49,17 @@ async function run() {
         const audio = new Blob(['voice'], {type:'audio/webm'})
         const save = (id, age=0) => voice.storePendingVoice({id, audio, createdAt:Date.now()-age})
         await save('old', voice.VOICE_TTL)
-        const expired = await voice.readPendingVoice()
+        const expired = (await voice.listVoice())[0]
         await save('next')
-        const rejected = await save('collision').then(()=>false,()=>true)
+        await save('second')
+        const rejected = await save('next').then(()=>false,()=>true)
         await voice.clearPendingVoice('old')
-        const next = await voice.readPendingVoice()
+        const next = (await voice.listVoice()).find(r=>r.id==='next')
+        await voice.markTranscribed('second')
+        if (!(await voice.listVoice()).some(r=>r.id==='second' && r.transcribed)) throw Error('Missing archive')
+        await voice.clearPendingVoice('second')
         await voice.clearPendingVoice('next')
-        return [expired, rejected, next.id, await next.audio.text(), await voice.readPendingVoice()]
+        return [expired, rejected, next.id, await next.audio.text(), (await voice.listVoice())[0]]
       }, code)
       assert.deepEqual(results, [undefined, true, 'next', 'voice', undefined])
       console.log('Audio expiry, overwrite prevention and stale cleanup passed')
@@ -74,6 +78,26 @@ async function run() {
     await page.goto(url+'/studio/notes')
     await page.getByLabel('Search all memories').fill('cedar')
     await page.getByRole('button',{name:/Offline cedar/}).first().waitFor()
+    const button = name => page.getByRole('button',{name,exact:true})
+    for (let i=0;i<2;i++){
+      await button('Speak').click()
+      await button('Stop recording').waitFor()
+      await page.waitForTimeout(1200)
+      await button('Stop recording').click()
+      await button('Download audio').nth(i).waitFor()
+    }
+    await page.reload()
+    await button('Download audio').nth(1).waitFor()
+    const download = page.waitForEvent('download')
+    await button('Download audio').first().click()
+    assert(require('node:fs').statSync(await (await download).path()).size>0)
+    page.once('dialog',d=>d.accept())
+    await button('Discard audio').first().click()
+    await button('Discard audio').nth(1).waitFor({state:'detached'})
+    await page.reload()
+    await button('Download audio').first().waitFor()
+    assert.equal(await button('Download audio').count(),1)
+    console.log('Two offline recordings, restart, download and selective removal passed')
     console.log('Offline reopen and search passed')
   } finally { await browser?.close(); server.kill() }
 }

@@ -13,3 +13,7 @@ Pending production verification, physical Android and live Gemini. Further work 
 ## Production follow-up
 
 PR 1 merged as 0e9190e. Verified both home targets on production. Cloudflare redirects /index.html to / with HTTP 307 and offline deep links failed. Cache / directly. Pending voice cleanup now compares IDs in one IndexedDB transaction to avoid stale deletion. Build, 50 tests and local Chromium checks passed including expiry and stale cleanup. Repeat the isolated FLOWT_ORIGIN browser-offline check on each deployment.
+
+## Voice queue
+
+Verified 40d173a offline deep links and search on production. Replaced single pending slot with ID-keyed records while keeping legacy reads. Transcribed originals remain available for 14 days unless discarded. Active and startup cleanup, no audio in JSON. Local build, 50 tests, fake-microphone two-recording offline reload, download and selective deletion passed. Closed browsers cannot run scheduled cleanup.

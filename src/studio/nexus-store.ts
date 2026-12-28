@@ -276,3 +276,15 @@ export async function mergeImport(db: IDBDatabase, imported: NexusData) {
   })
   return { added, copies, pagesRestored }
 }
+
+// A retry must never overwrite an already saved or subsequently edited transcript.
+export async function insertTranscript(db: IDBDatabase, item: MemoryItem) {
+  const tx = db.transaction(STORE_ITEMS, 'readwrite')
+  const store = tx.objectStore(STORE_ITEMS)
+  let result = item
+  await readThenWrite(tx, store.get(item.id), existing => {
+    if (existing) result = existing
+    else store.add(item)
+  })
+  return result
+}

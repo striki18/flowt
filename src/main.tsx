@@ -15,3 +15,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(error => console.warn('Offline setup failed', error))
   })
 }
+
+// Expire recordings even if the user opens only Practice.
+import { listVoice } from './studio/nexus-voice'
+function expireVoice() { void listVoice().catch(() => console.warn('Nexus audio cleanup unavailable')) }
+expireVoice()
+window.addEventListener('pageshow', expireVoice)
+window.setInterval(expireVoice, 60_000)
