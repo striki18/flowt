@@ -139,6 +139,43 @@ async function run() {
     await restored.getByText(/3 memories restored/).waitFor()
     await restored.getByLabel('Search all memories').fill('compensation')
     await restored.getByRole('button',{name:/Salary negotiation/}).first().waitFor()
+    if (!process.env.FLOWT_ORIGIN || process.env.TEST_DRIVE) {
+      await fresh.route('https://accounts.google.com/gsi/client',route=>route.fulfill({
+        contentType:'application/javascript',
+        body:"window.google={accounts:{oauth2:{initTokenClient(c){if(c.scope!=='https://www.googleapis.com/auth/drive.appdata'||c.include_granted_scopes)throw Error('Scope');return {requestAccessToken(){c.callback({access_token:'test-grant',expires_in:3600})}}},revoke(t,cb){cb()}}}}"
+      }))
+      let saved
+      await fresh.route('https://www.googleapis.com/**',async route=>{
+        const request=route.request()
+        assert.equal(request.headers().authorization,'Bearer test-grant')
+        if(request.method()==='POST'){
+          const type=request.headers()['content-type']
+          assert(type.startsWith('multipart/related; boundary='))
+          const parts=request.postData().split('--'+type.split('boundary=')[1])
+          assert(parts[1].includes('appDataFolder'))
+          saved=JSON.parse(parts[2].split('\r\n\r\n')[1])
+          assert.equal(saved.items.length,3)
+          assert(!JSON.stringify(saved).includes('test-grant'))
+          return route.fulfill({json:{id:'example'}})
+        }
+        return route.fulfill({json:request.url().includes('alt=media')?saved:{files:[{id:'example',size:'1234',createdTime:new Date().toISOString()}]}})
+      })
+      const hit=name=>restored.getByRole('button',{name,exact:true}).click()
+      await hit('Import / export')
+      await restored.getByText('Google Drive backup',{exact:true}).click()
+      await restored.getByLabel('Google OAuth web client ID').fill('test.apps.googleusercontent.com')
+      await hit('Load Google sign-in')
+      await hit('Connect Drive')
+      await hit('Back up now')
+      await restored.getByText(/New backup saved/).waitFor()
+      await hit('Find backups')
+      restored.once('dialog',dialog=>dialog.accept())
+      await hit('Restore backup')
+      await restored.getByText(/Restored 0 memories/).waitFor()
+      await hit('Disconnect')
+      await restored.getByText(/Drive disconnected/).waitFor()
+      console.log('Simulated Drive app-data grant, upload, idempotent restore and disconnect passed')
+    }
     await fresh.close()
     console.log('Draft, reminder, duplicates, graph dismissal, JSON restore and related-word search passed')
     console.log('Offline reopen and search passed')

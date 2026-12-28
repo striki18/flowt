@@ -1,3 +1,4 @@
+import { DriveBackup } from './nexus-drive'
 import { calendarFile, reminderTime } from './nexus-reminders'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useBlocker } from 'react-router'
@@ -465,6 +466,7 @@ export function NotesPage() {
       <p className="text-sm text-muted">Everything is stored locally on this device. Backups include saved memories. Export one before clearing browser data. Import Nexus or original Notes backups, or browser-exported HTML bookmarks.</p>
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
+    <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
     {view==='graph'?<section className="space-y-4">
       <h2 className="font-display text-2xl">Connections</h2>
       <input aria-label="Find a graph memory" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a memory to explore" className="w-full rounded-xl border border-border bg-card p-3"/>

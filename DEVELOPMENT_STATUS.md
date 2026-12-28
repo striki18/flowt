@@ -21,3 +21,7 @@ Verified 40d173a offline deep links and search on production. Replaced single pe
 ## Add Nexus reminders, draft recovery, duplicate suggestions and searchable connections
 
 Verified 4488488 on production with simulated audio. Current build, 52 tests, browser draft recovery, graph dismissal, duplicates, calendar controls, JSON restore into a fresh context and search passed locally. English synonyms are limited to a local dictionary. Calendar export is available for closed-app reminders. No automatic removal of duplicates.
+
+## Add optional Drive app-data backups and conflict-safe recovery
+
+63b2a41 verified live on mobile Chromium with offline capture, graph, reminders and restore. Drive grant, upload, list, repeat restore and disconnect passed with simulated Google services. All 52 tests, build and three browser suites passed. Enable Drive API and create a Web OAuth client with authorized JS origin https://flowt.vasnt1808.workers.dev then configure public VITE_GOOGLE_CLIENT_ID at build time or enter the client ID in Import / export. Never configure a client secret. Automatic snapshots require an active authorized Notes session and are opt-in. Real OAuth unverified.
