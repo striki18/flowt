@@ -19,7 +19,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 // Expire recordings even if the user opens only Practice.
 import { listVoice } from './studio/nexus-voice'
 import {readSolo} from './studio/practice-local'
-function expireVoice() { void readSolo().catch(()=>console.warn('Solo cleanup unavailable')); void listVoice().catch(() => console.warn('Nexus audio cleanup unavailable')) }
+import {readPending} from './studio/practice-drafts'
+function expireVoice() {
+  void Promise.all([readSolo(), listVoice(), readPending('flow'), readPending('train')])
+    .catch(()=>console.warn('Local audio cleanup incomplete. Will retry.'))
+}
 expireVoice()
 window.addEventListener('pageshow', expireVoice)
 window.setInterval(expireVoice, 60_000)

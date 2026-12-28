@@ -1,6 +1,6 @@
 import type { SessionConfig, Track, Turn, VoiceActivity } from './services'
 
-export type PendingSave = { id:string; config:SessionConfig; duration:number; turns:Turn[]; audio?:Blob; activity?:VoiceActivity }
+export type PendingSave = { id:string; config:SessionConfig; duration:number; turns:Turn[]; audio?:Blob; recordedAt?:number; audioExpired?:boolean; activity?:VoiceActivity }
 const database='flowt-practice-drafts-v1'
 const store='pending'
 function open():Promise<IDBDatabase>{
@@ -24,10 +24,20 @@ async function transaction<T>(mode:IDBTransactionMode,perform:(s:IDBObjectStore,
     perform(tx.objectStore(store),v=>{value=v})
   })}finally{db.close()}
 }
+// Legacy blobs have no creation timestamp. Start their retention clock
+// on first migration rather than discarding a recoverable attempt.
+export function expireDraftAudio(row:PendingSave, now=Date.now()){
+  if(!row.audio)return false
+  if(row.recordedAt===undefined){row.recordedAt=now;return true}
+  if(now-row.recordedAt<14*86400000)return false
+  delete row.audio
+  row.audioExpired=true
+  return true
+}
 export function readPending(track:Track){
-  return transaction<PendingSave|undefined>('readonly',(s,done)=>{
+  return transaction<PendingSave|undefined>('readwrite',(s,done)=>{
     const req=s.get(track)
-    req.onsuccess=()=>{const data=req.result as PendingSave|undefined;done(data?.config?.track===track&&typeof data.id==='string'&&Array.isArray(data.turns)?data:undefined)}
+    req.onsuccess=()=>{const data=req.result as PendingSave|undefined;if(data&&expireDraftAudio(data))s.put(data,track);done(data?.config?.track===track&&typeof data.id==='string'&&Array.isArray(data.turns)?data:undefined)}
   })
 }
 export function putPending(data:PendingSave){
@@ -36,6 +46,7 @@ export function putPending(data:PendingSave){
     existing.onsuccess=()=>{
       // A second tab must not silently overwrite a different unsaved recording.
       if(existing.result?.id&&existing.result.id!==data.id){s.transaction.abort();return}
+      expireDraftAudio(data)
       s.put(data,data.config.track).onsuccess=()=>done(undefined)
     }
   })

@@ -8,7 +8,7 @@ import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
-import { readPending, putPending, removePending, type PendingSave } from './practice-drafts'
+import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
@@ -163,7 +163,7 @@ function usePractice(track:Track) {
       if(!alive||!draft||phase.current)return
       pendingSave.current=draft;sessionId.current=draft.id;transcript.current=draft.turns;setTurns(draft.turns);durableDraft.current=true;setDraftOnDevice(true)
       phase.current='save_failed';setRun({config:draft.config,status:'save_failed',duration:draft.duration})
-      setMessage('Recovered an unsaved practice from this device. Retry to save the original attempt.')
+      setMessage(draft.audioExpired?'Recovered an unsaved practice. The recording expired. Retry to save the transcript.':'Recovered an unsaved practice from this device. Retry to save the original attempt.')
     }).catch(()=>{}).finally(()=>{if(alive)setRecovering(false)})
     return()=>{alive=false;pending.current++;cleanup();if(!pendingSave.current)abandon()}
   },[track])
@@ -314,6 +314,7 @@ function usePractice(track:Track) {
     saveFor.current=request
     phase.current='finishing';setRun(old=>old?{...old,status:'finishing',duration:data.duration}:old)
     try{
+      expireDraftAudio(data)
       const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity)
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
@@ -341,7 +342,7 @@ function usePractice(track:Track) {
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
-    const data:PendingSave={id,config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity}
+    const data:PendingSave={id,recordedAt:Date.now(),config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity}
     pendingSave.current=data
     // Keep the audio Blob and transcript together until the server acknowledges
     // this exact session. Reloading after a failed save can now recover it.

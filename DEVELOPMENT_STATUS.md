@@ -53,3 +53,7 @@ Verified 1b74444 playbook and Nexus round trip using production assets and simul
 ## Add opt-in custom conversation rehearsals and wait for solo storage
 
 78f1fc5 passed full deployed mobile, desktop, PDF, workout, voice and playback fixtures. Supabase flowt-api v16 matches local source and production workspace returned HTTP 200. Added custom pressure roleplay with explicit shared-workspace notice and scenario-aware repeat checks. 56 tests, production build and local Playwright suites passed after fixing a solo playback storage race. No live Gemini audio conversation or physical phone validation yet.
+
+## Expire pending Practice audio without dropping unsaved transcripts
+
+fb2c6db verified against production with isolated mobile and desktop browser contexts. Pending coached recordings now expire after 14 days, including before upload retries. Existing drafts without timestamps start at first migration. Typecheck, build, 57 tests and all three Playwright suites passed locally. Remaining validation includes real Gemini, configured Google OAuth and physical Android. More work remains on unprompted transfer, vocabulary tracking, full history recovery, server manual audio deletion, and long-term mastery evidence.

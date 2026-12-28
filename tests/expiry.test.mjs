@@ -29,3 +29,16 @@ test('scheduled audio expiry authenticates, applies 14 days, retries failed file
   assert.deepEqual(calls,['expired'])
   assert.deepEqual(storage,['w/expired/mic.webm','w/failed/mic.webm'])
 })
+
+test('practice draft keeps transcript and removes audio at 14 days, including legacy migration',async()=>{
+ const source=await fs.readFile('src/studio/practice-drafts.ts','utf8')
+ const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+ const {expireDraftAudio}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+ const row={turns:[{text:'retained'}],audio:new Blob(['original'])}
+ assert(expireDraftAudio(row,100))
+ assert.equal(row.recordedAt,100)
+ assert.equal(expireDraftAudio(row,99+14*86400000),false)
+ assert(expireDraftAudio(row,100+14*86400000))
+ assert.equal(row.audio,undefined)
+ assert.equal(row.turns[0].text,'retained')
+})
