@@ -1,0 +1,124 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import ts from 'typescript'
+
+// Compile the browser-independent Nexus domain helpers as a standalone module.
+const source = await fs.readFile(new URL('../src/studio/nexus-store.ts', import.meta.url), 'utf8')
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const { makeMemory, normalizeUrl, topicsFor, related, parseImport, parseLegacyNotes, exportNexus } =
+  await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
+
+const searchSource = await fs.readFile(new URL('../src/studio/nexus-search.ts', import.meta.url), 'utf8')
+const searchCompiled = ts.transpileModule(searchSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const { indexMemories } = await import('data:text/javascript;base64,' + Buffer.from(searchCompiled).toString('base64'))
+
+test('recognizes safe link schemes and rejects executable URLs', () => {
+  assert.equal(normalizeUrl('https://example.com/article'), 'https://example.com/article')
+  assert.equal(normalizeUrl('javascript:alert(1)'), null)
+  assert.equal(normalizeUrl('file:///secret'), null)
+})
+
+test('indexes contents and associates related memories without external AI', () => {
+  const one = makeMemory('note', 'SaaS pricing models and annual SaaS subscription strategy')
+  const two = makeMemory('bookmark', 'Subscription pricing strategy compared with annual plans', 'SaaS subscription', 'https://example.com')
+  const three = makeMemory('note', 'A completely unrelated story about cycling and cycling trails')
+  assert.ok(topicsFor(one).includes('pricing'))
+  assert.deepEqual(related(one, [two, three]).map(r => r.item.id), [two.id])
+})
+
+test('round trips a Nexus backup and rejects corrupted backups', () => {
+  const item = makeMemory('note', 'Keep this safe', 'Remember')
+  const source = { items: [item], edges: [] }
+  const restored = parseImport(exportNexus(source))
+  assert.equal(restored.items[0].id, item.id)
+  assert.equal(restored.items[0].body, 'Keep this safe')
+  assert.throws(() => parseImport('{"items":[]}'), /not a Nexus backup/)
+})
+
+test('preserves original note fields and rejects an incomplete legacy migration', () => {
+  const original = { id: 'legacy', title: '', body: 'Original text\n', category: 'Ideas', updatedAt: 0 }
+  const [migrated] = parseLegacyNotes(JSON.stringify([original]))
+  assert.deepEqual(migrated, {
+    id: 'legacy', kind: 'note', title: '', body: 'Original text\n',
+    legacyCategory: 'Ideas', createdAt: 0, updatedAt: 0, topics: ['original', 'text'],
+  })
+  assert.throws(() => parseLegacyNotes(JSON.stringify([original, original])), /duplicate/)
+  assert.throws(() => parseLegacyNotes('{}'), /invalid/)
+})
+
+test('rejects invalid backup entries instead of silently restoring a subset', () => {
+  const one = makeMemory('note', 'First note')
+  const backup = { items: [one], edges: [{ id: 'dangling', a: one.id, b: 'absent', manual: true }] }
+  assert.throws(() => parseImport(exportNexus(backup)), /invalid or duplicate connection/)
+  assert.throws(() => parseImport(exportNexus({ ...backup, items: [one, one] })), /duplicate memory/)
+})
+
+test('preserves fields and connections in a full backup and restores large exports', () => {
+  const items = Array.from({ length: 10_001 }, (_, index) => ({
+    ...makeMemory('note', 'Backup content'), id: String(index), legacyCategory: 'Train',
+  }))
+  const data = { items, edges: [{ id: 'link', a: '0', b: '10000', manual: true }] }
+  assert.deepEqual(parseImport(exportNexus(data)), data)
+})
+
+test('searches notes, links and bookmarks together across fields and in any word order', () => {
+  const note = makeMemory('note', 'Annual plans', 'Pricing research')
+  const link = makeMemory('link', '', 'Reference', 'https://example.com/annual-pricing')
+  const bookmark = makeMemory('bookmark', '', 'Annual subscription pricing', 'https://example.com/guide')
+  const unrelated = makeMemory('note', 'Annual plans for a trip')
+  const search = indexMemories([note, link, bookmark, unrelated])
+  assert.deepEqual(search('PRIC annu'), [bookmark, note, link])
+  assert.deepEqual(search('annu pric'), search('pric annu'))
+  assert.deepEqual(search('annual missing'), [])
+  assert.deepEqual(search('---'), [])
+})
+
+test('ranks exact title terms above title prefixes, body matches and word interiors', () => {
+  const body = makeMemory('note', 'Pricing pricing pricing', 'Market research')
+  const prefix = makeMemory('note', '', 'Pricings')
+  const title = makeMemory('note', '', 'Pricing')
+  const interior = makeMemory('note', '', 'Repricing')
+  const older = { ...title, id: 'older', updatedAt: title.updatedAt - 1 }
+  const search = indexMemories([body, older, prefix, interior, title])
+  assert.deepEqual(search('pricing'), [title, older, prefix, body, interior])
+  assert.deepEqual(search('pricing pricing'), search('pricing'))
+})
+
+test('finds local metadata, accented text, encoded URLs and non-Latin text', () => {
+  const note = { ...makeMemory('note', 'मराठी भाषा', 'Café'), legacyCategory: 'Ideas', topics: ['Reference'] }
+  const link = makeMemory('link', '', 'Guide', 'https://example.com/caf%C3%A9')
+  const search = indexMemories([link, note])
+  assert.deepEqual(search('cafe'), [note, link])
+  assert.deepEqual(search('caf%C3%A9'), [note, link])
+  assert.deepEqual(search('ideas refer'), [note])
+  assert.deepEqual(search('मराठी'), [note])
+})
+
+test('round trips optional page snapshots and rejects malformed saved page text', () => {
+  const link = makeMemory('link', 'My private notes', 'My link', 'https://example.com')
+  const snapshot = { title: 'Page title', description: 'Page description', articleText: 'Article text', fetchedAt: 1000 }
+  const data = { items: [{ ...link, pageSnapshot: snapshot }], edges: [] }
+  assert.deepEqual(parseImport(exportNexus(data)), data)
+  assert.deepEqual(parseImport(exportNexus({ items: [link], edges: [] })).items, [link])
+  const oversized = { ...snapshot, articleText: 'x'.repeat(30_001) }
+  assert.throws(() => parseImport(exportNexus({ items: [{ ...link, pageSnapshot: oversized }], edges: [] })), /invalid saved page text/)
+  assert.throws(() => parseImport(exportNexus({ items: [{ ...link, pageSnapshot: null }], edges: [] })), /invalid saved page text/)
+})
+
+test('searches stored page titles, descriptions and article text with existing memories', () => {
+  const link = {
+    ...makeMemory('link', 'My notes', 'Saved website', 'https://example.com'),
+    pageSnapshot: { title: 'Glacier Science', description: 'Measuring ice', articleText: 'Retreat affects the valley', fetchedAt: 1000 },
+  }
+  const note = makeMemory('note', '', 'Glacier retreat')
+  const bookmark = makeMemory('bookmark', '', 'Glacier retreat readings', 'https://example.com/reading')
+  const search = indexMemories([link, note, bookmark])
+  assert.deepEqual(search('measur valley'), [link])
+  assert.deepEqual(new Set(search('glaci retreat')), new Set([link, note, bookmark]))
+  assert.equal(search('glaci retreat').at(-1), link)
+})

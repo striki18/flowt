@@ -1,0 +1,11 @@
+# Flowt development status
+
+## 2026-12-28 | Nexus release candidate
+
+The empty notes commit 54620e7 has the same tree as f72c807. The voice scenarios branch is included. PR 1 adds local Nexus and mobile workspace switching. Cloudflare Workers Builds runs the Git integration. Preview failed because Wrangler required previews configuration. Check the main deployment separately.
+
+Windows build now uses URL separators for shell files. Only versioned shell assets ignore Vary when matching the precache. User data and remote API responses stay outside that cache.
+
+Passed npm test (50), npm run build (includes typecheck), and the browser-voice-smoke, browser-nexus-links-smoke and browser-offline CJS tests under tests/ using Playwright. Voice uses fixtures. The offline test runs against a local preview or FLOWT_ORIGIN without a trailing slash, using an isolated browser context.
+
+Pending production verification, physical Android and live Gemini. Further work includes voice retention and recovery validation, semantic retrieval, duplicates, graph, reminders, Drive recovery, local Practice history, assessment and retention transfer tests. Preserve existing IndexedDB and loginless access.

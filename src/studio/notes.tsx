@@ -1,87 +1,417 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { button, eyebrow, Icon, panel, secondary } from './layout'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useBlocker } from 'react-router'
 import { cloud, getGeminiKey } from './services'
+import { Icon } from './layout'
+import { indexMemories } from './nexus-search'
+import { fetchPageSnapshot } from './nexus-link-extraction'
+import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, updateMemory, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
-type Category = 'General' | 'Train' | 'Flow' | 'Ideas'
-type Note = { id: string; category: Category; title: string; body: string; updatedAt: number }
-const categories: Category[] = ['General','Train','Flow','Ideas']
-const storageKey = 'flowt.notes.v1'
-function readNotes(): Note[] {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    return Array.isArray(value) ? value.filter((n:Note)=>n && typeof n.id==='string' && categories.includes(n.category) && typeof n.body==='string' && typeof n.title==='string' && typeof n.updatedAt==='number').slice(0,500) : []
-  } catch { return [] }
+import { readPendingVoice, storePendingVoice, clearPendingVoice, type PendingVoice } from './nexus-voice'
+
+type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph'
+const empty: NexusData = { items: [], edges: [] }
+const tabs: { id: View; label: string }[] = [{id:'home',label:'Home'},{id:'notes',label:'Notes'},{id:'links',label:'Links'},{id:'bookmarks',label:'Bookmarks'},{id:'graph',label:'Graph'}]
+const quiet = 'rounded-xl border border-border bg-card px-3 py-2 text-sm transition hover:bg-background disabled:opacity-40'
+const action = 'rounded-xl bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-40'
+function download(name: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
+const displayDate = (t: number) => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'})
+function titleFor(item: MemoryItem) { return item.title || item.body.slice(0, 72) || item.url || 'Untitled' }
 export function NotesPage() {
-  const [notes,setNotes]=useState<Note[]>(readNotes)
-  const [selected,setSelected]=useState<string|null>(null)
-  const [category,setCategory]=useState<Category>('General')
-  const [status,setStatus]=useState('Voice is ready. Tap the microphone to dictate.')
-  const [recording,setRecording]=useState(false)
-  const [busy,setBusy]=useState(false)
-  const recorder=useRef<MediaRecorder|null>(null)
-  const stream=useRef<MediaStream|null>(null)
-  const pendingAudio=useRef<Blob|null>(null)
-  const active=notes.find(n=>n.id===selected)
-  useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(notes))}catch{setStatus('Storage is unavailable. Keep this page open until you can copy your notes.')}},[notes])
-  useEffect(()=>()=>{if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop())},[])
-  function update(id:string,change:Partial<Note>) {
-    setNotes(old=>old.map(n=>n.id===id?{...n,...change,updatedAt:Date.now()}:n))
+  const [data, setData] = useState<NexusData>(empty)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [view, setView] = useState<View>('home')
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [capture, setCapture] = useState('')
+  const [linkInput, setLinkInput] = useState('')
+  const [showLink, setShowLink] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null)
+  const [status, setStatus] = useState('')
+  const [pageStatus, setPageStatus] = useState<{ id: string; text: string; pending: boolean }>()
+  const pageRequest = useRef<AbortController | null>(null)
+  const [edgeTarget, setEdgeTarget] = useState('')
+  const db = useRef<IDBDatabase | null>(null)
+  const rec = useRef<MediaRecorder | null>(null)
+  const stream = useRef<MediaStream | null>(null)
+  const pendingAudio = useRef<PendingVoice | null>(null)
+  const [hasPendingAudio, setHasPendingAudio] = useState(false)
+  const [writable, setWritable] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [drafts, setDrafts] = useState(() => new Map<string, MemoryItem>())
+  const writeQueue = useRef(Promise.resolve())
+  const operation = useRef(false)
+  const unsaved = !!(capture.trim() || linkInput.trim() || drafts.size || busy || recording || transcribing || voiceDraft)
+  const blocker = useBlocker(unsaved)
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (window.confirm('Leave Nexus with unsaved changes?')) blocker.proceed()
+    else blocker.reset()
+  }, [blocker])
+
+  useEffect(() => {
+    if (!unsaved) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
+  function report(e: unknown) {
+    setError(e instanceof Error ? e.message : 'Nexus could not save your changes.')
   }
-  function create() {
-    const note:Note={id:crypto.randomUUID(),category,title:'',body:'',updatedAt:Date.now()}
-    setNotes(old=>[note,...old]);setSelected(note.id)
-    return note.id
+  function connection() {
+    if (!db.current || !writable) throw new Error('Nexus storage is unavailable.')
+    return db.current
   }
-  async function transcribe(audio:Blob) {
-    setBusy(true);setStatus('Transcribing…')
-    try{
-      const result=await cloud.transcribeNote(audio)
-      const id=selected||create()
-      setNotes(old=>old.map(n=>n.id===id?{...n,body:[n.body.trim(),result.text].filter(Boolean).join('\n\n'),updatedAt:Date.now()}:n))
-      pendingAudio.current=null;setStatus('Transcribed and saved on this device.')
-    }catch(e){setStatus((e instanceof Error?e.message:'Could not transcribe.')+' Your recording is still here; tap Retry transcription.')}
-    finally{setBusy(false)}
+  function enqueue(fn: () => Promise<void>) {
+    const result = writeQueue.current.then(fn)
+    writeQueue.current = result.catch(() => {})
+    return result
   }
-  async function startVoice() {
-    if(recording||busy)return
-    try{
-      if(!getGeminiKey())throw new Error('Save your Gemini key in Settings before dictating. Typed notes still work.')
-      if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')throw new Error('Microphone recording is unavailable in this browser.')
-      const mic=await navigator.mediaDevices.getUserMedia({audio:true})
-      const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))
-      const media=new MediaRecorder(mic,mime?{mimeType:mime}:undefined)
-      const parts:Blob[]=[]
-      media.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-      media.onstop=async()=>{
-        mic.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null;setRecording(false)
-        const audio=new Blob(parts,{type:media.mimeType})
-        if(!audio.size)return
-        if(audio.size>8_000_000){setStatus('This note is too long. Please dictate it in shorter parts.');return}
-        pendingAudio.current=audio
-        await transcribe(audio)
+  async function runAction(fn: () => Promise<void>) {
+    if (operation.current) return
+    operation.current = true
+    setBusy(true)
+    setError('')
+    setStatus('')
+    try {
+      await enqueue(fn)
+    } catch (e) {
+      report(e)
+    } finally {
+      operation.current = false
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    let cancelled = false
+    let opened: IDBDatabase | undefined
+    async function initialize() {
+      try {
+        opened = await openNexus()
+        if (cancelled) { opened.close(); return }
+        db.current = opened
+        try {
+          await migrateLegacy(opened)
+        } catch {
+          if (!cancelled) setError('Could not migrate the original Notes. Download a copy under Import / export before reloading Nexus.')
+        }
+        const saved = await loadNexus(opened)
+        try {
+          const pending = await readPendingVoice()
+          if (!cancelled && pending) { pendingAudio.current = pending; setHasPendingAudio(true); setStatus('Saved voice recording ready to transcribe.') }
+        } catch { if (!cancelled) setError('Could not recover pending voice audio.') }
+        if (!cancelled) void navigator.storage?.persist?.().catch(() => {})
+        if (!cancelled) { setData(saved); setWritable(true) }
+      } catch (e) {
+        if (!cancelled) { setWritable(false); report(e) }
+      } finally {
+        if (!cancelled) setReady(true)
       }
-      media.onerror=()=>setStatus('Recording failed. Please try again.')
-      media.start(1000);stream.current=mic;recorder.current=media;setRecording(true);setStatus('Listening… Tap Stop when you are done.')
-    }catch(e){setStatus(e instanceof Error?e.message:'Microphone unavailable.')}
+    }
+    void initialize()
+    return () => {
+      cancelled = true
+      pageRequest.current?.abort()
+      opened?.close()
+      db.current = null
+      if(rec.current?.state === 'recording') { rec.current.onstop = null; rec.current.stop() }
+      stream.current?.getTracks().forEach(t=>t.stop())
+    }
+  }, [])
+  function showSavedItem(item: MemoryItem) {
+    setData(old => ({ ...old, items: [item, ...old.items.filter(i => i.id !== item.id)].sort((a,b)=>b.updatedAt-a.updatedAt) }))
   }
-  function stopVoice(){if(recorder.current?.state==='recording')recorder.current.stop()}
-  return <div className="mx-auto max-w-3xl space-y-5">
-    <title>Notes — Flowt</title>
-    <div className="flex items-center justify-between gap-3"><div><p className={eyebrow}>Your notes</p><h1 className="mt-1 font-display text-3xl font-semibold">Take notes</h1></div><Link className={secondary} to="/studio/train">Practice <Icon name="arrow" /></Link></div>
-    <section className={panel}>
-      <p className="text-sm text-muted">Speak first, or type. Notes save automatically on this device under the category you choose.</p>
-      <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={button} disabled={busy} onClick={recording?stopVoice:()=>void startVoice()}><Icon name="mic" />{recording?'Stop and save voice note':busy?'Transcribing…':'Speak a note'}</button>{pendingAudio.current&&!busy&&<button type="button" className={secondary} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Retry transcription</button>}<button type="button" className={secondary} onClick={()=>{create();setStatus('New note ready. Start speaking or type below.')}}>New note</button></div>
-      <p className="mt-3 text-sm text-muted" role="status">{status}</p>
-      {!getGeminiKey()&&<p className="mt-2 text-sm">Voice transcription uses your saved Gemini key. <Link className="text-primary underline" to="/studio/settings">Add it in Settings</Link>. Typed notes work without a key.</p>}
-    </section>
-    <section className={panel}>
-      <label className="text-sm font-semibold" htmlFor="note-category">Category</label>
-      <select id="note-category" className="mt-2 min-h-11 w-full rounded-xl border border-input bg-card px-3" value={active?.category||category} onChange={e=>{const next=e.target.value as Category;setCategory(next);if(active)update(active.id,{category:next})}}>{categories.map(c=><option key={c}>{c}</option>)}</select>
-      {active?<div className="mt-4 space-y-3"><input aria-label="Note title" className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-lg font-semibold" value={active.title} placeholder="Title (optional)" onChange={e=>update(active.id,{title:e.target.value})} /><textarea aria-label="Note text" className="min-h-48 w-full resize-y rounded-xl border border-input bg-card p-3 text-base" value={active.body} placeholder="Your words appear here. You can also type or edit…" onChange={e=>update(active.id,{body:e.target.value})} /><p className="text-xs text-muted">Auto saved · {new Date(active.updatedAt).toLocaleString()}</p></div>:<p className="mt-4 text-sm text-muted">Choose a saved note, tap New note, or speak to create one.</p>}
-    </section>
-    <div className="space-y-4">{categories.map(c=><section key={c} className={panel}><h2 className="font-display text-lg font-semibold">{c} <span className="text-sm font-normal text-muted">({notes.filter(n=>n.category===c).length})</span></h2>{notes.filter(n=>n.category===c).length?<ul className="mt-3 space-y-2">{notes.filter(n=>n.category===c).sort((a,b)=>b.updatedAt-a.updatedAt).map(n=><li key={n.id}><button className={`min-h-14 w-full rounded-xl border px-3 py-2 text-left ${selected===n.id?'border-primary bg-accent':'border-border'}`} onClick={()=>{setSelected(n.id);setCategory(n.category)}}><span className="block font-medium">{n.title.trim()||n.body.trim().split('\n')[0]?.slice(0,60)||'Untitled note'}</span><span className="block text-xs text-muted">{new Date(n.updatedAt).toLocaleString()}</span></button></li>)}</ul>:<p className="mt-2 text-sm text-muted">No notes yet.</p>}</section>)}</div>
+  async function saveItem(item: MemoryItem) {
+    await putRecord(connection(), 'items', item)
+    showSavedItem(item)
+  }
+  function saveDraft(item: MemoryItem) {
+    void enqueue(async () => {
+      const { title, body, updatedAt, topics } = item
+      const saved = await updateMemory(connection(), item.id, current => ({ ...current, title, body, updatedAt, topics }))
+      if (!saved) throw new Error('This memory was removed before the changes could be saved.')
+      showSavedItem(saved)
+      setDrafts(old => {
+        if (old.get(item.id) !== item) return old
+        const next = new Map(old)
+        next.delete(item.id)
+        return next
+      })
+    }).catch(report)
+  }
+  function editItem(item: MemoryItem, changes: Partial<MemoryItem>) {
+    const next = { ...item, ...changes, updatedAt: Date.now() }
+    next.topics = topicsFor(next)
+    setDrafts(old => new Map(old).set(item.id, next))
+    saveDraft(next)
+  }
+  function addText(input: string) {
+    const clean = input.trim()
+    if (!clean) return
+    void runAction(async () => {
+      const url = normalizeUrl(clean)
+      const item = url ? makeMemory('link', '', '', url) : makeMemory('note', clean)
+      await saveItem(item)
+      setSelected(item.id); setView('home')
+      setCapture(current => current === input ? '' : current)
+      setStatus('Saved on this device.')
+    })
+  }
+  function addLink() {
+    const url = normalizeUrl(linkInput)
+    if (!url) { setError('Enter a complete http:// or https:// link.'); return }
+    void runAction(async () => {
+      const item = makeMemory('link', '', '', url)
+      await saveItem(item)
+      setSelected(item.id); setLinkInput(''); setShowLink(false); setView('links')
+      setStatus('Link saved.')
+    })
+  }
+  async function savePageText(item: MemoryItem) {
+    const url = item.url
+    if (!url || pageRequest.current) return
+    const controller = new AbortController()
+    pageRequest.current = controller
+    setPageStatus({ id: item.id, text: 'Reading page…', pending: true })
+    let text = 'Page text saved on this device.'
+    try {
+      const snapshot = await fetchPageSnapshot(url, controller.signal)
+      await enqueue(async () => {
+        if (controller.signal.aborted) return
+        let keptPreviousCopy = false
+        const saved = await updateMemory(connection(), item.id, current => {
+          if (current.url !== url || current.kind === 'note' || controller.signal.aborted) return
+          if (!snapshot.articleText && current.pageSnapshot?.articleText) {
+            keptPreviousCopy = true
+            return
+          }
+          return { ...current, pageSnapshot: snapshot }
+        })
+        if (saved) {
+          showSavedItem(saved)
+          if (!snapshot.articleText) text = 'Page details saved. No readable article text was found.'
+        } else {
+          text = keptPreviousCopy
+            ? 'No readable article text was found. Your previous copy is still saved.'
+            : 'The saved link changed before page text could be added.'
+        }
+      })
+    } catch (error) {
+      text = error instanceof Error ? error.message : 'Nexus could not save this page.'
+    } finally {
+      pageRequest.current = null
+      if (!controller.signal.aborted) setPageStatus({ id: item.id, text, pending: false })
+    }
+  }
+  async function transcribe(pending: PendingVoice) {
+    setTranscribing(true); setStatus('Transcribing…')
+    try {
+      const result = await cloud.transcribeNote(pending.audio)
+      const text = result.text.trim()
+      if (!text) throw new Error('No words were detected.')
+      const item = { ...makeMemory('note', text), id: pending.id }
+      setVoiceDraft(item)
+      setStatus('')
+      await saveVoiceDraft(item)
+    } catch(e) { setStatus((e instanceof Error ? e.message : 'Transcription failed.') + ' Your recording remains on this device. Retry when online.') }
+    finally { setTranscribing(false) }
+  }
+  function saveVoiceDraft(item: MemoryItem) {
+    return runAction(async () => {
+      await saveItem(item)
+      await clearPendingVoice()
+      pendingAudio.current = null; setHasPendingAudio(false)
+      setVoiceDraft(null); setSelected(item.id); setView('notes')
+      setStatus('Voice note saved.')
+    })
+  }
+  async function startRecording() {
+    if (recording || transcribing || pendingAudio.current) return
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Microphone is unavailable in this browser.')
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m => MediaRecorder.isTypeSupported(m))
+      const recorder = new MediaRecorder(mic, mime ? { mimeType: mime } : undefined)
+      const parts: Blob[] = []
+      recorder.ondataavailable = e => { if(e.data.size) parts.push(e.data) }
+      recorder.onstop = async () => {
+        mic.getTracks().forEach(t=>t.stop()); rec.current = null; stream.current = null; setRecording(false)
+        const audio = new Blob(parts, { type: recorder.mimeType })
+        if (!audio.size) return
+        if (audio.size > 8_000_000) { setStatus('Recording is too long. Please make a shorter note.'); return }
+        const pending = { id: crypto.randomUUID(), audio, createdAt: Date.now() }
+        pendingAudio.current = pending; setHasPendingAudio(true)
+        try { await storePendingVoice(pending) }
+        catch { setStatus('Could not save recording locally. Download it before leaving this page.'); return }
+        if (navigator.onLine && getGeminiKey()) void transcribe(pending)
+        else setStatus('Recording saved locally. Transcribe when online with your Gemini key.')
+      }
+      recorder.onerror = () => setStatus('Recording failed.')
+      recorder.start(1000); rec.current = recorder; stream.current = mic; setRecording(true); setStatus('Listening…')
+    } catch(e) { setStatus(e instanceof Error ? e.message : 'Unable to record.') }
+  }
+  function removeItem(item: MemoryItem) {
+    if (!window.confirm('Delete this memory and its connections?')) return
+    void runAction(async () => {
+      await deleteMemory(connection(), item.id)
+      setData(old => ({ items: old.items.filter(i=>i.id!==item.id), edges: old.edges.filter(e=>e.a!==item.id&&e.b!==item.id) }))
+      setSelected(current => current === item.id ? null : current)
+    })
+  }
+  function addEdge(a: string, b: string) {
+    if (a===b || data.edges.some(e => [e.a,e.b].includes(a) && [e.a,e.b].includes(b))) return
+    void runAction(async () => {
+      const edge: MemoryEdge = { id: crypto.randomUUID(), a, b, manual: true }
+      await putRecord(connection(), 'edges', edge)
+      setData(old=>({ ...old, edges:[...old.edges,edge] }))
+      setEdgeTarget('')
+    })
+  }
+  function removeEdge(edge: MemoryEdge) {
+    void runAction(async () => {
+      await deleteRecord(connection(), 'edges', edge.id)
+      setData(old=>({ ...old, edges:old.edges.filter(e=>e.id!==edge.id) }))
+    })
+  }
+  function importFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    void runAction(async () => {
+      const storage = connection()
+      const source = await file.text()
+      const bookmarks = /\.html?$/i.test(file.name)
+      const imported = bookmarks ? { items: parseBookmarkHtml(source), edges: [] }
+        : source.trimStart().startsWith('[') ? { items: parseLegacyNotes(source), edges: [] }
+        : parseImport(source)
+      const { added, copies, pagesRestored } = await mergeImport(storage, imported)
+      setData(await loadNexus(storage))
+      const recovery = copies ? copies+' conflicting versions were restored as separate copies.' : 'Existing memories were kept.'
+      const restoredPages = pagesRestored ? ' Saved page text restored for '+pagesRestored+' existing '+(pagesRestored === 1 ? 'memory.' : 'memories.') : ''
+      setStatus(bookmarks ? added+' bookmarks imported.' : added+' memories restored. '+recovery+restoredPages)
+      setImportOpen(false)
+    })
+  }
+  async function downloadBackup() {
+    if (busy || !ready || !db.current) return
+    setError('')
+    try {
+      await writeQueue.current
+      if (db.current) download('nexus-backup-'+new Date().toISOString().slice(0,10)+'.json', exportNexus(await loadNexus(db.current)))
+    } catch (e) { report(e) }
+  }
+  function downloadOriginalNotes() {
+    try {
+      const raw = localStorage.getItem(legacyNotesKey)
+      if (raw === null) throw new Error('No original Notes data was found in this browser.')
+      download('flowt-original-notes.json', raw)
+    } catch (e) { report(e) }
+  }
+  const savedActive = data.items.find(i=>i.id===selected)
+  const activeDraft = selected ? drafts.get(selected) : undefined
+  const active = activeDraft ? { ...activeDraft, pageSnapshot: savedActive?.pageSnapshot } : savedActive
+  const hasDrafts = drafts.size > 0
+  const disabled = !ready || !writable || busy
+  const searching = search.trim().length > 0
+  const searchLibrary = useMemo(() => searching ? indexMemories(data.items) : null, [data.items, searching])
+  const visible = useMemo(() => {
+    if (searchLibrary) return searchLibrary(search)
+    const kind = view === 'notes' ? 'note' : view === 'links' ? 'link' : view === 'bookmarks' ? 'bookmark' : null
+    return kind ? data.items.filter(item => item.kind === kind) : data.items
+  }, [data.items, search, searchLibrary, view])
+  const connections = active ? [...data.edges.filter(e=>e.a===active.id||e.b===active.id).map(e=>({item:data.items.find(i=>i.id===(e.a===active.id?e.b:e.a)),edge:e})), ...related(active,data.items).filter(p=>!data.edges.some(e=>[e.a,e.b].includes(active.id)&&[e.a,e.b].includes(p.item.id))).map(p=>({item:p.item,edge:null}))].filter(p=>p.item) : []
+  const graphNodes = data.items.slice(0, 18)
+  const graphLines = graphNodes.flatMap((item,i) => {
+    const explicit = data.edges.filter(e=>e.a===item.id||e.b===item.id).map(e=>graphNodes.findIndex(n=>n.id===(e.a===item.id?e.b:e.a)))
+    const inferred = related(item,graphNodes,2).map(e=>graphNodes.findIndex(n=>n.id===e.item.id))
+    return [...new Set([...explicit,...inferred])].filter(j=>j>i).map(j=>[i,j])
+  })
+  return <div className="mx-auto max-w-4xl space-y-5 pb-12">
+    <title>Nexus — Flowt</title>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-xs tracking-widest text-muted">FLOWT / MEMORY</p><h1 className="mt-1 font-display text-4xl font-medium tracking-tight">Nexus</h1><p className="mt-1 text-sm text-muted">Keep anything. Find it when you need it.</p></div>
+      <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
+    </div>
+    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <form onSubmit={e=>{e.preventDefault();addText(capture)}} className="space-y-3">
+        <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
+        <textarea id="nexus-capture" value={capture} onChange={e=>setCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={recording?()=>rec.current?.stop():()=>void startRecording()} disabled={disabled || transcribing || !!voiceDraft || (hasPendingAudio && !recording)} className={quiet}><Icon name="mic" /> <span className="ml-1">{recording?'Stop recording':transcribing?'Transcribing…':'Speak'}</span></button><button type="button" onClick={()=>setShowLink(v=>!v)} className={quiet}>+ Link</button></div>
+          <button type="submit" disabled={!capture.trim() || disabled} className={action}>Save memory</button>
+        </div>
+      </form>
+      {showLink&&<form onSubmit={e=>{e.preventDefault();addLink()}} className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4"><input aria-label="Link URL" type="url" disabled={busy} value={linkInput} onChange={e=>setLinkInput(e.target.value)} placeholder="https://example.com" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"/><button type="submit" disabled={disabled} className={quiet}>Save link</button></form>}
+      {hasPendingAudio&&!transcribing&&!voiceDraft&&<div className="mt-3 flex flex-wrap gap-3 text-sm"><button className={quiet} disabled={disabled} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Transcribe saved recording</button><button className={quiet} onClick={()=>{const pending=pendingAudio.current;if(!pending)return;const url=URL.createObjectURL(pending.audio);const a=document.createElement('a');a.href=url;a.download='nexus-voice-'+pending.id+(pending.audio.type.includes('mp4')?'.m4a':pending.audio.type.includes('ogg')?'.ogg':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Download audio</button><button className={quiet} disabled={disabled} onClick={()=>{if(window.confirm('Discard this recording?'))void runAction(async()=>{await clearPendingVoice();pendingAudio.current=null;setHasPendingAudio(false);setStatus('Recording discarded.')})}}>Discard audio</button></div>}
+      {voiceDraft&&!busy&&<div className="mt-3 space-y-2"><textarea readOnly aria-label="Unsaved voice transcript" className="w-full rounded-xl border border-border p-2" value={voiceDraft.body}/><button className={quiet} disabled={disabled} onClick={()=>void saveVoiceDraft(voiceDraft)}>Retry saving voice note</button></div>}
+      {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
+    </div>
+    <nav aria-label="Nexus sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
+      {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null);setSearch('')}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
+    </nav>
+    {error&&<div role="alert" className="rounded-xl border border-red-300 px-3 py-3 text-sm">{error} <button onClick={()=>setError('')} className="ml-2 underline">Dismiss</button></div>}
+    {hasDrafts&&error&&<button className={quiet} disabled={disabled} onClick={()=>{setError('');drafts.forEach(saveDraft)}}>Retry unsaved edits</button>}
+    {!ready&&<p className="text-sm text-muted">Opening your memory library…</p>}
+    {importOpen&&<section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <h2 className="font-medium">Your data belongs to you</h2>
+      <p className="text-sm text-muted">Everything is stored locally on this device. Backups include saved memories. Export one before clearing browser data. Import Nexus or original Notes backups, or browser-exported HTML bookmarks.</p>
+      <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
+    </section>}
+    {view==='graph'?<section className="space-y-4">
+      <h2 className="font-display text-2xl">Connections</h2>
+      <p className="text-sm text-muted">Memories that share important words are connected automatically. You can also connect them yourself.</p>
+      {graphNodes.length===0?<p className="py-10 text-center text-muted">Your graph grows as you save memories.</p>:<div className="relative h-80 overflow-hidden rounded-2xl border border-border bg-card sm:h-96">
+        <svg viewBox="0 0 400 300" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">{graphLines.map(([i,j])=><line key={i+'-'+j} x1={200+132*Math.cos(i*2.399)} y1={150+104*Math.sin(i*2.399)} x2={200+132*Math.cos(j*2.399)} y2={150+104*Math.sin(j*2.399)} stroke="currentColor" strokeOpacity=".22"/>)}</svg>
+        {graphNodes.map((item,i)=><button key={item.id} title={titleFor(item)} onClick={()=>{setSelected(item.id);setView('home')}} style={{left:`${(200+132*Math.cos(i*2.399))/4}%`,top:`${(150+104*Math.sin(i*2.399))/3}%`}} className="absolute max-w-28 -translate-x-1/2 -translate-y-1/2 truncate rounded-full border border-border bg-background px-2.5 py-1.5 text-xs shadow-sm hover:border-primary">{titleFor(item)}</button>)}
+      </div>}
+      {data.items.length>18&&<p className="text-xs text-muted">Showing 18 recently saved memories. Search opens everything in your library.</p>}
+    </section>:<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <section className="min-w-0">
+        <label htmlFor="nexus-search" className="sr-only">Search all memories</label>
+        <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all memories…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>
+        {visible.length===0?<div className="py-16 text-center text-sm text-muted" role={searching ? 'status' : undefined}>{searching ? 'No memories match your search.' : 'Nothing here yet. Save a thought to begin.'}</div>:<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          {visible.map(item=><button type="button" onClick={()=>setSelected(item.id)} key={item.id} className={`w-full px-4 py-3 text-left hover:bg-background ${selected===item.id?'bg-accent':''}`}>
+            <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate font-medium">{titleFor(item)}</span><span className="shrink-0 text-xs text-muted">{displayDate(item.updatedAt)}</span></div>
+            <p className="mt-1 truncate text-sm text-muted">{item.body||item.url||'Saved memory'}</p>
+            <p className="mt-1 text-xs capitalize text-muted">{item.kind}</p>
+          </button>)}
+        </div>}
+      </section>
+      <section className="min-w-0">
+        {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2"><span className="text-xs capitalize tracking-wide text-muted">{active.kind}{active.legacyCategory ? ' · '+active.legacyCategory : ''} · {drafts.has(active.id) ? 'Unsaved edits' : 'Saved locally'}</span><button className="text-xs text-muted underline" disabled={disabled || drafts.has(active.id)} onClick={()=>removeItem(active)}>Delete</button></div>
+          <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
+          {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
+          <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>
+          {active.url && active.kind !== 'note' && <div className="space-y-2 border-t border-border pt-3">
+            <button type="button" className={quiet} disabled={disabled || pageStatus?.pending} onClick={()=>void savePageText(active)}>{active.pageSnapshot ? 'Refresh page text' : 'Save page text'}</button>
+            {pageStatus?.id === active.id && <p role="status" className="text-xs text-muted">{pageStatus.text}</p>}
+            {active.pageSnapshot && <details className="space-y-2 text-sm">
+              <summary className="cursor-pointer text-muted">Saved page copy</summary>
+              {active.pageSnapshot.title && <p className="font-medium">{active.pageSnapshot.title}</p>}
+              {active.pageSnapshot.description && <p>{active.pageSnapshot.description}</p>}
+              {active.pageSnapshot.articleText && <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{active.pageSnapshot.articleText}</p>}
+            </details>}
+          </div>}
+          <div className="border-t border-border pt-3"><p className="mb-2 text-xs font-medium text-muted">Related memories</p>
+            {connections.length===0?<p className="text-xs text-muted">Connections will appear as your library grows.</p>:<div className="space-y-2">{connections.map(p=><div key={p.item?.id} className="flex items-center justify-between gap-2"><button className="min-w-0 truncate text-left text-sm underline-offset-2 hover:underline" onClick={()=>setSelected(p.item?.id||null)}>{p.item?.title}</button>{p.edge?.manual&&<button className="shrink-0 text-xs text-muted underline" disabled={disabled} onClick={()=>removeEdge(p.edge!)}>Unlink</button>}</div>)}</div>}
+            {data.items.length>1&&<form onSubmit={e=>{e.preventDefault();if(edgeTarget)addEdge(active.id,edgeTarget)}} className="mt-3 flex gap-2"><select aria-label="Connect another memory" value={edgeTarget} onChange={e=>setEdgeTarget(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-border bg-card p-2 text-xs"><option value="">Connect another memory…</option>{data.items.filter(i=>i.id!==active.id).map(i=><option key={i.id} value={i.id}>{titleFor(i)}</option>)}</select><button className={quiet} disabled={disabled || !edgeTarget}>Connect</button></form>}
+          </div>
+        </div>:<div className="hidden min-h-64 items-center justify-center rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted lg:flex">Choose a memory to view or edit it.</div>}
+      </section>
+    </div>}
+    <p className="pt-4 text-center text-xs text-muted">Private by default · Stored on this device · No account needed</p>
   </div>
 }
