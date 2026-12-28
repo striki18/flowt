@@ -216,7 +216,7 @@ async function run() {
     restored.setDefaultTimeout(15000)
     await restored.goto(url+'/studio/notes')
     await restored.getByRole('button',{name:'Import / export'}).click()
-    await restored.getByLabel('Import bookmarks or Nexus backup').setInputFiles({name:'restore.json',mimeType:'application/json',buffer})
+    await restored.getByLabel('Import bookmarks or Notes backup').setInputFiles({name:'restore.json',mimeType:'application/json',buffer})
     await restored.getByText(/3 memories restored/).waitFor()
     await restored.getByLabel('Search all memories').fill('compensation')
     await restored.getByRole('button',{name:/Salary negotiation/}).first().waitFor()

@@ -16,7 +16,7 @@ function Home() {
       </Link>
       <Link to="/studio/notes" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 border-t border-border bg-card px-6 pb-[env(safe-area-inset-bottom)] text-center">
         <span className="font-display text-5xl font-semibold tracking-tight">Notes</span>
-        <span className="text-sm text-muted">Powered by Nexus</span>
+        <span className="text-sm text-muted">Capture · Connect · Recall</span>
         <span className="mt-2 text-sm font-medium text-primary">Open notes →</span>
       </Link>
     </main>

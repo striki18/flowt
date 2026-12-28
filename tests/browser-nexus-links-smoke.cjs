@@ -92,7 +92,7 @@ async function run() {
       await page.getByRole('link', { name: url, exact: true }).waitFor()
     }
     await button('Import / export').click()
-    await page.getByLabel('Import bookmarks or Nexus backup').setInputFiles({
+    await page.getByLabel('Import bookmarks or Notes backup').setInputFiles({
       name: 'bookmarks.html', mimeType: 'text/html', buffer: Buffer.from(`<a href="${pages}/metadata">Saved bookmark</a>`),
     })
     await page.getByText('1 bookmarks imported.').waitFor()
@@ -174,7 +174,7 @@ async function run() {
     releaseTimeout.resolve()
     assert(!external.includes('/subresource'), 'Untrusted subresources and redirect targets must not load')
     assert.deepEqual(errors, [])
-    console.log('Nexus browser checks passed for safe extraction, offline search and failure recovery.')
+    console.log('Notes browser checks passed for safe extraction, offline search and failure recovery.')
   } finally {
     await browser?.close()
     server.kill()

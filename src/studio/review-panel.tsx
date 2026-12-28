@@ -30,9 +30,9 @@ function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:num
       try{
         const item=makeMemory('note',plan.skill.correction||'',plan.skill.name+' · Practice correction')
         await insertTranscript(db,{...item,id:'playbook:'+plan.baseline.id+':'+plan.key})
-        setMessage('Saved in Nexus on this device.')
+        setMessage('Saved in Notes on this device.')
       }finally{db.close()}
-    }catch{setMessage('Could not save to Nexus.')}
+    }catch{setMessage('Could not save to Notes.')}
     finally{setSaving(false)}
   }
   async function log(kind:JournalEntry['kind'],result:JournalEntry['result']){

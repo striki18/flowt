@@ -1,4 +1,4 @@
-// Nexus keeps its private library in the browser. Nothing here is sent to Supabase.
+// Notes keeps its private library in the browser. Nothing here is sent to Supabase.
 export type MemoryKind = 'note' | 'link' | 'bookmark'
 export const PAGE_TITLE_LIMIT = 300
 export const PAGE_DESCRIPTION_LIMIT = 1_000
@@ -43,13 +43,13 @@ function request<T>(r: IDBRequest<T>): Promise<T> { return new Promise((resolve,
 function transactionDone(tx: IDBTransaction): Promise<void> { return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('Storage failed')); tx.onabort = () => reject(tx.error || new Error('Storage aborted')) }) }
 export function openNexus(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (!('indexedDB' in window)) { reject(new Error('This browser cannot save Nexus data.')); return }
+    if (!('indexedDB' in window)) { reject(new Error('This browser cannot save Notes data.')); return }
     const req = indexedDB.open(DB_NAME, 1)
     req.onupgradeneeded = () => {
       const db = req.result
       for (const name of [STORE_ITEMS, STORE_EDGES, STORE_META]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
     }
-    req.onerror = () => reject(req.error || new Error('Unable to open Nexus'))
+    req.onerror = () => reject(req.error || new Error('Unable to open Notes'))
     req.onsuccess = () => resolve(req.result)
   })
 }
@@ -184,7 +184,7 @@ export function parseImport(json: string): NexusData {
   const obj: unknown = JSON.parse(json)
   if (!obj || typeof obj !== 'object') throw new Error('Invalid backup file')
   const value = obj as Record<string, unknown>
-  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Nexus backup')
+  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Notes backup')
   const ids = new Set<string>()
   const items = value.items.map((entry: unknown): MemoryItem => {
     const item = entry as Partial<MemoryItem> | null

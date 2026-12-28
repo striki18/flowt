@@ -58,7 +58,7 @@ export function NotesPage() {
       if(localStorage.getItem(key)===String(item.remindAt))continue
       navigator.serviceWorker?.getRegistration().then(async worker=>{
         if(!worker)return
-        await worker.showNotification('Nexus reminder',{body:'A saved memory is due for review.',tag:key})
+        await worker.showNotification('Notes reminder',{body:'A saved memory is due for review.',tag:key})
         localStorage.setItem(key,String(item.remindAt))
       }).catch(()=>setError('Browser notifications unavailable. Reminders still appear here.'))
     }
@@ -105,7 +105,7 @@ export function NotesPage() {
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return
-    if (window.confirm('Leave Nexus with unsaved changes?')) blocker.proceed()
+    if (window.confirm('Leave Notes with unsaved changes?')) blocker.proceed()
     else blocker.reset()
   }, [blocker])
 
@@ -120,10 +120,10 @@ export function NotesPage() {
   }, [unsaved])
 
   function report(e: unknown) {
-    setError(e instanceof Error ? e.message : 'Nexus could not save your changes.')
+    setError(e instanceof Error ? e.message : 'Notes could not save your changes.')
   }
   function connection() {
-    if (!db.current || !writable) throw new Error('Nexus storage is unavailable.')
+    if (!db.current || !writable) throw new Error('Notes storage is unavailable.')
     return db.current
   }
   function enqueue(fn: () => Promise<void>) {
@@ -157,7 +157,7 @@ export function NotesPage() {
         try {
           await migrateLegacy(opened)
         } catch {
-          if (!cancelled) setError('Could not migrate the original Notes. Download a copy under Import / export before reloading Nexus.')
+          if (!cancelled) setError('Could not migrate the original Notes. Download a copy under Import / export before reloading Notes.')
         }
         const saved = await loadNexus(opened)
         try {
@@ -262,7 +262,7 @@ export function NotesPage() {
         }
       })
     } catch (error) {
-      text = error instanceof Error ? error.message : 'Nexus could not save this page.'
+      text = error instanceof Error ? error.message : 'Notes could not save this page.'
     } finally {
       pageRequest.current = null
       if (!controller.signal.aborted) setPageStatus({ id: item.id, text, pending: false })
@@ -387,7 +387,7 @@ export function NotesPage() {
     setError('')
     try {
       await writeQueue.current
-      if (db.current) download('nexus-backup-'+new Date().toISOString().slice(0,10)+'.json', exportNexus(await loadNexus(db.current)))
+      if (db.current) download('notes-backup-'+new Date().toISOString().slice(0,10)+'.json', exportNexus(await loadNexus(db.current)))
     } catch (e) { report(e) }
   }
   function downloadOriginalNotes() {
@@ -425,9 +425,9 @@ export function NotesPage() {
   },[active,data])
   const focus = (id:string) => {setSelected(id);setSearch('')}
   return <div className="mx-auto max-w-4xl space-y-5 pb-12">
-    <title>Nexus — Flowt</title>
+    <title>Notes — Flowt</title>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="font-display text-4xl">Nexus</h1>
+      <h1 className="font-display text-4xl">Notes</h1>
       <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
     </div>
     <div hidden={view==="graph"&&!recording&&!voiceDraft&&!transcribing} className="notes-capture rounded-2xl border border-border bg-card p-4 sm:p-5">
@@ -452,7 +452,7 @@ export function NotesPage() {
               const url=URL.createObjectURL(row.audio)
               const a=document.createElement('a')
               a.href=url
-              a.download='nexus-voice-'+row.id+(row.audio.type.includes('mp4')?'.m4a':row.audio.type.includes('ogg')?'.ogg':'.webm')
+              a.download='notes-voice-'+row.id+(row.audio.type.includes('mp4')?'.m4a':row.audio.type.includes('ogg')?'.ogg':'.webm')
               a.click()
               setTimeout(()=>URL.revokeObjectURL(url),1000)
             }}>Download audio</button>
@@ -474,7 +474,7 @@ export function NotesPage() {
         <button className="truncate text-left underline" onClick={()=>{focus(item.id);setView('home')}}>{titleFor(item)}</button>
         <button className={quiet} disabled={disabled} onClick={()=>schedule(item)}>Done</button>
       </div>)}</section>}
-    <nav aria-label="Nexus sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
+    <nav aria-label="Notes sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
       {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null);setSearch('')}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
     </nav>
     {error&&<div role="alert" className="rounded-xl border border-red-300 px-3 py-3 text-sm">{error} <button onClick={()=>setError('')} className="ml-2 underline">Dismiss</button></div>}
@@ -487,7 +487,7 @@ export function NotesPage() {
         <p className="text-xs text-muted">PDF, TXT or Markdown · Local text extraction only. Image-only pages are skipped. Original files are not stored.</p>
       </div>
       <p className="text-sm text-muted">Backups include memories, saved page text, reminders and connections. Keep the JSON private. Audio, original files and Read books are excluded.</p><details className="text-sm"><summary>Restore on another device</summary><p>Choose Import file to merge a backup. Conflicting edits stay as copies. You can also import original Notes JSON or browser bookmarks in HTML.</p></details>
-      <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
+      <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Notes backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
     <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
     {view==='graph'?<MemoryMap data={data} selected={selected} select={setSelected} search={search} change={setSearch} matches={visible} links={connections} open={()=>setView('home')} dismiss={(a,b)=>addEdge(a,b,true)} disabled={disabled}/>:<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -518,7 +518,7 @@ export function NotesPage() {
               {when&&<p className="text-xs text-muted">{reminderTime(when)?new Date(reminderTime(when)!).toLocaleString():'Try “in three days” or “tomorrow at 9 am”.'}</p>}
               <div className="flex flex-wrap gap-2">
                 <button className={action} disabled={disabled||!reminderTime(when)} onClick={()=>schedule(active,reminderTime(when))}>Set reminder</button>
-                {active.remindAt&&<><button className={quiet} onClick={()=>download('nexus.ics',calendarFile(titleFor(active),active.remindAt!))}>Add to calendar</button>
+                {active.remindAt&&<><button className={quiet} onClick={()=>download('notes.ics',calendarFile(titleFor(active),active.remindAt!))}>Add to calendar</button>
                   <button className={quiet} disabled={disabled} onClick={()=>schedule(active)}>Remove reminder</button></>}
                 {'Notification' in window&&<button className={quiet} onClick={async()=>{
                   if(!alerts && await Notification.requestPermission()!=='granted'){setError('Notifications blocked. Use calendar export instead.');return}

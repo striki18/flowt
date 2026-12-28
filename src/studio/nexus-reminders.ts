@@ -30,8 +30,8 @@ export function reminderTime(input:string, now=new Date()):number|undefined {
 export function calendarFile(title:string, due:number){
   const stamp=(t:number)=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z')
   const summary=title.replace(/\\/g,'\\\\').replace(/\r\n?|\n/g,'\\n').replace(/[,;]/g,'\\$&')
-  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Flowt//Nexus//EN','BEGIN:VEVENT',
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Flowt//Notes//EN','BEGIN:VEVENT',
     'UID:'+crypto.randomUUID()+'@flowt','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(due),
     'DTEND:'+stamp(due+900000),'SUMMARY:'+summary,'BEGIN:VALARM','TRIGGER:PT0S',
-    'ACTION:DISPLAY','DESCRIPTION:Nexus reminder','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+    'ACTION:DISPLAY','DESCRIPTION:Notes reminder','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
 }

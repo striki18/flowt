@@ -9,7 +9,10 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
  try{
   const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
-  await p.goto(origin+'/studio/notes')
+  await p.goto(origin+'/')
+  await p.getByText('Capture · Connect · Recall',{exact:true}).click()
+  await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
+  assert(!/nexus/i.test(await p.locator('body').innerText()))
   const click=name=>p.getByRole('button',{name,exact:true}).click()
   await click('Import / export')
   const items=[],edges=[]
@@ -21,7 +24,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
       if(base&&Number(id)===base)edges.push({a:id,b:String(base-10),id:'link'+id,manual:true})
     }
   }
-  await p.getByLabel('Import bookmarks or Nexus backup').setInputFiles({buffer:Buffer.from(JSON.stringify({format:'flowt-nexus',version:1,items,edges})),name:'graph.json',mimeType:'application/json'})
+  await p.getByLabel('Import bookmarks or Notes backup').setInputFiles({buffer:Buffer.from(JSON.stringify({format:'flowt-nexus',version:1,items,edges})),name:'graph.json',mimeType:'application/json'})
   await p.getByText(/80 memories restored/).waitFor()
   await click('Graph')
   const map=p.getByRole('group',{name:'Knowledge graph'})

@@ -68,8 +68,8 @@
 }
 
 @media(max-width:767px){
-  [aria-label="Nexus sections"] {flex-wrap:nowrap;justify-content:space-between;gap:0}
-  [aria-label="Nexus sections"] button {padding-inline:clamp(3px,1.4vw,10px);font-size:clamp(11px,3.45vw,14px);min-height:44px}
+  [aria-label="Notes sections"] {flex-wrap:nowrap;justify-content:space-between;gap:0}
+  [aria-label="Notes sections"] button {padding-inline:clamp(3px,1.4vw,10px);font-size:clamp(11px,3.45vw,14px);min-height:44px}
   .nexus-compose button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;padding-inline:9px}
   .nexus-compose button svg {flex-shrink:0}
   .nexus-compose button[type=submit] {flex-grow:1}
@@ -190,7 +190,7 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .notes-capture :is(input,select,.bg-card,.bg-background) {color:var(--color-foreground)}
 .notes-capture button[type=submit] {color:#13244a;background:var(--paper)}
 .notes-capture .nexus-compose button[type=button] {background:transparent;color:white;border-color:#6c80a1}
-[aria-label="Nexus sections"] button {font-weight:500}
+[aria-label="Notes sections"] button {font-weight:500}
 @media(max-width:767px){
   .studio-main {padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));padding-bottom:calc(112px + env(safe-area-inset-bottom))}
   .studio-header > div {min-height:72px;padding-inline:20px}
