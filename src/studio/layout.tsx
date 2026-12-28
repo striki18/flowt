@@ -27,7 +27,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: num
 }
 
 const navigation = [
-  ['train', 'Train', 'mic'], ['flow', 'Flow', 'phone'], ['read', 'Read', 'book'], ['tools', 'Tools', 'grid'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
+  ['train', 'Flow', 'mic'], ['flow', 'Train', 'phone'], ['read', 'Read', 'book'], ['tools', 'Tools', 'grid'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
 ] as const
 
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -69,7 +69,7 @@ function Reminder() {
     }
   }, [due, settings.notifiedOn, settings.dismissedOn, today, patchSettings])
   if (!due || settings.dismissedOn === today) return null
-  return <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-accent p-3 text-sm"><Icon name="bell" /><p className="flex-1">Daily drills due: Articulation and Flow — two minutes each.</p><Link to="/studio/train" className={button}>Open Train</Link><button className={secondary} onClick={() => patchSettings({ dismissedOn: today })}>Dismiss</button></div>
+  return <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-accent p-3 text-sm"><Icon name="bell" /><p className="flex-1">Daily drills due: Articulation and Flow — two minutes each.</p><Link to="/studio/train" className={button}>Open Flow</Link><button className={secondary} onClick={() => patchSettings({ dismissedOn: today })}>Dismiss</button></div>
 }
 
 export function StudioLayout() {
@@ -136,7 +136,7 @@ export function StudioLayout() {
         {connected && <Reminder />}
         <Outlet />
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Train, Flow or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Flow, Train or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
       <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden">
         {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
       </nav>

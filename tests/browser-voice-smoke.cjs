@@ -82,7 +82,7 @@ await page.waitForTimeout(1100);sockets[1].send(JSON.stringify({serverContent:{i
 await page.getByText(/second captured response/).waitFor();
 await page.getByRole('button',{name:'End drill & score'}).click();await page.getByRole('button',{name:'Retry save'}).waitFor({timeout:20000});
 assert.equal(finishes.length,1);assert.equal(finishes[0].data.id,id);assert(finishes[0].data.turns.some(t=>t.text.includes('first captured')));assert(finishes[0].data.turns.some(t=>t.text.includes('second captured')));assert(finishes[0].audioSize>0);console.log('Paused clock, both transcript segments and microphone recording verified',finishes[0].data.duration,finishes[0].audioSize);
-await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Settings'}).click();await page.getByRole('button',{name:'Keep draft and leave'}).click();await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Train'}).click();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});console.log('Kept the draft when navigating to Settings and back');
+await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Settings'}).click();await page.getByRole('button',{name:'Keep draft and leave'}).click();await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Flow'}).click();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});console.log('Kept the draft when navigating to Settings and back');
 await page.reload();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});await page.getByRole('button',{name:'Retry save'}).click();await page.getByRole('heading',{name:'Session scorecard'}).waitFor({timeout:15000});
 for(const width of [320,360,390,430]){
   await page.setViewportSize({width,height:800})
@@ -166,7 +166,7 @@ await page.locator('section').getByRole('button',{name:'Start call',exact:true})
 await page.getByText(/· In practice/).waitFor({timeout:15000});
 assert.equal(starts,2);assert.equal(config.scenarioVersion,'flowt-scenario-v2');assert.equal(config.scenarioId,'bad-quarter');assert.equal(config.level,'intermediate');
 assert(config.context.includes('PRIVATE FACT AND DISCLOSURE RULE:'));assert(config.prompts.length>=4);
-assert.deepEqual(errors,[]);console.log('Comparable Flow repeat launches the correct versioned buyer brief and difficulty');
+assert.deepEqual(errors,[]);console.log('Comparable Train repeat launches the correct versioned buyer brief and difficulty');
 
 }finally{await browser?.close();server?.kill()}
 })().catch(e=>{console.error(e);process.exit(1)})

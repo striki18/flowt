@@ -168,7 +168,7 @@ export function PassageActions({
           </span>
           {!disabled && (
             <Link className={secondary} to="/studio/train" state={{ recallMemory: saved.id }}>
-              Practise in Train
+              Practise in Flow
             </Link>
           )}
         </div>

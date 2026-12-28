@@ -18,13 +18,22 @@ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-inne
 if(route==='train'){
 const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
 if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+width)
-const title=await page.getByRole('heading',{name:'Train',exact:true}).boundingBox()
+const title=await page.getByRole('heading',{name:'Flow',exact:true}).boundingBox()
 const bench=await page.getByRole('button',{name:'Speaking benchmark'}).boundingBox()
 if(Math.abs(title.y-bench.y)>24)throw Error('Benchmark alignment '+width)
 }
 if(overflow>0){console.log(route,width,overflow);process.exitCode=1}
 if(width===360&&process.env.FLOWT_CAPTURE)await page.screenshot({path:'../'+route+'.png'})
 }
+if(route==='train'){
+ await page.setViewportSize({width:360,height:800})
+ await page.locator('.exercise-picker summary').click()
+ await page.locator('#train-skill').selectOption('business')
+ if(await page.locator('#train-exercise option').count()!==12)throw Error('Missing business tasks')
+ await page.locator('#train-exercise').selectOption('business-recap')
+ await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Marketing agreed to draft/}).waitFor()
+}
+if(route==='flow')await page.getByRole('heading',{name:'Train',exact:true}).waitFor()
 console.log(route,'checked')
 }
 }finally{await browser.close()}

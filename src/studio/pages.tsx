@@ -54,7 +54,7 @@ export function ToolsPage() {
         <p className="mt-1 text-sm text-muted">{next.allowance} · {next.monthly ? 'resets every month' : 'one-time free allowance'}</p>
         <p className="mt-3 text-sm leading-relaxed text-muted">{next.note}</p>
         <a className={`${button} mt-5`} href={next.url} target="_blank" rel="noopener noreferrer">Open {next.name} <Icon name="arrow" /></a>
-      </> : <p className="mt-2 text-sm text-muted">Restore a tool, or start a practice session in Flow.</p>}
+      </> : <p className="mt-2 text-sm text-muted">Restore a tool, or start a practice session in Train.</p>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted" role="status">{available.length} of {tools.length} tools available</p><button className={secondary} disabled={available.length === tools.length} onClick={() => update(old => ({ ...old, used: {} }))}>Restore all tools</button></div>
     </section>
     <section className="mt-5">
@@ -95,7 +95,7 @@ function streaks(sessions: Result[], today: Date) {
 
 type Range = 'day' | 'week' | 'month'
 const ranges: { id: Range; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Month' }]
-const trackName = (track: Track) => track === 'flow' ? 'Flow' : 'Train'
+const trackName = (track: Track) => track === 'flow' ? 'Train' : 'Flow'
 const trackClass = (track: Track) => track === 'flow' ? 'bg-primary' : 'bg-[#a66823]'
 
 function periods(sessions: Result[], range: Range, today: Date) {
@@ -180,9 +180,9 @@ export function TrackPage() {
     <div className="space-y-5">
       <section className={panel+" next-practice"}>
         <p className={eyebrow}>Recommended next practice</p>
-        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Train: ${drill.name}` : 'Start with a Flow call'}</h2>
+        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Flow: ${drill.name}` : 'Start with a Train call'}</h2>
         <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
-        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Flow call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Train drill'}</Link></div>
+        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Train call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Flow drill'}</Link></div>
       </section>
       <DailyWorkout sessions={sessions}/>
       <SpeechPatterns sessions={sessions}/>
@@ -191,7 +191,7 @@ export function TrackPage() {
       <ReviewPanel sessions={sessions} now={today.getTime()} />
       <section className={panel}>
         <h2 className={h2}>Practice streaks</h2>
-        <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Train drill or Flow call to keep your streak going.'}</p>
+        <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Flow drill or Train call to keep your streak going.'}</p>
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(([label, value]) => <div className="rounded-xl border border-border bg-background p-3" key={label}><dt className="text-sm text-muted">{label}</dt><dd className="mt-1 font-display text-xl font-semibold">{value}</dd></div>)}</dl>
       </section>
       <section className={panel}>
@@ -210,12 +210,12 @@ export function TrackPage() {
         {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
       </section>
       <section className={panel}>
-        <h2 className={h2}>Train → Flow check</h2>
-        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Flow call, do its recommended Train drill, then repeat the same buyer and scenario to measure improvement.</p>}
+        <h2 className={h2}>Flow → Train check</h2>
+        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Train call, do its recommended Flow drill, then repeat the same buyer and scenario to measure improvement.</p>}
         {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
       </section>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Flow vs Train</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Train vs Flow</p></div>
           <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
         </div>
         <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
@@ -223,8 +223,8 @@ export function TrackPage() {
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Flow</option><option value="train">Train</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
-        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Flow call or a Train drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Train</option><option value="train">Flow</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
+        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Train call or a Flow drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
               <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
@@ -271,13 +271,13 @@ export function SettingsPage() {
       <section className={panel}>
         <p className={eyebrow}>Voice accent</p>
         <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Applies to Train and Flow.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">Applies to Flow and Train.</p>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section>
       <section className={panel}>
         <p className={`${eyebrow} flex items-center gap-2`}><Icon name="bell" /> Daily reminder</p>
         <h2 className={`${h2} mt-3`}>Articulation &amp; Flow drills</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">A daily nudge to do your Articulation and Flow drills in Train.</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted">A daily nudge to do your Articulation and Flow drills in Flow.</p>
         <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
         {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
         {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}

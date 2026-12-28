@@ -1,8 +1,9 @@
+import { narrate, narrators } from "./narration";
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
 import { fetchPageSnapshot } from "./nexus-link-extraction";
-import { useEffect, useState, useRef } from "react";
+import { useLayoutEffect, useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "idb-keyval";
 import { Link } from "react-router";
 import { button, secondary, panel, h2 } from "./layout";
@@ -114,7 +115,7 @@ export function Reader() {
     [pages, load] = useState<string[]>([]);
   const [prefs, settings] = useState(defaults),
     [mode, switchMode] = useState(0),
-    [voices, list] = useState<SpeechSynthesisVoice[]>([]);
+    [full, expand] = useState(false);
   const [error, warn] = useState(""),
     [busy, lock] = useState(false),
     [speaking, play] = useState(false),
@@ -136,6 +137,7 @@ export function Reader() {
   const fail = (e: unknown) =>
     warn(e instanceof Error ? e.message : "Could not save on this device.");
   function stop() {
+    cancelVoice();
     run.current++;
     if (window.speechSynthesis) {
       speechSynthesis.cancel();
@@ -156,19 +158,16 @@ export function Reader() {
         style = await get<typeof defaults>("reader-style");
       if (!alive.current) return;
       books(rows);
-      if (style) settings(style);
+      if (style) settings({ ...style, voice: narrators.includes(style.voice) ? style.voice : "" });
       const current = rows.find((b) => b.id === last);
       if (current) await select(current);
     }
     void init().catch(fail);
-    const refresh = () => list(window.speechSynthesis?.getVoices() || []);
-    refresh();
-    window.speechSynthesis?.addEventListener("voiceschanged", refresh);
     return () => {
       alive.current = false;
       run.current++;
       controller.current?.abort();
-      window.speechSynthesis?.removeEventListener("voiceschanged", refresh);
+      cancelVoice();
       window.speechSynthesis?.cancel();
       recognition.current?.abort();
       clearTimeout(timer.current);
@@ -264,6 +263,7 @@ export function Reader() {
   function go(n: number) {
     if (!book) return;
     reset();
+    remember(n, 0);
     save({ ...book, page: n });
   }
   function style(change: Partial<typeof defaults>) {
@@ -272,18 +272,146 @@ export function Reader() {
     void set("reader-style", p).catch(fail);
   }
   const run = useRef(0);
+  const audio = useRef<AudioContext | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const readerBox = useRef<HTMLDivElement>(null);
+  const placeKey = (i: number) => "reader-place:" + book?.id + ":" + i;
+  function remember(n: number, word: number, i = mode) {
+    if (!book) return;
+    try {
+      localStorage.setItem(placeKey(i), JSON.stringify([n, word]));
+    } catch {}
+  }
+  function position(i: number): number[] {
+    try {
+      const [n, w] = JSON.parse(localStorage.getItem(placeKey(i)) || "null");
+      if (
+        Number.isInteger(n) &&
+        pages[n] &&
+        Number.isInteger(w) &&
+        w >= 0 &&
+        (i !== 2 || w < pages[n].length)
+      )
+        return [n, w];
+    } catch {}
+    return [page, 0];
+  }
+  function resumeMode() {
+    if (!book) return;
+    const [n, w] = position(mode);
+    reset();
+    save({ ...book, page: n });
+    if (mode === 2) speak(n, ++run.current, w);
+    else {
+      requestAnimationFrame(() => {
+        if (article.current) article.current.scrollTop = w;
+      });
+    }
+    readerBox.current?.scrollIntoView({ block: "start" });
+  }
+  useLayoutEffect(() => {
+    if (article.current) article.current.scrollTop = 0;
+  }, [page, book?.id, mode]);
+  useEffect(() => {
+    if (!full) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") expand(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", escape);
+    };
+  }, [full]);
+  useEffect(() => {
+    const pane = article.current;
+    const word = pane?.querySelector("[data-current]");
+    if (!pane || !word) return;
+    const box = pane.getBoundingClientRect(),
+      rect = word.getBoundingClientRect();
+    if (rect.bottom > box.bottom || rect.top < box.top)
+      pane.scrollTop += rect.top - box.top - box.height / 3;
+  }, [cursor]);
+  function cancelVoice() {
+    request.current?.abort();
+    request.current = null;
+    void audio.current?.close().catch(() => {});
+    audio.current = null;
+  }
+  async function online(n: number, token: number, from: number) {
+    if (!book) return;
+    try {
+      play(true);
+      const ctx = audio.current ?? new AudioContext();
+      audio.current = ctx;
+      if (ctx.state === "suspended" && !request.current) await ctx.resume();
+      if (token !== run.current) return;
+      const ac = new AbortController();
+      request.current = ac;
+      const chunk = pages[n].slice(from);
+      remember(n, from);
+      const buffer = await narrate(ctx, chunk, prefs.voice, ac.signal);
+      if (token !== run.current) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = prefs.rate;
+      source.connect(ctx.destination);
+      const start = ctx.currentTime;
+      const tick = () => {
+        if (token !== run.current) return;
+        const estimated = Math.floor(
+          (chunk.length * (ctx.currentTime - start) * prefs.rate) / buffer.duration,
+        );
+        const word = from + chunk.lastIndexOf(" ", estimated) + 1;
+        remember(n, word);
+        highlight(word);
+        setTimeout(tick, 400);
+      };
+      source.onended = () => {
+        if (token !== run.current) return;
+        ++run.current;
+        highlight(-1);
+        if (n + 1 < pages.length) {
+          remember(n + 1, 0);
+          save({ ...book, page: n + 1 });
+          speak(n + 1, run.current);
+        } else stop();
+      };
+      source.start();
+      tick();
+    } catch (e) {
+      if (token !== run.current) return;
+      stop();
+      warn(
+        e instanceof Error && /voice|API key|narration/i.test(e.message)
+          ? e.message
+          : "Playback failed. Try the default voice.",
+      );
+    }
+  }
   function speak(n: number, token: number, from = 0) {
     if (!book || !alive.current || token !== run.current) return;
+    remember(n, from);
+    if (prefs.voice) {
+      void online(n, token, from);
+      return;
+    }
     const u = new SpeechSynthesisUtterance(pages[n].slice(from));
-    u.voice = voices.find((v) => v.voiceURI === prefs.voice) || null;
+
     u.rate = prefs.rate;
     u.onboundary = (e) => {
-      if (token === run.current) highlight(from + e.charIndex);
+      if (token === run.current) {
+        highlight(from + e.charIndex);
+        remember(n, from + e.charIndex);
+      }
     };
     u.onend = () => {
       if (token !== run.current || !alive.current) return;
       highlight(-1);
       if (n + 1 < pages.length) {
+        remember(n + 1, 0);
         save({ ...book, page: n + 1 });
         speak(n + 1, token);
       } else play(false);
@@ -510,6 +638,8 @@ export function Reader() {
                 className="min-h-11 rounded-full text-sm font-medium aria-pressed:bg-primary aria-pressed:text-white"
                 onClick={() => {
                   stop();
+                  if (i !== mode && mode !== 2 && position(mode)[0] === page)
+                    remember(page, Math.round(article.current?.scrollTop || 0));
                   switchMode(i);
                 }}
               >
@@ -517,6 +647,15 @@ export function Reader() {
               </button>
             ))}
           </div>
+          {!speaking && (
+            <button
+              className="min-h-11 text-primary text-sm font-medium"
+              disabled={disabled}
+              onClick={resumeMode}
+            >
+              {["Continue reading", "Continue reading aloud", "Continue listening"][mode]}
+            </button>
+          )}
           {Boolean(book.sections?.length) && (
             <select
               aria-label="Chapters and pages"
@@ -593,185 +732,219 @@ export function Reader() {
               ))}
             </div>
           </details>
-          <div className="flex items-center justify-between text-sm">
-            <span>
-              Passage {page + 1} of {book.count}
-            </span>
-            <button
-              className={secondary}
-              disabled={disabled || speaking}
-              onClick={() =>
-                save({
-                  ...book,
-                  marks: marked ? book.marks.filter((n) => n !== page) : [...book.marks, page],
-                })
-              }
-            >
-              {marked ? "Unmark" : "Bookmark"}
-            </button>
-          </div>
-          <article
-            ref={article}
-            className="rounded-2xl border border-border p-5 [overflow-wrap:anywhere]"
-            style={{
-              background: bg,
-              color,
-              fontFamily: prefs.font,
-              fontSize: prefs.size,
-              lineHeight: prefs.space,
-            }}
+          <div
+            ref={readerBox}
+            className={
+              full
+                ? "fixed inset-0 z-[200] flex flex-col gap-2 overflow-auto bg-background p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
+                : "space-y-3 scroll-mt-20"
+            }
           >
-            {text.split(" ").map((w, i) => {
-              const start = offset;
-              offset += w.length + 1;
-              return (
-                <span key={i}>
-                  {(cursor >= start && cursor < offset) ||
-                  book.highlights?.some(
-                    (h) => h.page === page && start < h.end && offset - 1 > h.start,
-                  ) ? (
-                    <mark>{w}</mark>
-                  ) : (
-                    w
-                  )}{" "}
-                </span>
-              );
-            })}
-          </article>
-          <div className="flex items-center gap-3">
-            <button className={secondary} disabled={disabled || !page} onClick={() => go(page - 1)}>
-              Back
-            </button>
-            <input
-              aria-label="Jump to passage"
-              className="min-w-0 flex-1"
-              type="range"
-              min={0}
-              max={book.count - 1}
-              value={page}
-              disabled={disabled}
-              onChange={(e) => go(+e.target.value)}
-            />
-            <button
-              className={secondary}
-              disabled={disabled || page === book.count - 1}
-              onClick={() => go(page + 1)}
-            >
-              Next
-            </button>
-          </div>
-          {mode === 0 && (
-            <PassageActions
-              key={book.id + ":" + page}
-              article={article}
-              page={page}
-              highlights={book.highlights || []}
-              onHighlights={async highlights=>{
-                const updated={...book,highlights}
-                lock(true)
-                try{
-                  await set(book.id,updated)
-                  open(updated)
-                  books(old=>old.map(x=>x.id===book.id?updated:x))
-                }catch(e){fail(e)}finally{lock(false)}
-              }}
-              source={text}
-              title={book.title + " · Passage " + (page + 1)}
-              disabled={disabled}
-            />
-          )}
-          {mode === 2 && (
-            <div className="flex flex-wrap gap-2">
-              <select
-                aria-label="Voice"
-                className={field}
-                disabled={speaking}
-                value={prefs.voice}
-                onChange={(e) => style({ voice: e.target.value })}
-              >
-                <option value="">Default voice</option>
-                {voices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} · {v.lang}
-                    {v.localService ? "" : " · online"}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Speed"
-                className={field}
-                disabled={speaking}
-                value={prefs.rate}
-                onChange={(e) => style({ rate: +e.target.value })}
-              >
-                {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
-                  <option key={v} value={v}>
-                    {v}×
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center justify-between text-sm gap-1">
+              <span>Passage {page + 1}</span>
               <button
-                className={button}
-                disabled={!window.speechSynthesis}
-                onClick={() => {
-                  if (!speaking) {
-                    warn("");
-                    speak(page, ++run.current);
-                  } else {
-                    if (paused) speak(page, ++run.current, Math.max(0, cursor));
-                    else {
-                      run.current++;
-                      speechSynthesis.cancel();
-                    }
-                    pause(!paused);
+                className="min-h-11 text-primary font-medium"
+                aria-pressed={full}
+                onClick={() => expand(!full)}
+              >
+                {full ? "Exit full screen" : "Full screen"}
+              </button>
+              <button
+                className={secondary}
+                disabled={disabled || speaking}
+                onClick={() =>
+                  save({
+                    ...book,
+                    marks: marked ? book.marks.filter((n) => n !== page) : [...book.marks, page],
+                  })
+                }
+              >
+                {marked ? "Unmark" : "Bookmark"}
+              </button>
+            </div>
+            <article
+              ref={article}
+              className={
+                "rounded-2xl border border-border p-5 [overflow-wrap:anywhere] overflow-y-auto " +
+                (full ? "min-h-40 flex-1" : "h-[48svh]")
+              }
+              onScroll={(e) => {
+                if (mode !== 2 && (e.currentTarget.scrollTop > 0 || position(mode)[0] === page))
+                  remember(page, Math.round(e.currentTarget.scrollTop));
+              }}
+              style={{
+                background: bg,
+                color,
+                fontFamily: prefs.font,
+                fontSize: prefs.size,
+                lineHeight: prefs.space,
+              }}
+            >
+              {text.split(" ").map((w, i) => {
+                const start = offset;
+                offset += w.length + 1;
+                return (
+                  <span key={i} data-current={cursor >= start && cursor < offset ? "" : undefined}>
+                    {(cursor >= start && cursor < offset) ||
+                    book.highlights?.some(
+                      (h) => h.page === page && start < h.end && offset - 1 > h.start,
+                    ) ? (
+                      <mark>{w}</mark>
+                    ) : (
+                      w
+                    )}{" "}
+                  </span>
+                );
+              })}
+            </article>
+            <div className="flex items-center gap-3">
+              <button
+                className={secondary}
+                disabled={disabled || !page}
+                onClick={() => go(page - 1)}
+              >
+                Back
+              </button>
+              <input
+                aria-label="Jump to passage"
+                className="min-w-0 flex-1"
+                type="range"
+                min={0}
+                max={book.count - 1}
+                value={page}
+                disabled={disabled}
+                onChange={(e) => go(+e.target.value)}
+              />
+              <button
+                className={secondary}
+                disabled={disabled || page === book.count - 1}
+                onClick={() => go(page + 1)}
+              >
+                Next
+              </button>
+            </div>
+            {!full && mode === 0 && (
+              <PassageActions
+                key={book.id + ":" + page}
+                article={article}
+                page={page}
+                highlights={book.highlights || []}
+                onHighlights={async (highlights) => {
+                  const updated = { ...book, highlights };
+                  lock(true);
+                  try {
+                    await set(book.id, updated);
+                    open(updated);
+                    books((old) => old.map((x) => (x.id === book.id ? updated : x)));
+                  } catch (e) {
+                    fail(e);
+                  } finally {
+                    lock(false);
                   }
                 }}
-              >
-                {speaking ? (paused ? "Resume" : "Pause") : "Play"}
-              </button>
-              {speaking && (
-                <button className={secondary} onClick={stop}>
-                  Stop
+                source={text}
+                title={book.title + " · Passage " + (page + 1)}
+                disabled={disabled}
+              />
+            )}
+            {mode === 2 && (
+              <div className="flex flex-wrap gap-2">
+                <select
+                  aria-label="Voice"
+                  className={field}
+                  disabled={speaking}
+                  value={prefs.voice}
+                  onChange={(e) => style({ voice: e.target.value })}
+                >
+                  <option value="">Default voice</option>
+                  {narrators.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Speed"
+                  className={field}
+                  disabled={speaking}
+                  value={prefs.rate}
+                  onChange={(e) => style({ rate: +e.target.value })}
+                >
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
+                    <option key={v} value={v}>
+                      {v}×
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className={button}
+                  disabled={!prefs.voice && !window.speechSynthesis}
+                  onClick={() => {
+                    if (!speaking) {
+                      warn("");
+                      speak(page, ++run.current);
+                    } else {
+                      if (prefs.voice && audio.current) {
+                        void (paused ? audio.current.resume() : audio.current.suspend());
+                      } else if (paused) speak(page, ++run.current, Math.max(0, cursor));
+                      else {
+                        run.current++;
+                        window.speechSynthesis?.cancel();
+                      }
+                      pause(!paused);
+                    }
+                  }}
+                >
+                  {speaking ? (paused ? "Resume" : "Pause") : "Play"}
                 </button>
-              )}
-              <p className="text-xs text-muted">
-                {window.speechSynthesis
-                  ? "Resume repeats the current word, or the passage if highlighting is unavailable. Online voices may send text to a speech service."
-                  : "This browser does not support speech playback."}
-              </p>
-            </div>
-          )}
-          {mode === 1 && (
-            <div className="space-y-3">
-              <p className="text-sm text-muted">
-                Read aloud in English for up to 90 seconds.</p><p className="text-sm text-muted">Online AI feedback uses your audio and text. Live highlighting may also send audio to your browser’s speech service. Track keeps your last 100 reviews on this device.
-              </p>
-              <button
-                className={button}
-                disabled={busy}
-                onClick={() => {
-                  if (recording) {
-                    if (rec.current?.state === "recording") rec.current.stop();
-                  } else void start();
-                }}
-              >
-                {recording ? "Stop & review" : "Start reading"}
-              </button>
-              {attempt.current && !busy && (
-                <button className={secondary} onClick={() => void submit()}>
-                  Retry review
+                {speaking && (
+                  <button className={secondary} onClick={stop}>
+                    Stop
+                  </button>
+                )}
+                <p className="text-xs text-muted">
+                  {prefs.voice
+                    ? "Online narration sends each passage for speech processing."
+                    : "Uses your browser’s default voice."}
+                </p>
+              </div>
+            )}
+            {mode === 1 && (
+              <div className="space-y-3">
+                <p className="text-sm text-muted">Read aloud in English for up to 90 seconds.</p>
+                <p className="text-sm text-muted">
+                  Online AI feedback uses your audio and text. Live highlighting may also send audio
+                  to your browser’s speech service. Track keeps your last 100 reviews on this
+                  device.
+                </p>
+                <button
+                  className={button}
+                  disabled={busy}
+                  onClick={() => {
+                    if (recording) {
+                      if (rec.current?.state === "recording") rec.current.stop();
+                    } else void start();
+                  }}
+                >
+                  {recording ? "Stop & review" : "Start reading"}
                 </button>
-              )}
-              {feedback && (
-                <section className={panel + " whitespace-pre-line"}>
-                  {feedback}
-                  <Link className="mt-3 block text-primary" to="/studio/track">
-                    View reading history
-                  </Link>
-                </section>
-              )}
-            </div>
-          )}
+                {attempt.current && !busy && (
+                  <button className={secondary} onClick={() => void submit()}>
+                    Retry review
+                  </button>
+                )}
+                {feedback && (
+                  <section className={panel + " whitespace-pre-line"}>
+                    {feedback}
+                    <Link className="mt-3 block text-primary" to="/studio/track">
+                      View reading history
+                    </Link>
+                  </section>
+                )}
+              </div>
+            )}
+            {full && error && <p role="alert">{error}</p>}
+          </div>
         </>
       )}
       {busy && <p role="status">Working…</p>}
@@ -785,6 +958,9 @@ export function Reader() {
             reset();
             try {
               await delMany([book.id, "text:" + book.id, "reader-last"]);
+              try {
+                modes.forEach((_, i) => localStorage.removeItem(placeKey(i)));
+              } catch {}
               books(shelf.filter((b) => b.id !== book.id));
               open(undefined);
               load([]);

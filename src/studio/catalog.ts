@@ -6,6 +6,7 @@ export const categories = [
   { id: 'control', name: 'Story & control', blurb: 'Stories, steering and steady thinking.' },
   { id: 'expression', name: 'Clear expression', blurb: 'Express your thoughts clearly, precisely and naturally.' },
   { id: 'negotiation', name: 'Negotiation', blurb: 'Find interests, protect value and reach workable agreements.' },
+  { id: 'business', name: 'Business Communication', blurb: 'Meetings, updates, feedback and client conversations.' },
 ] as const
 
 type Category = typeof categories[number]['id']
@@ -63,13 +64,36 @@ export const drills = [
   drill('negotiation', 'negotiation-pressure', 'Handle a difficult counterpart', 'Stay composed under interruptions and take-it-or-leave-it pressure.', 'A counterpart insists you accept their offer today and says another vendor is cheaper. Your minimum is $7,000 for the stated scope. Clarify the comparison, respond to pressure, and insist on workable terms without becoming combative.'),
   drill('negotiation', 'negotiation-close', 'Close and confirm an agreement', 'Turn tentative consensus into specific next steps.', 'You and a buyer have tentatively agreed on a $6,000 project, two milestones and a start next month. Summarize what is agreed, clarify any open terms, obtain confirmation and propose the next step. Do not claim agreement before the other party confirms.'),
 
+  drill('business', "business-update", "Project update", "Lead with the status.", "Your team finished 8 of 10 checks. Two need test data from IT by noon for a Friday release. Brief your director."),
+  drill('business', "business-brief", "Executive briefing", "Ask for a decision.", "A support pilot cut wait time from 12 minutes to 8. Extending it costs $2,000 next month. Ask the CFO for approval."),
+  drill('business', "business-meeting", "Open a meeting", "Give the room a purpose.", "Open a 15-minute meeting to choose between a Monday launch with fewer features and a full launch on Thursday."),
+  drill('business', "business-delegate", "Delegate a task", "Define what done means.", "Ask a colleague to review 20 invoices for duplicate charges and send exceptions by 3 pm tomorrow. Offer help."),
+  drill('business', "business-feedback", "Give constructive feedback", "Discuss behaviour and impact.", "A teammate sent two reports late this month. Finance had to delay its close. Give feedback privately and ask for a change."),
+  drill('business', "business-disagree", "Disagree professionally", "Challenge an idea respectfully.", "Your lead wants to skip testing to launch today. Suggest a two-hour critical-path check instead."),
+  drill('business', "business-escalate", "Escalate a blocker", "Make the next decision clear.", "A supplier missed two deliveries. Stock will last three days. An alternative costs 8% more. Ask your manager what to do."),
+  drill('business', "business-apology", "Handle a client complaint", "Take responsibility.", "A client was billed twice. Finance is investigating. Promise an update by 4 pm without guaranteeing a refund date."),
+  drill('business', "business-handover", "Hand over a project", "Prevent dropped work.", "You are away next week. Priya owns Monday’s demo. Access approval is pending with IT. The backup is a recorded demo. Brief the team."),
+  drill('business', "business-scope", "Clarify a vague request", "Ask before committing.", "A client asks for a better dashboard next week. Find out who will use it, what decision it supports and what matters most."),
+  drill('business', "business-results", "Present performance data", "Explain what the numbers mean.", "Orders rose from 100 to 120 while returns rose from 5 to 12. Explain both trends to a store owner and suggest a next step."),
+  drill('business', "business-recap", "Close a meeting", "Turn discussion into action.", "Marketing agreed to draft copy by Tuesday. Legal will review by Thursday. The launch date is undecided. Recap the meeting."),
 ]
-
 
 // Deterministic challenges within a drill. Changes are tied to difficulty, so
 // an exact-level review still repeats the same task and visible constraints.
 export type TrainDifficulty = 'beginner' | 'intermediate' | 'advanced'
 const trainLevelChallenges: Record<string, [string, string, string]> = {
+  'business-update': ["State progress, dependency and a specific request.","Deliver a concise first attempt without coaching, then answer a follow-up.","Explain what Friday depends on."],
+  'business-brief': ["Lead with a recommendation, quantify the change and make the cost clear.","Deliver a concise first attempt without coaching, then answer a follow-up.","Address uncertainty about next month without promising results."],
+  'business-meeting': ["State the decision, timebox and how the group will choose.","Deliver a concise first attempt without coaching, then answer a follow-up.","Bring the room back after a discussion about branding."],
+  'business-delegate': ["Specify output and deadline, invite questions and check capacity.","Deliver a concise first attempt without coaching, then answer a follow-up.","Respond if the colleague can only review ten."],
+  'business-feedback': ["Use observations, impact and a specific request without assuming motives.","Deliver a concise first attempt without coaching, then answer a follow-up.","Respond to a defensive explanation."],
+  'business-disagree': ["Acknowledge urgency, explain risk and propose an actionable alternative.","Deliver a concise first attempt without coaching, then answer a follow-up.","Handle a demand to ship immediately."],
+  'business-escalate': ["Separate facts from risk, give options and request a timely decision.","Deliver a concise first attempt without coaching, then answer a follow-up.","Explain the consequences of waiting a day."],
+  'business-apology': ["Acknowledge harm, give an owner and update time and avoid unsupported promises.","Deliver a concise first attempt without coaching, then answer a follow-up.","Handle a demand for an immediate refund."],
+  'business-handover': ["Distinguish ownership, deadline, dependency and fallback.","Deliver a concise first attempt without coaching, then answer a follow-up.","Explain when to switch to the backup."],
+  'business-scope': ["Ask focused discovery questions and avoid premature commitments.","Deliver a concise first attempt without coaching, then answer a follow-up.","Address conflicting priorities from two teams."],
+  'business-results': ["Compare order volume and return rates accurately. Avoid making up causes.","Deliver a concise first attempt without coaching, then answer a follow-up.","Explain why higher sales alone may be misleading."],
+  'business-recap': ["Confirm owners, deadlines and the open decision. Invite corrections.","Deliver a concise first attempt without coaching, then answer a follow-up.","Correct a claim that Friday is already confirmed."],
   'state-point-first': ['Take a moment to plan your main point and two reasons.', 'Answer without an outline, then clarify one reason in a follow-up.', 'Deliver the main point in one sentence under pressure, then defend it concisely when challenged.'],
   'explain-simply': ['Use one concrete example and define any unfamiliar term.', 'Explain without coaching prompts; answer a beginner’s follow-up.', 'Give a concise explanation to a skeptical beginner, then correct a misunderstanding without adding jargon.'],
   'organize-thoughts': ['Plan the problem, causes and action before speaking.', 'Group the given facts independently and answer a follow-up on your proposed action.', 'Present an executive-ready summary, then reorganize your response when challenged on the main cause.'],

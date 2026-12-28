@@ -31,25 +31,25 @@ function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) 
 
 const stats = [['15', 'AI buyers to call'], [String(drills.length - 1), 'speaking drills'], ['11', 'free practice tools']]
 const steps = [
-  ['Pick a track', 'Flow for cold calls, Train for everyday speaking, Tools for the free-tool directory.'],
+  ['Pick a track', 'Train for cold calls, Flow for everyday speaking, Tools for the free-tool directory.'],
   ['Just talk', 'Hands-free. The AI buyer or coach talks back, and your side is auto-recorded.'],
   ['Get scored, then told what next', 'A scorecard the moment you stop, and Track recommends the drill that fixes your weakest skill.'],
 ]
 
 const tracks = [
   {
-    icon: 'phone', name: 'Flow', subtitle: 'Professional · cold calls',
-    title: 'Flow — cold-call practice', label: 'Professional track',
+    icon: 'phone', name: 'Train', subtitle: 'Professional · cold calls',
+    title: 'Train — cold-call practice', label: 'Professional track',
     description: "Pick a buyer and a scenario, then talk like it's a real cold call. The buyer answers in character, listens, objects and pushes back.",
     summary: ['15 AI buyers with 40 scenarios', 'Full call, opener drill and objection drill', 'The buyer picks up, listens, objects and pushes back'],
     details: ['15 buyer personas, with 2–4 scenarios each — 40 in total', 'Three modes: Full call, Opener drill, Objection drill', 'Hands-free live voice with live captions and auto-recording', 'Scored on opener, discovery, objections and close', 'Your side of the call is recorded so you can play it back'],
   },
   {
-    icon: 'mic', name: 'Train', subtitle: 'Personal · speaking drills',
-    title: 'Train — speaking drills', label: 'Personal track',
+    icon: 'mic', name: 'Flow', subtitle: 'Personal · speaking drills',
+    title: 'Flow — speaking drills', label: 'Personal track',
     description: 'Short, focused drills with a voice coach who gives feedback between attempts. Includes clear expression and negotiation.',
-    summary: [`${drills.length - 1} drills across ${categories.length} skill groups, plus a speaking benchmark`, 'Clear expression, negotiation, articulation, flow, vocabulary, public speaking and story & control', 'A coach who gives feedback between attempts'],
-    details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought', 'Clear expression — point first, explain simply, organize thoughts, direct answers, support opinions, natural phrasing, precision and audience adaptation', 'Negotiation — prepare, discover interests, anchor, protect value, exchange concessions, trade-offs, boundaries, alternatives, pressure and agreement'],
+    summary: [`${drills.length - 1} drills across ${categories.length} skill groups, plus a speaking benchmark`, 'Business communication, clear expression, negotiation, articulation, flow, vocabulary, public speaking and story & control', 'A coach who gives feedback between attempts'],
+    details: ['Articulation — tongue twisters, crisp consonants, pace, word endings, tricky words, room projection', 'Flow — 30-second story, no-filler challenge, pause practice, one-breath sentences, start-to-finish story, thinking out loud', 'Vocabulary — upgrade plain words, word of the day, better verbs, describe without repeating, colourful adjectives', 'Public speaking — one-minute talk, hook practice, toast & thank-you, impromptu talk, persuade me, story for an audience', 'Story & control — story in a minute, story with a point, steer the conversation, handle the derail, think one line ahead, reset mid-sentence, show your thinking, explain what you thought', 'Clear expression — point first, explain simply, organize thoughts, direct answers, support opinions, natural phrasing, precision and audience adaptation', 'Negotiation — prepare, discover interests, anchor, protect value, exchange concessions, trade-offs, boundaries, alternatives, pressure and agreement', 'Business Communication — updates, meetings, feedback and client conversations'],
   },
   {
     icon: 'compass', name: 'Tools', subtitle: 'Free practice directory',
@@ -61,9 +61,9 @@ const tracks = [
   {
     icon: 'chart', name: 'Track', subtitle: 'Progress that recommends',
     title: 'Track — progress that recommends', label: 'Am I getting better?',
-    description: 'Flow and Train progress together, with streaks and graphs — plus what to do next.',
+    description: 'Train and Flow progress together, with streaks and graphs — plus what to do next.',
     summary: ['Daily and weekly streaks and a 7-day activity strip', 'Activity compared over time, with each track scored on its own scale', 'What to practise next, picked from your weakest skill'],
-    details: ['Daily and weekly streaks, sessions this week, best streak', 'Recommended next practice sits at the top, picked from your weakest skill', 'Skill breakdown per track — each on its own scale, so you compare progress, not unlike abilities', 'Activity compared over time (sessions completed), plus score trends per track by day, week or month', 'One unified session history across Flow and Train, with scores, improvement, feedback and recording playback', 'Every session adds deeper coaching: repeated words, better alternatives, quotes from your session and an exercise — and whether you improved on your next attempt'],
+    details: ['Daily and weekly streaks, sessions this week, best streak', 'Recommended next practice sits at the top, picked from your weakest skill', 'Skill breakdown per track — each on its own scale, so you compare progress, not unlike abilities', 'Activity compared over time (sessions completed), plus score trends per track by day, week or month', 'One unified session history across Train and Flow, with scores, improvement, feedback and recording playback', 'Every session adds deeper coaching: repeated words, better alternatives, quotes from your session and an exercise — and whether you improved on your next attempt'],
   },
 ] as const
 
@@ -72,7 +72,7 @@ const questions = [
   ['What does it cost?', 'Studio uses your own API key. Free-tier limits apply.'],
   ['Does it work on my phone?', 'Yes — open Flowt in your phone browser. Microphone access requires permission. Flowt tries to keep the screen awake during practice; manually locked-screen operation depends on Android and the browser.'],
   ['How am I scored?', 'Your coach assesses the observed skills in your actual transcript and, when recording is enabled, microphone recording. Unobserved skills remain unscored.'],
-  ['Does Flow feed Train?', 'Yes. If a cold call shows filler words or weak vocabulary, Studio recommends the exact Train drill that targets it.'],
+  ['Does Train feed Flow?', 'Yes. If a cold call shows filler words or weak vocabulary, Studio recommends the exact Flow drill that targets it.'],
 ]
 
 function StudioLink({ compact = false }: { compact?: boolean }) {
@@ -145,7 +145,7 @@ function Closing({ features = false }: { features?: boolean }) {
   return (
     <div className="rounded-3xl border border-border bg-card p-8 text-center shadow-xs sm:p-12">
       <h2 className={features ? `${heading} text-2xl sm:text-3xl` : sectionHeading}>{features ? 'Try it — no sign-up needed' : 'Ready when you are.'}</h2>
-      {!features && <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">Open Studio and start talking — your first Flow call or Train drill takes two minutes.</p>}
+      {!features && <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted sm:text-base">Open Studio and start talking — your first Train call or Flow drill takes two minutes.</p>}
       <div className={features ? 'mt-5' : 'mt-6'}><StudioLink /></div>
     </div>
   )
@@ -190,7 +190,7 @@ function HomePage() {
       </section>
       <section className={`${wrap} ${section}`}>
         <h2 className={sectionHeading}>Four parts, one studio</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Flow and Train feed each other, Tools keeps the free practice in one place, and Track ties it together.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Train and Flow feed each other, Tools keeps the free practice in one place, and Track ties it together.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">{tracks.map(track => <TrackCard key={track.name} track={track} />)}</div>
       </section>
       <section id="faq" className={band}>
@@ -217,7 +217,7 @@ function FeaturesPage() {
       <section className={`${wrap} pb-10 pt-14 sm:pt-20`}>
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Features</p>
         <h1 className={`${heading} mt-4 text-4xl sm:text-5xl`}>Everything inside Studio</h1>
-        <p className="mt-4 max-w-2xl leading-relaxed text-muted">One place for cold calls, speaking drills, free practice tools and progress — with Flow and Train feeding into each other.</p>
+        <p className="mt-4 max-w-2xl leading-relaxed text-muted">One place for cold calls, speaking drills, free practice tools and progress — with Train and Flow feeding into each other.</p>
       </section>
       <section aria-label="Studio features" className={`${wrap} space-y-5 pb-16 sm:pb-24`}>
         {tracks.map(track => <TrackCard key={track.name} track={track} detailed />)}

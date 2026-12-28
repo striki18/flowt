@@ -208,3 +208,11 @@ test('only recording browser can remove audio, never a transcript or assessment'
   assert.equal((await invoke({action:'removeRecording',id,removalKey})).status,200)
   assert.equal(requests.filter(r=>r.method==='DELETE').length,2)
 })
+
+test('all 12 business exercises start with their registered rubric',async()=>{
+ for(const id of ["business-update","business-brief","business-meeting","business-delegate","business-feedback","business-disagree","business-escalate","business-apology","business-handover","business-scope","business-results","business-recap"]){
+   reset()
+   const res=await invoke({action:'start',config:{...config,itemId:id},accent:'uk'})
+   assert.equal(res.status,200,id)
+ }
+})

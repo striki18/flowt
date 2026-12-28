@@ -11,7 +11,7 @@ function Home() {
     <main className="flex min-h-dvh flex-col bg-background md:hidden"><title>Flowt</title>
       <Link to="/studio/train" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 bg-primary px-6 pt-[env(safe-area-inset-top)] text-center text-white">
         <span className="font-display text-5xl font-semibold tracking-tight">Flowt</span>
-        <span className="text-sm opacity-90">Train · Flow · Track</span>
+        <span className="text-sm opacity-90">Flow · Train · Track</span>
         <span className="mt-2 text-sm font-medium">Open practice →</span>
       </Link>
       <Link to="/studio/notes" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 border-t border-border bg-card px-6 pb-[env(safe-area-inset-bottom)] text-center">
