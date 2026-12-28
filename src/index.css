@@ -297,11 +297,7 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .settings-group fieldset{min-width:0}
 
 @media (max-width:767px) {
-  .settings-group details[name=preferences]>summary::after {
-    content:"+";width:20px;height:auto;border:0;transform:none;text-align:center;
-    font:400 21px/1 system-ui;color:var(--color-primary);opacity:1
-  }
-  .settings-group details[name=preferences][open]>summary::after {content:"−";color:white}
+  .settings-group details[name=preferences][open]>summary::after {color:white;opacity:1}
   .settings-group details[name=preferences][open]>summary {
     margin:4px -12px 10px;padding-inline:12px;border-radius:14px;background:#19305b;color:white
   }

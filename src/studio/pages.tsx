@@ -5,8 +5,8 @@ import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
 import { PracticeArchive } from './solo'
-import { useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { tools } from './catalog'
 import { scenarioVersion } from './scenario-depth'
 import { ReviewPanel, VocabularyPractice } from './review-panel'
@@ -147,7 +147,11 @@ export function TrackPage() {
   const [filter, setFilter] = useState<Track | 'all'>('all')
   const [skillFilter,setSkillFilter]=useState('all')
   const [exerciseFilter,setExerciseFilter]=useState('all')
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const [query,go]=useSearchParams()
+  const section=query.get('section')
+  const session=section==='history'?workspace.sessions.find(item=>item.id===query.get('session')):undefined
+  useEffect(()=>{window.scrollTo(0,0)},[section,session?.id])
+  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Flow → Train check"]],[["reading","Reading aloud"],["archive","Solo recordings and data downloads"]]]
   const today = new Date()
   const sessions = workspace.sessions
   const latest = sessions.find(item => !item.config.benchmark && validScoredAttempt(item))
@@ -176,22 +180,35 @@ export function TrackPage() {
     ['This week', `${streak.thisWeek} ${streak.thisWeek === 1 ? 'session' : 'sessions'}`],
     ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
   ]
-  return <>
-    <PageTitle label="Track" title="Track" />
-    <ProgressView sessions={sessions} spoken={spoken}/>
-    <ReadingLog/>
+  if(session)return <>
+    <Link className="return-link" to="/studio/track?section=history">‹ Session history</Link>
+    <Scorecard key={session.id} result={session} previous={previousComparable(sessions,session)} />
+  </>
+  if(groups.some(group=>group.some(([id])=>id===section)))return <>
+    <Link className="return-link" to="/studio/track">‹ Track</Link>
     <div className="space-y-5">
-      <section className={panel+" next-practice"}>
-        <p className={eyebrow}>Recommended next practice</p>
-        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Flow: ${drill.name}` : 'Start with a Train call'}</h2>
-        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
-        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Train call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Flow drill'}</Link></div>
+      {section==='history'&&<>
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Train</option><option value="train">Flow</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
+        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Train call or a Flow drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
+          {history.map(item => <li key={item.id} className="py-3">
+            <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" onClick={()=>go({section:"history",session:item.id})}>
+              <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
+              <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} ›</span>
+            </button>
+
+          </li>)}
+        </ul>}
       </section>
-      <DailyWorkout sessions={sessions}/>
+      </>}
+      {section==='skills'&&<>
+      <section className={panel}>
+        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Skills vary by exercise and available audio.</p>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
+      </section>
       <SpeechPatterns sessions={sessions}/>
-      <PracticeArchive sessions={sessions}/>
-      <VocabularyPractice sessions={sessions}/>
-      <ReviewPanel sessions={sessions} now={today.getTime()} />
+      </>}
+      {section==='activity'&&<>
       <section className={panel}>
         <h2 className={h2}>Practice streaks</h2>
         <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Flow drill or Train call to keep your streak going.'}</p>
@@ -201,22 +218,8 @@ export function TrackPage() {
         <h2 className={h2}>Activity</h2><p className="mt-1 text-sm text-muted">Sessions per day · last 7 days</p>
         <ol className="mt-4 grid grid-cols-7 gap-1.5">{sevenDays.map(item => <li key={item.key} className={`rounded-lg border p-1.5 text-center sm:p-3 ${item.sessions.length ? 'border-primary/40 bg-accent' : 'border-border bg-background'}`}><span className="block text-xs leading-tight text-muted">{item.label}</span><span className="mt-1 block text-sm font-semibold" aria-label={`${item.sessions.length} sessions`}>{item.sessions.length}</span></li>)}</ol>
       </section>
-      <section className={panel}>
-        <h2 className={h2}>Skill breakdown</h2><p className="mt-1 text-sm text-muted">Skills vary by exercise and available audio.</p>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2"><SkillBreakdown track="flow" sessions={sessions} /><SkillBreakdown track="train" sessions={sessions} /></div>
-      </section>
-      <section className={panel}>
-        <h2 className={h2}>Speaking benchmark</h2>
-        <p className="mt-1 text-sm text-muted">Repeat weekly or monthly. Benchmarks are separate from skill averages.</p>
-        <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
-        {latestBenchmark&&<p className="mt-3 text-sm">Latest benchmark: <strong>{latestBenchmark.score.overall?.toFixed(1)}/10</strong>{previousBenchmark? ` · Previous comparable: ${previousBenchmark.score.overall?.toFixed(1)}/10`:' · No comparable previous benchmark yet.'}</p>}
-        {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
-      </section>
-      <section className={panel}>
-        <h2 className={h2}>Flow → Train check</h2>
-        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Train call, do its recommended Flow drill, then repeat the same buyer and scenario to measure improvement.</p>}
-        {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
-      </section>
+      </>}
+      {section==='trends'&&<>
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Train vs Flow</p></div>
           <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
@@ -225,19 +228,54 @@ export function TrackPage() {
         <TrendChart data={trend} />
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
-      <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Train</option><option value="train">Flow</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
-        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Train call or a Flow drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
-          {history.map(item => <li key={item.id} className="py-3">
-            <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
-              <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
-              <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} {expanded === item.id ? '−' : '+'}</span>
-            </button>
-            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={previousComparable(sessions,item)} /></div>}
-          </li>)}
-        </ul>}
+      </>}
+      {section==='workout'&&<>
+      <section className={panel+" next-practice"}>
+        <p className={eyebrow}>Recommended next practice</p>
+        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Flow: ${drill.name}` : 'Start with a Train call'}</h2>
+        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
+        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Train call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Flow drill'}</Link></div>
       </section>
+      <DailyWorkout standalone sessions={sessions}/>
+      </>}
+      {section==='retention'&&<>
+      <ReviewPanel sessions={sessions} now={today.getTime()} />
+      </>}
+      {section==='vocabulary'&&<>
+      <VocabularyPractice sessions={sessions}/>
+      </>}
+      {section==='benchmark'&&<>
+      <section className={panel}>
+        <h2 className={h2}>Speaking benchmark</h2>
+        <p className="mt-1 text-sm text-muted">Repeat weekly or monthly. Benchmarks are separate from skill averages.</p>
+        <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
+        {latestBenchmark&&<p className="mt-3 text-sm">Latest benchmark: <strong>{latestBenchmark.score.overall?.toFixed(1)}/10</strong>{previousBenchmark? ` · Previous comparable: ${previousBenchmark.score.overall?.toFixed(1)}/10`:' · No comparable previous benchmark yet.'}</p>}
+        {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
+      </section>
+      </>}
+      {section==='transfer'&&<>
+      <section className={panel}>
+        <h2 className={h2}>Flow → Train check</h2>
+        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a Train call, do its recommended Flow drill, then repeat the same buyer and scenario to measure improvement.</p>}
+        {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
+      </section>
+      </>}
+      {section==='reading'&&<>
+    <ReadingLog/>
+      </>}
+      {section==='archive'&&<>
+      <PracticeArchive sessions={sessions}/>
+      </>}
     </div>
+  </>
+  return <>
+    <PageTitle label="Track" title="Track" />
+    <ProgressView sessions={sessions} spoken={spoken}/>
+    <nav aria-label="Track details" className="track-groups">
+      {groups.map(group=><div className="settings-group" key={group[0][0]}>
+        {group.map(([id,label])=><Link key={id} to={'/studio/track?section='+id}>{label}</Link>)}
+      </div>)}
+    </nav>
   </>
 }
 

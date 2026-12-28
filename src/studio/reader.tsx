@@ -7,7 +7,7 @@ import { PassageActions } from "./passage-actions";
 import { fetchPageSnapshot } from "./nexus-link-extraction";
 import { memo, useMemo, useLayoutEffect, useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "idb-keyval";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { button, secondary, panel, h2 } from "./layout";
 import { getGeminiKey } from "./services";
 import { extractReading } from "./reading";
@@ -92,9 +92,9 @@ export function ReadingLog() {
       .then((v) => save(v || []))
       .catch(() => {});
   }, []);
-  if (!log.length) return null;
+  if (!log.length) return <p className="text-muted">No reading reviews yet.</p>;
   return (
-    <details className={panel + " mb-4"}>
+    <details open className={panel + " mb-4"}>
       <summary>Reading aloud · {log.length} reviews on this device</summary>
       {log.map((e) => (
         <div key={e.time} className="my-3 break-words text-sm">
@@ -165,6 +165,10 @@ async function assess(audio: Blob, passage: string, signal: AbortSignal) {
   return String(result);
 }
 export function Reader() {
+  const [params,setParams]=useSearchParams()
+  const library=params.has('library')
+  const [query,findBook]=useState('')
+  useEffect(()=>{if(library)window.scrollTo(0,0)},[library])
   const [initialBook] = useState(() => {
     const id = new URLSearchParams(window.location.search).get("book");
     return id && /^book:[a-f0-9-]{36}$/i.test(id) ? id : undefined;
@@ -261,6 +265,7 @@ export function Reader() {
       load(content);
       open(b);
       await set("reader-last", b.id);
+      return true;
     } catch (e) {
       fail(e);
     } finally {
@@ -470,7 +475,7 @@ export function Reader() {
     }
     const [n, w] = position(mode);
     alignPage(page, n === page && mode !== 2 ? w : 0);
-  }, [page, book?.id, mode, full, prefs.size, prefs.font, prefs.space]);
+  }, [page, book?.id, mode, full, library, prefs.size, prefs.font, prefs.space]);
   useLayoutEffect(() => {
     clearTimeout(scrollDelay.current);
     return () => clearTimeout(scrollDelay.current);
@@ -720,9 +725,22 @@ export function Reader() {
     }
     return groups;
   }, [book?.highlights]);
+  if(library){
+    const visible=shelf.filter(b=>b.title.toLowerCase().includes(query.trim().toLowerCase()))
+    return <div className="mx-auto max-w-2xl">
+      <Link className="return-link" to="/studio/read">‹ Read</Link>
+      <h1 className="font-display text-4xl mb-4">Library</h1>
+      <input className={field+' w-full mb-5'} type="search" placeholder="Search library" aria-label="Search library" value={query} onChange={e=>findBook(e.target.value)}/>
+      {error&&<p role="alert">{error}</p>}
+      {!visible.length&&<p className="text-muted">{query?'No matching books.':'Add a book or article in Read.'}</p>}
+      <div className="book-library">{visible.map(b=><button key={b.id} disabled={disabled} onClick={async()=>{
+        if(await select(b)){setParams({book:b.id});requestAnimationFrame(()=>readerBox.current?.scrollIntoView({block:'start'}))}
+      }}><Artwork title={b.title} cover={b.cover}/><strong>{b.title}</strong><small>{b.marks.length?b.marks.length+' bookmarked':'Passage '+(b.page+1)}</small></button>)}</div>
+    </div>
+  }
   return (
     <div className="reader-studio mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
-      <h1 className="font-display text-3xl font-semibold">Read</h1>
+      <div className="flex justify-between items-center"><h1 className="font-display text-3xl font-semibold">Read</h1><button aria-label="Library" className={secondary} disabled={disabled} onClick={()=>{stop();findBook('');setParams({library:'1'})}}>Library ›</button></div>
       <div className="grid grid-cols-3 gap-2">
         {["URL", "Paste text"].map((m) => (
           <button
@@ -1145,7 +1163,7 @@ export function Reader() {
                 {feedback && (
                   <section className={panel + " whitespace-pre-line"}>
                     {feedback}
-                    <Link className="mt-3 block text-primary" to="/studio/track">
+                    <Link className="mt-3 block text-primary" to="/studio/track?section=reading">
                       View reading history
                     </Link>
                   </section>

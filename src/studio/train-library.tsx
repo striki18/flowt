@@ -39,7 +39,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
   const selectSkill = (id: string) => {
     if (id === 'benchmark') { onChoose(benchmark.id); return }
     const first = practiceDrills.find(item => item.category === id)
-    if (first && (isBenchmark || skill.id !== id)) onChoose(first.id)
+    if (first) onChoose(!isBenchmark && skill.id===id?drill.id:first.id)
   }
 
   return <div className="min-w-0 space-y-4">
@@ -72,7 +72,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
         </div>
       </aside>
 
-      <section aria-label="Selected exercise" className="drill-sheet">
+      <section tabIndex={-1} aria-label="Selected exercise" className="drill-sheet">
         {isBenchmark ? <p className="drill-label">Benchmark · Up to 2 minutes</p> :
           <details key={drill.id} open={repeat || undefined}>
             <summary className="drill-label">{skill.name} · {level}</summary>

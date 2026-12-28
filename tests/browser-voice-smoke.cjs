@@ -115,8 +115,8 @@ console.log('Failed save survives reload with identical session ID, transcript a
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
 const weakResult={...workspace.sessions[0],id:'review-fixture',finishedAt:Date.now()-1000,score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
 workspace.sessions=[weakResult];
-await page.goto(origin+'/studio/track');await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
-await page.getByText('Solo recordings and data downloads',{exact:true}).click()
+await page.goto(origin+'/studio/track');await page.getByRole('link',{name:'Skill retention'}).click();await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
+await page.goto(origin+'/studio/track?section=archive')
 const report=page.waitForEvent('download')
 await page.getByRole('button',{name:'Download feedback report'}).click()
 assert.match(require('node:fs').readFileSync(await (await report).path(),'utf8'),/State your point and a concrete example/)
@@ -124,7 +124,7 @@ await page.getByRole('button',{name:'Keep loaded sessions offline'}).click()
 await page.getByText('Loaded sessions available offline on this device.').waitFor()
 const originalSessions=workspace.sessions
 workspace.sessions=[]
-await page.reload()
+await page.goto(origin+'/studio/track?section=retention')
 await page.getByText('1 due',{exact:true}).waitFor()
 workspace.sessions=originalSessions
 console.log('Feedback export and cached history beyond server response passed')
@@ -144,6 +144,7 @@ await page.getByText(/Personal playbook · Structure/).click();
 await page.getByText(/Self-reported · A colleague/).waitFor();
 assert.equal(await page.getByRole('progressbar',{name:'Scheduled review passes'}).getAttribute('aria-valuenow'),'0');
 console.log('Playbook reflection persisted without affecting scored review');
+await page.goto(origin+'/studio/track?section=history')
 await page.getByRole('button',{name:/5.0 \/ 10/}).first().click()
 await page.getByText('Replay · Retry this moment').click()
 await page.getByText('Record a revised answer').click()
@@ -153,6 +154,7 @@ await page.waitForTimeout(1200)
 await page.getByRole('button',{name:/Stop solo/}).click()
 await page.getByText(/Compare the recording with your original/).waitFor()
 console.log('Replay records a revised answer without a new Gemini call')
+await page.goto(origin+'/studio/track?section=retention')
 await reviewLink.click();
 await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
 await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();
@@ -160,7 +162,7 @@ console.log('Evidence-backed review appears after assessment and preserves the o
 const baseline={...weakResult,id:'first-call',finishedAt:Date.now()-5000,config:{...weakResult.config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',itemId:'skeptic'}}
 const pass={...baseline,id:'passed-call',finishedAt:Date.now()-3000,score:{...baseline.score,skills:[{...baseline.score.skills[0],value:8}]}}
 workspace.sessions=[pass,baseline]
-await page.goto(origin+'/studio/track')
+await page.goto(origin+'/studio/track?section=retention')
 const nextCase=page.getByRole('link',{name:'Try a new situation'})
 await nextCase.waitFor()
 const challenge=new URL(await nextCase.getAttribute('href'),origin)

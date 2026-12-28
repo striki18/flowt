@@ -103,7 +103,7 @@ function savedPlan():Plan|undefined{
     if(value&&goals.some(([goal])=>goal===value.goal)&&[7,30,90].includes(value.days)&&[5,10,20].includes(value.minutes)&&Number.isFinite(value.started))return value
   }catch{}
 }
-export function DailyWorkout({sessions}:{sessions:Result[]}){
+export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone?:boolean}){
   const [plan,setPlan]=useState(savedPlan)
   const [goal,setGoal]=useState(plan?.goal||'Clear expression')
   const [days,setDays]=useState(plan?.days||7)
@@ -143,7 +143,7 @@ export function DailyWorkout({sessions}:{sessions:Result[]}){
     try{localStorage.setItem(planKey,JSON.stringify(next));setPlan(next);setError('')}
     catch{setError('Plan storage unavailable. You can still follow this workout.')}
   }
-  return <details className={panel}>
+  return <details open={standalone} className={panel}>
     <summary className="cursor-pointer font-medium"><span className="workout-icon"><Icon name="calendar"/></span>Daily workout · {minutes} minutes</summary>
     <div className="mt-4 space-y-3 text-sm">
       <Link className={secondary} to={drillLink('benchmark-speaking')}>Take a speaking baseline</Link>

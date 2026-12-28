@@ -140,7 +140,7 @@ export function VocabularyPractice({sessions}:{sessions:Result[]}){
       setAttempt('');setPhrase('');setMessage('Vocabulary saved locally.')
     }catch{setMessage('Could not save vocabulary on this device.')}
   }
-  return <details className={panel}>
+  return <details open className={panel}>
     <summary className="cursor-pointer font-medium">Active vocabulary · {goals.filter(g=>g.due<=Date.now()).length} due</summary>
     <div className="mt-3 space-y-3 text-sm">
       {frequent.length>0&&<p>Adjacent repetitions in recent sessions · {frequent.map(([term,n])=>term+' ('+n+' sessions)').join(', ')}</p>}

@@ -151,7 +151,7 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
       download('flowt-history.json',JSON.stringify({version:1,sessions,solo,reviews},null,2),'application/json')
     }catch{setError('Could not export local practice.')}
   }
-  return <details className={panel}>
+  return <details open className={panel}>
     <summary className="cursor-pointer font-medium">Solo recordings and data downloads</summary>
     <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Solo attempts do not affect scores.</p>
     <div className="flex flex-wrap gap-2">
