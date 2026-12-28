@@ -1,6 +1,10 @@
 // Nexus keeps its private library in the browser. Nothing here is sent to Supabase.
 export type MemoryKind = 'note' | 'link' | 'bookmark'
-export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; legacyCategory?: string }
+export const PAGE_TITLE_LIMIT = 300
+export const PAGE_DESCRIPTION_LIMIT = 1_000
+export const PAGE_ARTICLE_LIMIT = 30_000
+export type PageSnapshot = { title: string; description: string; articleText: string; fetchedAt: number }
+export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; legacyCategory?: string; pageSnapshot?: PageSnapshot }
 export type MemoryEdge = { id: string; a: string; b: string; manual: boolean }
 export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
@@ -125,6 +129,17 @@ export async function loadNexus(db: IDBDatabase): Promise<NexusData> {
 export async function putRecord(db: IDBDatabase, store: 'items'|'edges', record: MemoryItem | MemoryEdge) {
   const tx = db.transaction(store, 'readwrite'); const done = transactionDone(tx); tx.objectStore(store).put(record); await done
 }
+export async function updateMemory(db: IDBDatabase, id: string, update: (item: MemoryItem) => MemoryItem | undefined) {
+  const tx = db.transaction(STORE_ITEMS, 'readwrite')
+  const items = tx.objectStore(STORE_ITEMS)
+  let updated: MemoryItem | undefined
+  await readThenWrite(tx, items.get(id) as IDBRequest<MemoryItem | undefined>, current => {
+    if (!current) return
+    updated = update(current)
+    if (updated) items.put(updated)
+  })
+  return updated
+}
 export async function deleteRecord(db: IDBDatabase, store: 'items'|'edges', id: string) {
   const tx = db.transaction(store, 'readwrite'); const done = transactionDone(tx); tx.objectStore(store).delete(id); await done
 }
@@ -152,6 +167,18 @@ export function parseBookmarkHtml(html: string): MemoryItem[] {
 export function exportNexus(data: NexusData) {
   return JSON.stringify({ format: 'flowt-nexus', version: 1, exportedAt: new Date().toISOString(), ...data }, null, 2)
 }
+function parsePageSnapshot(value: unknown): PageSnapshot | undefined {
+  if (value === undefined) return
+  const page = value as Partial<PageSnapshot> | null
+  if (!page || typeof page.title !== 'string' || page.title.length > PAGE_TITLE_LIMIT
+    || typeof page.description !== 'string' || page.description.length > PAGE_DESCRIPTION_LIMIT
+    || typeof page.articleText !== 'string' || page.articleText.length > PAGE_ARTICLE_LIMIT
+    || typeof page.fetchedAt !== 'number' || !Number.isFinite(page.fetchedAt) || page.fetchedAt < 0
+    || ![page.title, page.description, page.articleText].some(field => field.trim())) {
+    throw new Error('Backup contains invalid saved page text.')
+  }
+  return { title: page.title, description: page.description, articleText: page.articleText, fetchedAt: page.fetchedAt }
+}
 export function parseImport(json: string): NexusData {
   const obj: unknown = JSON.parse(json)
   if (!obj || typeof obj !== 'object') throw new Error('Invalid backup file')
@@ -170,7 +197,9 @@ export function parseImport(json: string): NexusData {
       throw new Error('Backup contains an invalid or duplicate memory.')
     }
     ids.add(item.id)
-    return { ...item, topics: item.topics ?? topicsFor(item as MemoryItem) } as MemoryItem
+    const pageSnapshot = parsePageSnapshot(item.pageSnapshot)
+    if (pageSnapshot && (item.kind === 'note' || !item.url)) throw new Error('Backup contains page text without a link.')
+    return { ...item, topics: item.topics ?? topicsFor(item as MemoryItem), ...(pageSnapshot ? { pageSnapshot } : {}) } as MemoryItem
   })
   const edgeIds = new Set<string>()
   const edges = value.edges.map((entry: unknown): MemoryEdge => {
@@ -187,7 +216,10 @@ export function parseImport(json: string): NexusData {
 }
 
 function sameMemory(a: MemoryItem, b: MemoryItem) {
-  return a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
+  const one = a.pageSnapshot
+  const two = b.pageSnapshot
+  const samePage = !one || !two || (one.title === two.title && one.description === two.description && one.articleText === two.articleText)
+  return samePage && a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
     && a.legacyCategory === b.legacyCategory && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
 }
 
@@ -197,6 +229,7 @@ export async function mergeImport(db: IDBDatabase, imported: NexusData) {
   const edges = tx.objectStore(STORE_EDGES)
   let added = 0
   let copies = 0
+  let pagesRestored = 0
   await readThenWrite(tx, items.getAll() as IDBRequest<MemoryItem[]>, records => {
     const known = new Map(records.map(item => [item.id, item]))
     const incomingIds = new Set(imported.items.map(item => item.id))
@@ -208,7 +241,16 @@ export async function mergeImport(db: IDBDatabase, imported: NexusData) {
         id = JSON.stringify(['nexus-recovery', item.id, ++suffix])
       }
       restoredIds.set(item.id, id)
-      if (known.has(id)) continue
+      const current = known.get(id)
+      if (current) {
+        if (item.pageSnapshot && !current.pageSnapshot) {
+          const enriched = { ...current, pageSnapshot: item.pageSnapshot }
+          items.put(enriched)
+          known.set(id, enriched)
+          pagesRestored++
+        }
+        continue
+      }
       const restored = { ...item, id }
       items.add(restored)
       known.set(id, restored)
@@ -232,5 +274,5 @@ export async function mergeImport(db: IDBDatabase, imported: NexusData) {
       }
     }
   })
-  return { added, copies }
+  return { added, copies, pagesRestored }
 }

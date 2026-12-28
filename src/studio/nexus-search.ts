@@ -18,6 +18,9 @@ export function indexMemories(items: MemoryItem[]) {
       [decode(item.url ?? ''), 8],
       [item.body, 5],
       [[item.legacyCategory, ...item.topics].join(' '), 3],
+      [item.pageSnapshot?.title ?? '', 9],
+      [item.pageSnapshot?.description ?? '', 4],
+      [item.pageSnapshot?.articleText ?? '', 2],
     ]
     for (const [value, weight] of fields) {
       for (const word of new Set(words(value))) {

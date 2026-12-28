@@ -98,3 +98,27 @@ test('finds local metadata, accented text, encoded URLs and non-Latin text', () 
   assert.deepEqual(search('ideas refer'), [note])
   assert.deepEqual(search('मराठी'), [note])
 })
+
+test('round trips optional page snapshots and rejects malformed saved page text', () => {
+  const link = makeMemory('link', 'My private notes', 'My link', 'https://example.com')
+  const snapshot = { title: 'Page title', description: 'Page description', articleText: 'Article text', fetchedAt: 1000 }
+  const data = { items: [{ ...link, pageSnapshot: snapshot }], edges: [] }
+  assert.deepEqual(parseImport(exportNexus(data)), data)
+  assert.deepEqual(parseImport(exportNexus({ items: [link], edges: [] })).items, [link])
+  const oversized = { ...snapshot, articleText: 'x'.repeat(30_001) }
+  assert.throws(() => parseImport(exportNexus({ items: [{ ...link, pageSnapshot: oversized }], edges: [] })), /invalid saved page text/)
+  assert.throws(() => parseImport(exportNexus({ items: [{ ...link, pageSnapshot: null }], edges: [] })), /invalid saved page text/)
+})
+
+test('searches stored page titles, descriptions and article text with existing memories', () => {
+  const link = {
+    ...makeMemory('link', 'My notes', 'Saved website', 'https://example.com'),
+    pageSnapshot: { title: 'Glacier Science', description: 'Measuring ice', articleText: 'Retreat affects the valley', fetchedAt: 1000 },
+  }
+  const note = makeMemory('note', '', 'Glacier retreat')
+  const bookmark = makeMemory('bookmark', '', 'Glacier retreat readings', 'https://example.com/reading')
+  const search = indexMemories([link, note, bookmark])
+  assert.deepEqual(search('measur valley'), [link])
+  assert.deepEqual(new Set(search('glaci retreat')), new Set([link, note, bookmark]))
+  assert.equal(search('glaci retreat').at(-1), link)
+})

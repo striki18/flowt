@@ -3,7 +3,8 @@ import { Link, useBlocker } from 'react-router'
 import { cloud, getGeminiKey } from './services'
 import { Icon } from './layout'
 import { indexMemories } from './nexus-search'
-import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
+import { fetchPageSnapshot } from './nexus-link-extraction'
+import { deleteMemory, deleteRecord, exportNexus, legacyNotesKey, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, parseLegacyNotes, putRecord, related, topicsFor, updateMemory, type MemoryEdge, type MemoryItem, type NexusData } from './nexus-store'
 
 type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph'
 const empty: NexusData = { items: [], edges: [] }
@@ -32,6 +33,8 @@ export function NotesPage() {
   const [transcribing, setTranscribing] = useState(false)
   const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null)
   const [status, setStatus] = useState('')
+  const [pageStatus, setPageStatus] = useState<{ id: string; text: string; pending: boolean }>()
+  const pageRequest = useRef<AbortController | null>(null)
   const [edgeTarget, setEdgeTarget] = useState('')
   const db = useRef<IDBDatabase | null>(null)
   const rec = useRef<MediaRecorder | null>(null)
@@ -112,19 +115,26 @@ export function NotesPage() {
     void initialize()
     return () => {
       cancelled = true
+      pageRequest.current?.abort()
       opened?.close()
       db.current = null
       if(rec.current?.state === 'recording') { rec.current.onstop = null; rec.current.stop() }
       stream.current?.getTracks().forEach(t=>t.stop())
     }
   }, [])
+  function showSavedItem(item: MemoryItem) {
+    setData(old => ({ ...old, items: [item, ...old.items.filter(i => i.id !== item.id)].sort((a,b)=>b.updatedAt-a.updatedAt) }))
+  }
   async function saveItem(item: MemoryItem) {
     await putRecord(connection(), 'items', item)
-    setData(old => ({ ...old, items: [item, ...old.items.filter(i => i.id !== item.id)].sort((a,b)=>b.updatedAt-a.updatedAt) }))
+    showSavedItem(item)
   }
   function saveDraft(item: MemoryItem) {
     void enqueue(async () => {
-      await saveItem(item)
+      const { title, body, updatedAt, topics } = item
+      const saved = await updateMemory(connection(), item.id, current => ({ ...current, title, body, updatedAt, topics }))
+      if (!saved) throw new Error('This memory was removed before the changes could be saved.')
+      showSavedItem(saved)
       setDrafts(old => {
         if (old.get(item.id) !== item) return old
         const next = new Map(old)
@@ -160,6 +170,42 @@ export function NotesPage() {
       setSelected(item.id); setLinkInput(''); setShowLink(false); setView('links')
       setStatus('Link saved.')
     })
+  }
+  async function savePageText(item: MemoryItem) {
+    const url = item.url
+    if (!url || pageRequest.current) return
+    const controller = new AbortController()
+    pageRequest.current = controller
+    setPageStatus({ id: item.id, text: 'Reading page…', pending: true })
+    let text = 'Page text saved on this device.'
+    try {
+      const snapshot = await fetchPageSnapshot(url, controller.signal)
+      await enqueue(async () => {
+        if (controller.signal.aborted) return
+        let keptPreviousCopy = false
+        const saved = await updateMemory(connection(), item.id, current => {
+          if (current.url !== url || current.kind === 'note' || controller.signal.aborted) return
+          if (!snapshot.articleText && current.pageSnapshot?.articleText) {
+            keptPreviousCopy = true
+            return
+          }
+          return { ...current, pageSnapshot: snapshot }
+        })
+        if (saved) {
+          showSavedItem(saved)
+          if (!snapshot.articleText) text = 'Page details saved. No readable article text was found.'
+        } else {
+          text = keptPreviousCopy
+            ? 'No readable article text was found. Your previous copy is still saved.'
+            : 'The saved link changed before page text could be added.'
+        }
+      })
+    } catch (error) {
+      text = error instanceof Error ? error.message : 'Nexus could not save this page.'
+    } finally {
+      pageRequest.current = null
+      if (!controller.signal.aborted) setPageStatus({ id: item.id, text, pending: false })
+    }
   }
   async function transcribe(audio: Blob) {
     setTranscribing(true); setStatus('Transcribing…')
@@ -238,9 +284,11 @@ export function NotesPage() {
       const imported = bookmarks ? { items: parseBookmarkHtml(source), edges: [] }
         : source.trimStart().startsWith('[') ? { items: parseLegacyNotes(source), edges: [] }
         : parseImport(source)
-      const { added, copies } = await mergeImport(storage, imported)
+      const { added, copies, pagesRestored } = await mergeImport(storage, imported)
       setData(await loadNexus(storage))
-      setStatus(bookmarks ? added+' bookmarks imported.' : added+' memories restored. '+(copies ? copies+' conflicting versions were restored as separate copies.' : 'Existing memories were kept.'))
+      const recovery = copies ? copies+' conflicting versions were restored as separate copies.' : 'Existing memories were kept.'
+      const restoredPages = pagesRestored ? ' Saved page text restored for '+pagesRestored+' existing '+(pagesRestored === 1 ? 'memory.' : 'memories.') : ''
+      setStatus(bookmarks ? added+' bookmarks imported.' : added+' memories restored. '+recovery+restoredPages)
       setImportOpen(false)
     })
   }
@@ -259,7 +307,9 @@ export function NotesPage() {
       download('flowt-original-notes.json', raw)
     } catch (e) { report(e) }
   }
-  const active = selected ? drafts.get(selected) ?? data.items.find(i=>i.id===selected) : undefined
+  const savedActive = data.items.find(i=>i.id===selected)
+  const activeDraft = selected ? drafts.get(selected) : undefined
+  const active = activeDraft ? { ...activeDraft, pageSnapshot: savedActive?.pageSnapshot } : savedActive
   const hasDrafts = drafts.size > 0
   const disabled = !ready || !writable || busy
   const searching = search.trim().length > 0
@@ -333,6 +383,16 @@ export function NotesPage() {
           <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
           {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
           <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>
+          {active.url && active.kind !== 'note' && <div className="space-y-2 border-t border-border pt-3">
+            <button type="button" className={quiet} disabled={disabled || pageStatus?.pending} onClick={()=>void savePageText(active)}>{active.pageSnapshot ? 'Refresh page text' : 'Save page text'}</button>
+            {pageStatus?.id === active.id && <p role="status" className="text-xs text-muted">{pageStatus.text}</p>}
+            {active.pageSnapshot && <details className="space-y-2 text-sm">
+              <summary className="cursor-pointer text-muted">Saved page copy</summary>
+              {active.pageSnapshot.title && <p className="font-medium">{active.pageSnapshot.title}</p>}
+              {active.pageSnapshot.description && <p>{active.pageSnapshot.description}</p>}
+              {active.pageSnapshot.articleText && <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{active.pageSnapshot.articleText}</p>}
+            </details>}
+          </div>}
           <div className="border-t border-border pt-3"><p className="mb-2 text-xs font-medium text-muted">Related memories</p>
             {connections.length===0?<p className="text-xs text-muted">Connections will appear as your library grows.</p>:<div className="space-y-2">{connections.map(p=><div key={p.item?.id} className="flex items-center justify-between gap-2"><button className="min-w-0 truncate text-left text-sm underline-offset-2 hover:underline" onClick={()=>setSelected(p.item?.id||null)}>{p.item?.title}</button>{p.edge?.manual&&<button className="shrink-0 text-xs text-muted underline" disabled={disabled} onClick={()=>removeEdge(p.edge!)}>Unlink</button>}</div>)}</div>}
             {data.items.length>1&&<form onSubmit={e=>{e.preventDefault();if(edgeTarget)addEdge(active.id,edgeTarget)}} className="mt-3 flex gap-2"><select aria-label="Connect another memory" value={edgeTarget} onChange={e=>setEdgeTarget(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-border bg-card p-2 text-xs"><option value="">Connect another memory…</option>{data.items.filter(i=>i.id!==active.id).map(i=><option key={i.id} value={i.id}>{titleFor(i)}</option>)}</select><button className={quiet} disabled={disabled || !edgeTarget}>Connect</button></form>}
