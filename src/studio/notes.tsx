@@ -992,7 +992,16 @@ export function NotesPage() {
                         </p>
                       )}
                     <div className="library-message">
-                      {item && (
+                      {item?.bookId ? (
+                        <>
+                          <Link className="block text-left" to={"/studio/read?book="+encodeURIComponent(item.bookId)}>
+                            <strong className="block font-medium">{titleFor(item)}</strong>
+                            <span className="line-clamp-3 whitespace-pre-wrap">{item.body.slice(0,500)}</span>
+                            <span className="mt-2 block text-sm font-medium text-primary">Open in Read →</span>
+                          </Link>
+                          <button className="min-h-10 text-sm text-muted underline" disabled={recording||transcribing||!!voiceDraft} onClick={()=>focus(item.id)}>Edit note</button>
+                        </>
+                      ) : item && (
                         <button
                           aria-label={[
                             titleFor(item),
@@ -1023,14 +1032,7 @@ export function NotesPage() {
                           )}
                         </button>
                       )}
-                      {item?.bookId && (
-                        <Link
-                          className="mt-2 inline-block text-sm font-medium text-primary"
-                          to={"/studio/read?book=" + encodeURIComponent(item.bookId)}
-                        >
-                          Open in Read →
-                        </Link>
-                      )}
+
                       {row && (
                         <div className="text-xs">
                           <AudioPlayer clip={row.audio} />{" "}

@@ -7,7 +7,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
  if(server)for(let i=0;i<100;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,120))}
  const b=await chromium.launch()
  try{
-  const p=await b.newPage({viewport:{width:360,height:800}})
+  const p=await b.newPage({viewport:{width:360,height:800},hasTouch:true})
   p.setDefaultTimeout(15000)
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   const click=name=>p.getByRole('button',{name,exact:true}).click()
@@ -33,6 +33,8 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   await click('Notes')
   await draft.fill('A fresh idea for the workshop.')
   await draft.press('Enter')
+  assert.equal(await draft.inputValue(),'A fresh idea for the workshop.\n')
+  await click('Send')
   await p.getByRole('button',{name:'A fresh idea for the workshop.'}).waitFor()
   if(process.env.FLOWT_CAPTURE)await p.screenshot({path:'../library.png'})
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -44,6 +46,29 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   await p.getByLabel('Search all memories').fill('workshop')
   await p.getByRole('button',{name:'A fresh idea for the workshop.'}).waitFor()
   assert.deepEqual(await p.getByRole('navigation',{name:'Notes sections'}).getByRole('button').allTextContents(),['Notes','Links','Favourites','Graph'])
-  console.log('Share draft, mixed link, favourite, enter to send, reload passed')
+  await click('Notes')
+  for(const [name,words] of [['First.txt','A morning walk through the park. '],['Second.txt','A quiet afternoon at the beach. ']]){
+    await p.getByLabel('Attach a book').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(words.repeat(80))})
+    await click('Send')
+    await p.getByText(name,{exact:true}).waitFor()
+  }
+  const openTitle=async (name,words)=>{
+    await p.getByText(name,{exact:true}).tap()
+    await p.waitForURL('**/studio/read?book=*')
+    await p.locator('article').filter({hasText:words}).waitFor()
+    assert.equal(await p.getByLabel('Bookshelf',{exact:true}).locator('option:checked').textContent(),name)
+  }
+  await openTitle('First.txt','morning walk')
+  await click('Next')
+  await click('Bookmark')
+  await p.getByRole('button',{name:'Unmark',exact:true}).waitFor()
+  await p.getByRole('link',{name:'Notes',exact:true}).click()
+  await openTitle('Second.txt','quiet afternoon')
+  await p.getByRole('link',{name:'Notes',exact:true}).click()
+  await openTitle('First.txt','morning walk')
+  await p.getByRole('button',{name:'Unmark',exact:true}).waitFor()
+  await p.locator('[data-active-passage][data-passage="1"]').waitFor()
+  console.log('Direct touch on book opens correct saved position and bookmark after another book')
+  console.log('Share draft, mixed link, favourite, touch composer, reload passed')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server?.kill())
