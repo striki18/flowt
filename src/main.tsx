@@ -3,9 +3,17 @@ import ReactDOM from 'react-dom/client'
 import App from './app/App'
 import './index.css'
 
+function Startup() {
+  React.useLayoutEffect(() => {
+    document.getElementById('boot')?.remove()
+    try { sessionStorage.removeItem('flowt.boot.retry') } catch {}
+  }, [])
+  return <App />
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Startup />
   </React.StrictMode>,
 )
 

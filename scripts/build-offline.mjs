@@ -16,7 +16,21 @@ await writeFile(join(root,'sw.js'), `
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(urls)};
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(FILES.map(path => new Request(path, {cache:"reload"})));
+    // A missing hashed asset can return the SPA HTML with status 200 during rollout.
+    const html = await (await cache.match('/', {ignoreVary:true})).text();
+    for (const path of FILES.filter(path => path.endsWith('.js') || path.endsWith('.css'))) {
+      const asset = await cache.match(path, {ignoreVary:true});
+      const type = asset?.headers.get('content-type') || '';
+      if (!type.includes(path.endsWith('.js') ? 'javascript' : 'text/css') ||
+          (path.startsWith('/assets/index-') && !html.includes(path))) {
+        throw new Error('Incomplete offline build');
+      }
+    }
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('flowt-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
@@ -63,7 +77,7 @@ self.addEventListener('fetch', event => {
       return fresh;
     }));
   } else if (FILES.includes(url.pathname) && !url.search) {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match(request, { ignoreVary: true })).then(response => response || fetch(request)));
+    event.respondWith(caches.open(CACHE).then(cache => cache.match(request, { ignoreVary: true })).catch(() => undefined).then(response => response || fetch(request)));
   }
 });
 `)

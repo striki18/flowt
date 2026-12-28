@@ -8,10 +8,47 @@
     <!-- figma:head-end -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        const key = 'flowt.boot.retry'
+        let failed = false
+        function recover() {
+          if (failed || document.getElementById('root')?.firstElementChild) return
+          failed = true
+          try {
+            if (navigator.onLine && Date.now() - Number(sessionStorage.getItem(key)) > 60000) {
+              sessionStorage.setItem(key, String(Date.now()))
+              location.reload()
+              return
+            }
+          } catch {}
+          const show = () => {
+            const message = document.getElementById('boot-message')
+            if (message) message.textContent = 'Flowt couldn’t open.'
+          }
+          if (document.body) show()
+          else document.addEventListener('DOMContentLoaded', show)
+        }
+        window.addEventListener('error', event => {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') recover()
+        }, true)
+        window.addEventListener('vite:preloadError', recover)
+      })()
+    </script>
   </head>
   <body>
     <!-- figma:body-start -->
     <div id="root"></div>
+    <div id="boot" style="text-align:center;padding:30vh 1rem 0;font:18px system-ui;color-scheme:light dark;color:CanvasText;background:Canvas;min-height:70vh">
+      <p id="boot-message" role="status">Opening Flowt…</p>
+      <button hidden style="background:#14274b;color:white;border:0;border-radius:12px;padding:14px 24px;font:inherit" onclick="location.reload()">Try again</button>
+    </div>
+    <script>
+      setTimeout(() => {
+        const retry = document.querySelector('#boot button')
+        if (retry) retry.hidden = false
+      }, 5000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <!-- figma:body-end -->
   </body>
