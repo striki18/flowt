@@ -33,3 +33,7 @@ a654ac8 live browser checks passed with simulated OAuth and transcription failur
 ## Support standalone offline speaking practice and device history downloads
 
 Verified ea7d768 context search on the production URL. Solo audio uses a separate local store with 14-day cleanup and manual deletion. New completed coached results persist locally after server acknowledgment. Older cloud history stays on Supabase. Production build, 53 tests and Playwright solo, archive, recovery and voice checks passed locally.
+
+## Expire server recordings using scheduled Supabase Storage cleanup
+
+89a6835 verified live including solo recording and downloads. Supabase migration and separate authenticated expiry function deployed. Scheduler active every ten minutes. Live manual invocation returned HTTP 200 with zero eligible rows. No production files existed. Synthetic tests cover expired files, denied requests and retry preservation. 54 tests passed. Existing server transcripts remain intact.

@@ -1,3 +1,7 @@
 [functions.flowt-api]
 # The function authenticates a high-entropy owner device key before any DB/AI access.
 verify_jwt = false
+
+[functions.flowt-audio-expiry]
+# Validates a dedicated scheduler token against Vault.
+verify_jwt = false
