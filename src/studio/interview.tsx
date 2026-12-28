@@ -25,6 +25,8 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   const [manual,setManual]=useState(false)
   const [profile,setProfile]=useState('')
   const [job,setJob]=useState('')
+  const [position,setPosition]=useState('')
+  const [site,setSite]=useState('')
   const [company,setCompany]=useState('')
   const [role,setRole]=useState(roles[0])
   const [error,fail]=useState('')
@@ -41,14 +43,31 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   }
   function next(){
     if(step===4)setProfile(questions.map((q,i)=>q+'\n'+answers[i]).join('\n\n'))
-    consent(false);go(step+1)
+    consent(false);go(step===5&&jobOK?7:step+1)
   }
-  const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?!!company.trim()&&job.trim().length>=20:!!answers[step-1]?.trim()
+  const siteUrl=site.trim().replace(/^(?!https?:\/\/)/i,'https://')
+  const siteOK=(()=>{
+    if(!site.trim())return true
+    try{
+      const url=new URL(siteUrl)
+      return url.hostname.includes('.')&&!url.username&&!url.password&&!/\s/.test(site.trim())&&!site.trim().match(/^(?!https?:)[a-z]+:/i)
+    }catch{return false}
+  })()
+  const jobOK=!!position.trim()&&!!company.trim()&&job.trim().length>=20&&siteOK
+  const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?jobOK:!!answers[step-1]?.trim()
   return <section className={panel} aria-label="Interview Preparation">
     <div className="mb-5 flex items-center justify-between gap-2">
       <h2 className={h2}>Interview Preparation</h2>
       <Link className="p-2 text-sm text-primary" to="/studio/flow">Close</Link>
     </div>
+    {(step===0||step===6)&&<div className="mb-5 grid gap-3 text-sm">
+      <label>Role you’re interviewing for<input className={field+' mt-1'} placeholder="Job title" maxLength={120} value={position} onChange={e=>setPosition(e.target.value)}/></label>
+      <label>Company<input className={field+' mt-1'} placeholder="Company name" maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
+      <label>Company website or LinkedIn <span className="text-muted">(optional)</span><input type="url" inputMode="url" className={field+' mt-1'} placeholder="Paste URL" maxLength={1000} value={site} onChange={e=>setSite(e.target.value)} aria-invalid={!siteOK}/></label>
+      {!siteOK&&<p role="alert">Enter a valid website or LinkedIn URL.</p>}
+      <label>Job description<textarea className={field+' mt-1'} placeholder="Type or paste the job description" rows={3} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
+      {step===6&&!jobOK&&<p className="text-xs text-muted">Add the role, company and at least 20 characters of job description.</p>}
+    </div>}
     {!step&&<div className="grid gap-3">
       <label className={button+' relative'}>{busy?'Reading…':'Upload résumé'}<input className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Upload résumé" type="file" accept=".pdf,.txt,.docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f)}}/></label>
       <p className="text-center text-xs text-muted">PDF · DOCX · TXT</p>
@@ -58,11 +77,9 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
     {step>0&&step<5&&<label key={step} className="block"><span className="mb-2 block text-xs text-muted">{step} of 4</span>{questions[step-1]}
       <textarea className={field} rows={5} maxLength={2500} value={answers[step-1]} onChange={e=>setAnswers(answers.map((a,i)=>i===step-1?e.target.value:a))}/></label>}
     {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}
-    {step===6&&<><label>Company<input className={field+' mb-4'} maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
-      <label>Job description<textarea className={field} rows={7} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
-      <p className="text-xs text-muted">20–12000 characters</p></>}
+
     {step===7&&<>
-      <h3 className="break-words font-medium">Mock interview · {company}</h3>
+      <h3 className="break-words font-medium">{position} · {company}</h3>
       <fieldset className="mt-5"><legend>Interviewer</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
       </fieldset>
@@ -75,7 +92,7 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       <button className={button} disabled={!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
         track:'flow',mode:'call',itemId:'interview',title:'Interview Preparation',subtitle:'Mock interview · '+role,other:role,
         scenarioId:'interview-'+roles.indexOf(role),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
-      },JSON.stringify({company,job,profile}))}>Start interview</button>}
+      },JSON.stringify({position,company,referenceUrl:site.trim()?siteUrl:undefined,job,profile}))}>Start interview</button>}
     </div>}
   </section>
 }

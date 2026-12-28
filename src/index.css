@@ -282,7 +282,7 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 @media(max-width: 767px){
  .mobile-launcher{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2svh,18px);padding:calc(16px + env(safe-area-inset-top)) 5vw calc(20px + env(safe-area-inset-bottom));background:var(--color-background)}
  .mobile-launcher>*{width:min(100%,480px);margin-inline:auto}
- .mobile-launcher>a{display:flex;align-items:center;gap:18px;min-height:clamp(86px,16svh,132px);padding:14px 6%;border-radius:20px;background:#19305b;color:white}
+ .mobile-launcher>a{display:flex;align-items:center;gap:18px;min-height:clamp(58px,9.6svh,79.2px);padding:5px 6%;border-radius:20px;background:#19305b;color:white}
  .mobile-launcher>a:active{background:#254577}
 }
 .settings-group{border-radius:18px;background:var(--color-card);border:1px solid var(--color-border);padding-inline:16px}
