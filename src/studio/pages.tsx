@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { tools } from './catalog'
 import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
+import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
 import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
@@ -91,7 +92,7 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
   const tracks: Track[] = track ? [track] : ['flow', 'train']
   const values = data.map(period => ({
     ...period, data: tracks.map(kind => {
-      const list = period.sessions.filter(item => item.config.track === kind && (!track || item.score.overall !== null && !item.config.benchmark))
+      const list = period.sessions.filter(item => item.config.track === kind && (!track || validScoredAttempt(item) && !item.config.benchmark))
       return { kind, count: list.length, value: track ? average(list.flatMap(item => item.score.overall === null ? [] : [item.score.overall])) : list.length }
     }),
   }))
@@ -106,7 +107,7 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
 }
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
-  const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && item.score.status === 'scored' && item.score.rubricVersion === 'flowt-v2')
+  const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && item.score.rubricVersion === 'flowt-v2')
   const skills = [...new Set(relevant.flatMap(item => item.score.skills.map(skill => skill.name)))]
   return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
     {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
@@ -126,7 +127,7 @@ export function TrackPage() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const today = new Date()
   const sessions = workspace.sessions
-  const latest = sessions.find(item => !item.config.benchmark && item.score.status === 'scored')
+  const latest = sessions.find(item => !item.config.benchmark && validScoredAttempt(item))
   const { drill, weakest } = recommend(latest)
   const streak = streaks(sessions, today)
   const sevenDays = periods(sessions, 'day', today)
@@ -134,13 +135,13 @@ export function TrackPage() {
   const history = sessions.filter(item => (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
-  const benchmarks=sessions.filter(s=>s.config.benchmark&&s.score.status==='scored'&&s.score.rubricVersion==='flowt-v2')
-  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.score.status==='scored'&&s.score.rubricVersion==='flowt-v2')
+  const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
+  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&validScoredAttempt(s)&&s.score.rubricVersion==='flowt-v2')
   const loop=flowSessions.flatMap(first=>{
     const weakness=[...first.score.skills].sort((a,b)=>a.value-b.value)[0]
     if(!weakness)return []
-    const follow=flowSessions.find(s=>s.finishedAt>first.finishedAt&&s.config.itemId===first.config.itemId&&s.config.mode===first.config.mode&&s.config.scenarioId===first.config.scenarioId&&s.score.skills.some(x=>x.name===weakness.name))
-    const training=sessions.find(s=>s.finishedAt>first.finishedAt&&(!follow||s.finishedAt<follow.finishedAt)&&s.config.track==='train'&&s.config.itemId===recommend(first).drill.id)
+    const follow=flowSessions.find(s=>s.finishedAt>first.finishedAt&&samePracticeConditions(s,first)&&s.score.skills.some(x=>x.name===weakness.name))
+    const training=sessions.find(s=>s.finishedAt>first.finishedAt&&(!follow||s.finishedAt<follow.finishedAt)&&s.config.track==='train'&&validScoredAttempt(s)&&s.config.itemId===recommend(first).drill.id)
     return training?[{first,follow,training,weakness}]:[]
   })[0]
   const metrics = [
@@ -198,7 +199,7 @@ export function TrackPage() {
               <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
               <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} {expanded === item.id ? '−' : '+'}</span>
             </button>
-            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={sessions.find(old => old.finishedAt < item.finishedAt && old.config.track === item.config.track && old.config.itemId === item.config.itemId && old.config.mode === item.config.mode && old.config.scenarioId === item.config.scenarioId && old.score.status === 'scored')} /></div>}
+            {expanded === item.id && <div className="mt-3"><Scorecard key={item.id} result={item} previous={previousComparable(sessions,item)} /></div>}
           </li>)}
         </ul>}
       </section>
@@ -253,3 +254,4 @@ export function SettingsPage() {
     </div>
   </>
 }
+

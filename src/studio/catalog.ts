@@ -46,7 +46,7 @@ export const drills = [
 
 type Scenario = { id: string; title: string; brief: string }
 const scene = (id: string, title: string, brief: string): Scenario => ({ id, title, brief })
-const buyer = (id: string, name: string, role: string, company: string, tagline: string, pushback: string, scenarios: [Scenario, Scenario]) =>
+const buyer = (id: string, name: string, role: string, company: string, tagline: string, pushback: string, scenarios: Scenario[]) =>
   ({ id, name, role, company, tagline, pushback, scenarios })
 
 export const buyers = [
@@ -162,3 +162,4 @@ export const tools = [
   tool('chambr', 'Chambr', 'Free calls (up to 10 min)', 'https://chambr.ai/cold-call-simulator', 'Mock call roleplay, no credit card required.'),
   tool('yoodli', 'Yoodli', '5 roleplays', 'https://yoodli.ai/', 'AI roleplays with rubrics. The Starter tier gives 5 roleplays.'),
 ]
+

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes } from './catalog'
 import { connectLive, type VoiceConnection } from './gemini'
+import { comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn } from './services'
 
@@ -46,7 +47,7 @@ export function recommend(result?: Result) {
 export function Scorecard({ result, previous }: { result: Result; previous?: Result }) {
   const { score } = result
   const { drill } = recommend(result)
-  const sameCoverage = previous && previous.score.audioAnalyzed === score.audioAnalyzed && previous.score.skills.map(s=>s.name).sort().join('|') === score.skills.map(s=>s.name).sort().join('|')
+  const sameCoverage = previous && comparableScores(previous,result)
   const change = sameCoverage && previous?.score.overall != null && score.overall != null ? Math.round((score.overall - previous.score.overall) * 10) / 10 : undefined
   return <section className={panel}>
     <div className="flex flex-wrap justify-between gap-3">
@@ -56,7 +57,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
     <p className="mt-4 text-sm text-muted">{score.status === 'scored' ? (score.audioAnalyzed ? 'Based on the actual transcript and microphone recording. Only observed skills are scored.' : 'Transcript-based assessment. Acoustic delivery and vocal presence are not scored without audio.') : 'No score was fabricated. This attempt remains in your history.'}</p>
     {score.criteria&&<p className="mt-2 text-sm"><strong>Exercise focus:</strong> {score.criteria}</p>}
     <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How scores are anchored</summary><p className="mt-1">1–2 significant difficulty · 3–4 developing · 5–6 competent but inconsistent · 7–8 strong and controlled · 9–10 advanced and consistent. Only attempted exercise skills are scored.</p></details>
-    {previous?.score.rubricVersion===score.rubricVersion&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers??'—'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers??'—'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
+    {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers??'—'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers??'—'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
     {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 break-words text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
     {score.skills.some(s=>s.issue)&&<div className="mt-4 space-y-2">{score.skills.filter(s=>s.issue).map(skill=>{const moment=result.transcript.find(t=>t.speaker==='user'&&skill.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())))?.startMs;return <div className="rounded-xl border border-border p-3 text-sm" key={skill.name}><h3 className="font-semibold">{skill.name}: {skill.issue}</h3><p className="mt-1">Evidence{moment!=null?` (around ${time(Math.floor(moment/1000))})`:''}: “{skill.evidence?.[0]}”</p><p className="mt-1">Why it matters: {skill.impact}</p><p className="mt-1">Correction: {skill.correction}</p><p className="mt-1 text-muted">Next drill: {drills.find(d=>d.id===skill.nextDrill)?.name||drill.name}</p></div>})}</div>}
     {!!score.notAssessed?.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Not assessed ({score.notAssessed.length})</summary><p className="mt-1">{score.notAssessed.join(', ')}</p></details>}
@@ -276,9 +277,7 @@ export function PracticePage({ track }: { track: Track }) {
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
-  const comparable = workspace.sessions.filter(s=>s.config.track===track&&s.config.itemId===(isFlow?buyer.id:drill.id)&&s.config.mode===(isFlow?mode.id:undefined)&&!s.config.benchmark&&s.score.status==='scored').slice(0,2)
-  const recentMean = comparable.length===2 ? comparable.reduce((n,s)=>n+(s.score.overall??0),0)/2 : 0
-  const level = drill.id==='benchmark-speaking'&&!isFlow ? 'beginner' : recentMean>=7?'advanced':recentMean>=5?'intermediate':'beginner'
+  const level = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
@@ -298,7 +297,7 @@ export function PracticePage({ track }: { track: Track }) {
     void practice.start(config)
   }
   const startButton = <button className={`${button} w-full`} disabled={active || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
-  const previous = workspace.sessions.find(item => item.id !== practice.result?.id && item.config.track === track && item.config.itemId === practice.result?.config.itemId && item.config.mode === practice.result?.config.mode && item.config.scenarioId === practice.result?.config.scenarioId && item.score.status === 'scored')
+  const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={active?'':'pb-24 md:pb-0'}>
     {!active && <><PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
@@ -357,3 +356,4 @@ export function PracticePage({ track }: { track: Track }) {
     <LeaveDialog practice={practice} />
   </div>
 }
+

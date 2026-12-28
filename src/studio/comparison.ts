@@ -1,0 +1,53 @@
+import type { Result } from './services'
+
+const difficulty = ['beginner', 'intermediate', 'advanced'] as const
+type Difficulty = typeof difficulty[number]
+
+export function validScoredAttempt(result: Result) {
+  return result.duration >= 2 && result.score.status === 'scored' &&
+    result.score.overall !== null && Number.isFinite(result.score.overall) &&
+    !!result.score.rubricVersion && result.score.skills.length > 0
+}
+
+// A skill result can be compared only when the task and evidence conditions
+// match. Different difficulty, scenarios, rubric versions or audio coverage
+// must not be interpreted as improvement or regression.
+export function samePracticeConditions(a: Result, b: Result) {
+  return validScoredAttempt(a) && validScoredAttempt(b) &&
+    a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
+    a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
+    !!a.config.benchmark === !!b.config.benchmark &&
+    a.config.level === b.config.level &&
+    a.score.rubricVersion === b.score.rubricVersion &&
+    a.score.model === b.score.model &&
+    !!a.score.audioAnalyzed === !!b.score.audioAnalyzed
+}
+
+export function comparableScores(a: Result, b: Result) {
+  return samePracticeConditions(a,b) &&
+    a.score.skills.map(s=>s.name).sort().join('|') === b.score.skills.map(s=>s.name).sort().join('|')
+}
+
+export function previousComparable(sessions: Result[], result: Result) {
+  return sessions.filter(s=>s.id!==result.id&&s.finishedAt<result.finishedAt&&comparableScores(s,result))
+    .sort((a,b)=>b.finishedAt-a.finishedAt)[0]
+}
+
+// Advance one level only after two comparable attempts at the current level.
+// Older results at a different scenario or model cannot unlock a harder task.
+export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'track'|'itemId'|'mode'|'scenarioId'|'benchmark'>): Difficulty {
+  if(task.benchmark)return 'beginner'
+  const attempts=sessions.filter(s=>validScoredAttempt(s)&&
+    s.config.track===task.track&&s.config.itemId===task.itemId&&s.config.mode===task.mode&&
+    s.config.scenarioId===task.scenarioId&&!s.config.benchmark&&s.score.rubricVersion==='flowt-v2'&&!!s.config.level)
+    .sort((a,b)=>b.finishedAt-a.finishedAt)
+  const latest=attempts[0]
+  if(!latest)return 'beginner'
+  const level=latest.config.level??'beginner'
+  const previous=attempts[1]
+  if(!previous||!comparableScores(latest,previous))return level
+  const mean=((latest.score.overall??0)+(previous.score.overall??0))/2
+  if(level==='beginner'&&mean>=5)return 'intermediate'
+  if(level==='intermediate'&&mean>=7)return 'advanced'
+  return level
+}

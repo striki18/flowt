@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
+const source=readFileSync(new URL('../src/studio/comparison.ts',import.meta.url),'utf8')
+const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {comparableScores,previousComparable,nextDifficulty,validScoredAttempt}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const base={id:'one',config:{track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',level:'beginner'},duration:45,finishedAt:1,score:{status:'scored',overall:8,skills:[{name:'Opener',value:8},{name:'Discovery',value:8}],rubricVersion:'flowt-v2',model:'test',audioAnalyzed:false}}
+const result=(changes={},config={},score={})=>({...base,...changes,config:{...base.config,...config},score:{...base.score,...score}})
+test('zero duration, unscored and legacy results are excluded from numeric comparisons',()=>{
+  assert(validScoredAttempt(base));assert(!validScoredAttempt(result({duration:0})));assert(!validScoredAttempt(result({}, {}, {status:'failed',overall:null})));assert(!validScoredAttempt(result({}, {}, {rubricVersion:undefined})))
+})
+test('comparison only permits matching scenario, difficulty, rubric, model and evidence coverage',()=>{
+  assert(comparableScores(base,result({id:'two'})))
+  for(const c of [{scenarioId:'no-show'},{mode:'opener'},{level:'intermediate'},{itemId:'founder'},{benchmark:true}])assert(!comparableScores(base,result({},c)))
+  for(const s of [{rubricVersion:'flowt-v1'},{model:'new'},{audioAnalyzed:true},{skills:[{name:'Opener',value:8}]}])assert(!comparableScores(base,result({}, {},s)))
+})
+test('previous comparison selects the latest matching attempt, not just the latest session',()=>{
+  const current=result({id:'current',finishedAt:10})
+  const earlier=result({id:'earlier',finishedAt:2})
+  const latest=result({id:'latest',finishedAt:5})
+  const unrelated=result({id:'unrelated',finishedAt:9},{scenarioId:'no-show'})
+  assert.equal(previousComparable([earlier,unrelated,latest],current)?.id,'latest')
+  assert.equal(previousComparable([],current),undefined)
+})
+test('difficulty advances one step using two comparable scored attempts only',()=>{
+  const t=base.config
+  assert.equal(nextDifficulty([base],t),'beginner')
+  assert.equal(nextDifficulty([base,result({id:'two',finishedAt:2})],t),'intermediate')
+  assert.equal(nextDifficulty([base,result({id:'two',finishedAt:2},{scenarioId:'no-show'})],t),'beginner')
+  const newer=result({id:'new',finishedAt:3},{level:'intermediate'})
+  assert.equal(nextDifficulty([base,newer],t),'intermediate')
+  assert.equal(nextDifficulty([newer,result({id:'newer',finishedAt:4},{level:'intermediate'})],t),'advanced')
+  assert.equal(nextDifficulty([base],{...t,benchmark:true}),'beginner')
+})

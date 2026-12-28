@@ -10,7 +10,7 @@ Do not use it for confidential material.
 
 ## First-time setup
 
-1. Apply the two migrations in `supabase/migrations` in timestamp order to a
+1. Apply the migrations in `supabase/migrations` in timestamp order to a
    **dedicated Flowt project**. The project's applied versions must match the
    files in Git. Do not reapply a migration to an already-migrated database.
 2. Deploy `supabase/functions/flowt-api/index.ts` as `flowt-api`. The function
@@ -57,5 +57,8 @@ only. `npm exec tsc -- --noEmit` and `npm run build` verify the frontend.
 After setting secrets, test a real Train drill and Flow call on the target
 device, confirm captions, audio playback, saved score and persistence after
 refresh, and verify the database rows without exposing transcript contents.
+The regression suite also checks that zero-duration or short benchmark attempts stay unscored, invalid evidence is discarded, and comparisons never mix mismatched scenarios, difficulty, rubric, model or evidence coverage. `npm run typecheck` runs automatically before the production build.
+
 Passing mock tests and an active Edge Function is not proof of a live Gemini
 session; the configured Gemini key and actual device must be tested.
+
