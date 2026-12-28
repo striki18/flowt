@@ -1,5 +1,6 @@
-import {displayCopy} from './display-copy'
-import {PassageActions} from "./passage-actions"
+import { paginate, type Section, type Highlight } from "./pagination";
+import { displayCopy } from "./display-copy";
+import { PassageActions } from "./passage-actions";
 import { fetchPageSnapshot } from "./nexus-link-extraction";
 import { useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "idb-keyval";
@@ -8,7 +9,15 @@ import { button, secondary, panel, h2 } from "./layout";
 import { getGeminiKey } from "./services";
 import { extractReading } from "./reading";
 
-type Book = { id: string; title: string; page: number; marks: number[]; count: number };
+type Book = {
+  id: string;
+  title: string;
+  page: number;
+  marks: number[];
+  sections?: Section[];
+  highlights?: Highlight[];
+  count: number;
+};
 type Entry = { title: string; page: number; time: number; seconds: number; feedback: string };
 const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "System", voice: "", rate: 1 };
 const themes: Record<string, string[]> = {
@@ -113,7 +122,7 @@ export function Reader() {
     [recording, record] = useState(false),
     [cursor, highlight] = useState(-1),
     [feedback, review] = useState("");
-  const article = useRef<HTMLElement>(null)
+  const article = useRef<HTMLElement>(null);
   const rec = useRef<MediaRecorder | null>(null),
     recognition = useRef<any>(null),
     timer = useRef<number>(0),
@@ -213,22 +222,13 @@ export function Reader() {
         source = paste.trim();
         title = source.split("\n")[0].slice(0, 64);
       }
-      const content: string[] = [];
-      let chunk = "";
-      for (const word of source.replace(/^Page \d+\r?$/gm, "").split(/\s+/)) {
-        if (!word) continue;
-        if (chunk.length >= 320 || (chunk.length >= 160 && /[.!?]$/.test(chunk))) {
-          content.push(chunk);
-          chunk = "";
-        }
-        chunk += (chunk ? " " : "") + word;
-      }
-      if (chunk) content.push(chunk);
+      const { content, sections } = paginate(source);
       if (!content.length) throw Error("No readable passages.");
       const b = {
         id: "book:" + crypto.randomUUID(),
         page: 0,
         title,
+        sections,
         count: content.length,
         marks: [],
       };
@@ -473,7 +473,7 @@ export function Reader() {
         </form>
       )}
       {!book && (
-        <section className={panel+" shelf-info"}>
+        <section className={panel + " shelf-info"}>
           <h2 className={h2}>Your bookshelf</h2>
           <p className="mt-2 text-sm">
             PDF with selectable text, unlocked EPUB, TXT or Markdown. Up to 20 MB and 400 PDF pages.
@@ -517,6 +517,24 @@ export function Reader() {
               </button>
             ))}
           </div>
+          {Boolean(book.sections?.length) && (
+            <select
+              aria-label="Chapters and pages"
+              className={field + " w-full"}
+              value={book.sections?.filter((s) => s.page <= page).at(-1)?.page ?? ""}
+              disabled={disabled}
+              onChange={(e) => go(Number(e.target.value))}
+            >
+              <option value="" disabled>
+                Chapters and pages
+              </option>
+              {book.sections?.map((s) => (
+                <option key={s.page} value={s.page}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          )}
           <details>
             <summary className="cursor-pointer text-sm font-medium">Appearance & bookmarks</summary>
             <div className="my-3 flex flex-wrap gap-2">
@@ -557,6 +575,17 @@ export function Reader() {
                   onChange={(e) => style({ space: +e.target.value })}
                 />
               </label>
+              {book.highlights?.map((h) => (
+                <button
+                  key={h.page + ":" + h.start}
+                  className={secondary + " max-w-full truncate"}
+                  disabled={disabled}
+                  onClick={() => go(h.page)}
+                >
+                  Highlight · {h.page + 1} ·{" "}
+                  {(h.note || pages[h.page]?.slice(h.start, h.end) || "").slice(0, 25)}
+                </button>
+              ))}
               {book.marks.map((n) => (
                 <button className={secondary} key={n} disabled={disabled} onClick={() => go(n)}>
                   Go to {n + 1}
@@ -581,7 +610,8 @@ export function Reader() {
               {marked ? "Unmark" : "Bookmark"}
             </button>
           </div>
-          <article ref={article}
+          <article
+            ref={article}
             className="rounded-2xl border border-border p-5 [overflow-wrap:anywhere]"
             style={{
               background: bg,
@@ -595,7 +625,16 @@ export function Reader() {
               const start = offset;
               offset += w.length + 1;
               return (
-                <span key={i}>{cursor >= start && cursor < offset ? <mark>{w}</mark> : w} </span>
+                <span key={i}>
+                  {(cursor >= start && cursor < offset) ||
+                  book.highlights?.some(
+                    (h) => h.page === page && start < h.end && offset - 1 > h.start,
+                  ) ? (
+                    <mark>{w}</mark>
+                  ) : (
+                    w
+                  )}{" "}
+                </span>
               );
             })}
           </article>
@@ -621,7 +660,18 @@ export function Reader() {
               Next
             </button>
           </div>
-          {mode === 0 && <PassageActions key={book.id+":"+page} article={article} source={text} title={book.title+" · Passage "+(page+1)} disabled={disabled}/>}
+          {mode === 0 && (
+            <PassageActions
+              key={book.id + ":" + page}
+              article={article}
+              page={page}
+              highlights={book.highlights || []}
+              onHighlights={(highlights) => save({ ...book, highlights })}
+              source={text}
+              title={book.title + " · Passage " + (page + 1)}
+              disabled={disabled}
+            />
+          )}
           {mode === 2 && (
             <div className="flex flex-wrap gap-2">
               <select
@@ -687,9 +737,9 @@ export function Reader() {
             <div className="space-y-3">
               <p className="text-sm text-muted">
                 Read this passage in English. Stop within 90 seconds. Audio and this passage go to
-                an external AI service for feedback. Live highlighting uses browser speech recognition where
-                available and may send audio to its provider. The last 100 reviews stay in Track on
-                this device.
+                an external AI service for feedback. Live highlighting uses browser speech
+                recognition where available and may send audio to its provider. The last 100 reviews
+                stay in Track on this device.
               </p>
               <button
                 className={button}

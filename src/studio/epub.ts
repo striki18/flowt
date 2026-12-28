@@ -12,7 +12,10 @@ export async function epub(file: File) {
     },
   });
   function xml(path: string) {
-    if (!files[path]) throw Error("Missing EPUB chapter. Try a complete EPUB that opens without an app or account lock.");
+    if (!files[path])
+      throw Error(
+        "Missing EPUB chapter. Try a complete EPUB that opens without an app or account lock.",
+      );
     const doc = new DOMParser().parseFromString(strFromU8(files[path]), "application/xml");
     if (doc.querySelector("parsererror")) throw Error("Cannot read this EPUB. Try a text export.");
     return doc;
@@ -35,7 +38,11 @@ export async function epub(file: File) {
     if (!body) continue;
     body.querySelectorAll("script,style,svg,nav").forEach((el) => el.remove());
     body.querySelectorAll("p,br,div,h1,h2,h3,li").forEach((el) => el.after("\n"));
-    chapters.push(body.textContent.trim());
+    const heading = body.querySelector("h1,h2,h3")?.textContent.trim();
+    const bodyText = body.textContent.trim();
+    if (heading && heading.length < 140 && bodyText.startsWith(heading)) {
+      chapters.push("# " + heading.replace(/\s+/g, " ") + "\n" + bodyText.slice(heading.length));
+    } else if (bodyText) chapters.push(bodyText);
   }
   return chapters.join("\n\n").trim();
 }

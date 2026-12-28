@@ -105,11 +105,20 @@ const book = z
     title: str,
     page,
     marks: page.array(),
+    sections: z.object({ page, title: str }).array().optional(),
+    highlights: z.object({ page, start: page, end: page, note: str }).array().optional(),
     count: page,
     content: strings,
   })
   .refine(
-    (b) => b.count === b.content.length && b.page < b.count && b.marks.every((m) => m < b.count),
+    (b) =>
+      b.count === b.content.length &&
+      b.page < b.count &&
+      b.marks.every((m) => m < b.count) &&
+      (b.sections || []).every((s) => s.page < b.count) &&
+      (b.highlights || []).every(
+        (h) => h.page < b.count && h.start < h.end && h.end <= b.content[h.page].length,
+      ),
   );
 const clip = z.object({
   type: str.regex(/^audio\/(webm|ogg|mp4|wav|mpeg|aac|x-wav)(;[\w="., -]+)?$/i),

@@ -1,3 +1,5 @@
+import {MemoryMap} from './memory-map'
+import {Study} from './study'
 import {extractReading} from './reading'
 import { DriveBackup } from './nexus-drive'
 import { calendarFile, reminderTime } from './nexus-reminders'
@@ -499,6 +501,7 @@ export function NotesPage() {
       {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between"><button className={quiet} onClick={()=>setView('home')}>Open memory</button>
         <label className="text-xs">Zoom <input aria-label="Graph zoom" className="w-20" type="range" min="0.9" max="1.5" step="0.1" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label></div>
+        <MemoryMap key={active.id} center={active} links={connections} focus={focus}/>
         <div style={{fontSize:zoom+'rem'}}><h3 className="break-words rounded-xl bg-accent p-3 font-medium">{titleFor(active)}</h3>
           {connections.length===0&&<p className="mt-3 text-sm text-muted">No connections yet. Open the memory to link another one.</p>}
           {connections.map(({item,reason,edge})=><div key={item.id} className="ml-3 flex items-center gap-2 border-l border-border pt-3">
@@ -528,6 +531,7 @@ export function NotesPage() {
           <input aria-label="Memory title" disabled={disabled} value={active.title} onChange={e=>editItem(active,{title:e.target.value})} className="w-full bg-transparent font-display text-2xl outline-none" placeholder="Untitled"/>
           {active.url&&<a href={active.url} target="_blank" rel="noopener noreferrer" className="block break-all text-sm text-primary underline">{active.url}</a>}
           <textarea aria-label="Memory body" disabled={disabled} rows={8} value={active.body} onChange={e=>editItem(active,{body:e.target.value})} placeholder="Add a thought…" className="w-full resize-y bg-transparent text-sm leading-7 outline-none"/>
+          <Study key={active.id+active.updatedAt} disabled={disabled} source={active.pageSnapshot?.articleText||active.body}/>
           <details key={active.id} className="border-t border-border py-3 text-sm">
             <summary className="cursor-pointer">{active.remindAt?'Reminder · '+new Date(active.remindAt).toLocaleString():'Add reminder'}</summary>
             <div className="mt-3 space-y-2">
