@@ -65,3 +65,7 @@ fb2c6db verified against production with isolated mobile and desktop browser con
 ## Offer unfamiliar full-call challenges and show first-encounter evidence
 
 Production vocabulary and offline recovery checks passed after rollout. A new full-call case excludes scenarios present in loaded history, preserves difficulty and never includes the target skill in its URL. Review evidence excludes matching earlier coach prompts, different scoring conditions and repeats. 59 tests plus build and local Playwright challenge selection passed. Track remains conservative about long-term mastery.
+
+## Practice portability and device diagnostics
+
+Track now offers opt-in offline copies of loaded history, CSV and feedback report downloads. Local microphone check in Settings keeps the sample in memory. Build, 59 tests and offline and voice Playwright checks passed locally. Drive and physical Android testing deferred by owner. Live Gemini still needs a browser with the user key.

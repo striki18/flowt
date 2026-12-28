@@ -1,3 +1,4 @@
+import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
 import { PracticeArchive } from './solo'
 import { useState } from 'react'
@@ -234,6 +235,7 @@ export function SettingsPage() {
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
+    <DeviceCheck/>
     <div className="max-w-2xl space-y-5">
       <section className={panel}>
         <p className={eyebrow}>Gemini key</p>

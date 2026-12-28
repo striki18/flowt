@@ -2,7 +2,7 @@ import {useLocation} from 'react-router'
 import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
 import {useEffect,useRef,useState} from 'react'
 import {button,secondary,panel} from './layout'
-import {expiry,readSolo,removeSolo,saveSolo,readReviews,type Solo} from './practice-local'
+import {cacheHistory,expiry,readSolo,removeSolo,saveSolo,readReviews,type Solo} from './practice-local'
 import type {Result} from './services'
 
 function Clip({row}:{row:Solo}){
@@ -114,6 +114,35 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     window.addEventListener('focus',refresh)
     return ()=>{clearInterval(id);window.removeEventListener('focus',refresh);window.removeEventListener('flowt-solo-updated',refresh)}
   },[])
+  const [saved,setSaved]=useState('')
+  async function keepHistory(){
+    try{
+      await cacheHistory(sessions)
+      setSaved('Loaded sessions available offline on this device.')
+    }catch{setError('Storage failed. Download the JSON backup instead.')}
+  }
+  function report(){
+    const sections=sessions.map(row=>[
+      row.config.title+' · '+new Date(row.finishedAt).toLocaleString(),
+      row.score.overall==null?'No overall score':row.score.overall+' / 10',
+      row.score.feedback,
+      ...row.score.skills.map(skill=>[skill.name+' · '+skill.value+' / 10',
+        ...(skill.evidence||[]).map(q=>'“'+q+'”'),skill.issue,skill.correction].filter(Boolean).join('\n')),
+      row.score.exercise
+    ].filter(Boolean).join('\n\n'))
+    download('flowt-feedback.txt',sections.join('\n\n--------------------------------\n\n'),'text/plain;charset=utf-8')
+  }
+  function exportCSV(){
+    const fields=(values:(string|number)[])=>values.map(value=>{
+      const raw=String(value)
+      const safe=/^\s*[=+@-]/.test(raw)?"'"+raw:raw
+      return '"'+safe.replaceAll('"','""')+'"'
+    }).join(',')
+    const lines=[fields(['Date UTC','Type','Exercise','Seconds','Assessment','Score / 10']),
+      ...sessions.map(s=>fields([new Date(s.finishedAt).toISOString(),s.config.track,s.config.title,s.duration,s.score.status,s.score.overall??''])),
+      ...rows.map(r=>fields([new Date(r.createdAt).toISOString(),'solo',r.title,Math.round(r.duration/1000),'unscored','']))]
+    download('flowt-history.csv','\uFEFF'+lines.join('\r\n'),'text/csv;charset=utf-8')
+  }
   async function exportAll(){
     try{
       const solo=(await readSolo()).map(({audio,...r})=>r)
@@ -125,13 +154,18 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     <summary className="cursor-pointer font-medium">Solo recordings and data downloads</summary>
     <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Solo attempts do not affect scores.</p>
     <div className="flex flex-wrap gap-2">
+      <button className={secondary} disabled={!sessions.length} onClick={()=>void keepHistory()}>Keep loaded sessions offline</button>
+      <button className={secondary} disabled={!sessions.length} onClick={report}>Download feedback report</button>
+      <button className={secondary} onClick={exportCSV}>Download history CSV</button>
       <button className={secondary} onClick={()=>void exportAll()}>Download history JSON</button>
       <button className={secondary} disabled={!sessions.length} onClick={()=>download('flowt-transcripts.txt',sessions.map(r=>[new Date(r.finishedAt).toISOString(),r.config.title,...r.transcript.map(t=>t.speaker+': '+t.text)].join('\n')).join('\n\n'),'text/plain')}>Download transcripts</button>
     </div>
     {error&&<p role="alert">{error}</p>}
+    {saved&&<p role="status">{saved}</p>}
     {rows.map(row=><article key={row.id} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
       <h3 className="font-medium">{row.title} · {Math.round(row.duration/1000)}s</h3>
       <p className="text-xs text-muted">{new Date(row.createdAt).toLocaleString()}</p>
+      <p className="break-words">{row.prompt}</p>
       <Clip row={row}/>
       <button className={secondary} onClick={()=>{if(confirm('Permanently delete this solo attempt and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete solo attempt</button>
     </article>)}

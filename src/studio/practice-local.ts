@@ -43,3 +43,14 @@ export async function readSolo(){
   })
   return rows.sort((a,b)=>b.createdAt-a.createdAt)
 }
+
+export async function cacheHistory(sessions:Result[]){
+  if(!sessions.length)return
+  await transaction('sessions',store=>{
+    for(const row of sessions){
+      const existing=store.get(row.id)
+      existing.onsuccess=()=>{if(!existing.result)store.add(row)}
+    }
+    return store.count()
+  })
+}

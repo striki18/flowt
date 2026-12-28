@@ -80,6 +80,18 @@ await page.reload();await page.getByRole('button',{name:'Start drill',exact:true
 const weakResult={...workspace.sessions[0],id:'review-fixture',finishedAt:Date.now()-1000,score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
 workspace.sessions=[weakResult];
 await page.goto(origin+'/studio/track');await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
+await page.getByText('Solo recordings and data downloads',{exact:true}).click()
+const report=page.waitForEvent('download')
+await page.getByRole('button',{name:'Download feedback report'}).click()
+assert.match(require('node:fs').readFileSync(await (await report).path(),'utf8'),/State your point and a concrete example/)
+await page.getByRole('button',{name:'Keep loaded sessions offline'}).click()
+await page.getByText('Loaded sessions available offline on this device.').waitFor()
+const originalSessions=workspace.sessions
+workspace.sessions=[]
+await page.reload()
+await page.getByText('1 due',{exact:true}).waitFor()
+workspace.sessions=originalSessions
+console.log('Feedback export and cached history beyond server response passed')
 const reviewLink=page.getByRole('link',{name:'Review skill',exact:true});
 assert.equal(await reviewLink.getAttribute('href'),'/studio/train?drill=one-minute-talk&level=beginner');
 assert.equal(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible(),false);
