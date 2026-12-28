@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
+import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { readPending, putPending, removePending, type PendingSave } from './practice-drafts'
@@ -399,7 +400,7 @@ export function PracticePage({ track }: { track: Track }) {
   const isFlow = track === 'flow'
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
   const active = practice.run !== null
-  const drill = drills.find(item => item.id === search.get('drill')) ?? drills[0]
+  const drill = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
@@ -423,14 +424,16 @@ export function PracticePage({ track }: { track: Track }) {
   }
   const startButton = <button className={`${button} w-full`} disabled={active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
-  return <div className={active?'':'pb-24 md:pb-0'}>
-    {!active && <><PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />
+  return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
+    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Flow" description="Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step." /> : <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-7">
+      <div><title>Train — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Train</h1><p className="mt-1.5 text-sm text-muted">{drills.length - 1} speaking exercises</p></div>
+      <button type="button" className={secondary} aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>choose('drill','benchmark-speaking')}><Icon name="trend" /> Speaking benchmark</button>
+    </div>}
     {(!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{connecting?'Opening your workspace…':!connected?'Opening your workspace…':'Save your Gemini key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       <LivePanel practice={practice} />
       {practice.result && <div tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
-      {!active && <section className={panel}>
-        {isFlow ? <>
+      {!active && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
@@ -458,24 +461,11 @@ export function PracticePage({ track }: { track: Track }) {
             <p className="mt-1 text-xs text-muted">Difficulty: {level}{requestedLevel?' (comparable repeat)':''}</p>
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
-        </> : <>
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>Pick a drill</h2><p className="text-xs text-muted">{drills.length} drills</p></div>
-          <p className="mt-2 text-sm text-muted">{drill.id==='benchmark-speaking'?'Benchmark · fixed task for weekly or monthly comparison':`Difficulty: ${level}${requestedLevel?' (comparable repeat).':' — two comparable scored attempts can advance the challenge.'}`}</p>
-          <p className="mt-2 text-sm text-muted md:hidden">Choose a skill, then a drill. Your coach gives spoken feedback between attempts.</p>
-          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 md:hidden" role="group" aria-label="Drill category">
-            {categories.map(c=><button key={c.id} type="button" className={`${drill.category===c.id?button:secondary} shrink-0`} aria-pressed={drill.category===c.id} onClick={()=>{const first=drills.find(d=>d.category===c.id);if(first)choose('drill',first.id)}}>{c.name} <span className="text-xs opacity-70">{drills.filter(d=>d.category===c.id).length}</span></button>)}
-          </div>
-          <p className="mt-1 hidden text-sm text-muted md:block">Everyday speaking — delivery, presence and confidence. Pick a drill and press Start on its card.</p>
-          {categories.map(category => <section key={category.id} className={`mt-4 ${drill.category===category.id?'':'hidden md:block'}`}>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h3 className={h2}>{category.name}</h3><p className="text-sm text-muted">{category.blurb}</p></div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{drills.filter(item => item.category === category.id).map(item => <Choice key={item.id} active={drill.id === item.id} disabled={active} title={item.name} detail={item.tagline} extra={drill.id===item.id?item.prompt:undefined} onClick={() => choose('drill', item.id)} action={startButton} />)}</div>
-          </section>)}
-        </>}
-      </section>}
+      </section> : <TrainLibrary drill={drill} level={level} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} startAction={startButton} />)}
     </div>
-    {!active && (!isFlow || flowStep===3) && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
+    {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card/95 shadow-[0_-8px_30px_-15px_#11182733] backdrop-blur-md md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{isFlow?buyer.name:drill.name}</p><p className="mt-0.5 truncate text-xs text-muted">{isFlow?scenario.title:categories.find(c=>c.id===drill.category)?.name}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{buyer.name}</p><p className="mt-0.5 truncate text-xs text-muted">{scenario.title}</p></div>
         <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>
       </div>
     </div>}
