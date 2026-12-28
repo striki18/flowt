@@ -50,7 +50,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   for(const [name,words] of [['First.txt','A morning walk through the park. '],['Second.txt','A quiet afternoon at the beach. ']]){
     await p.getByLabel('Attach a book').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(words.repeat(80))})
     await click('Send')
-    await p.getByText(name,{exact:true}).waitFor()
+    await p.getByRole('link').filter({hasText:name}).waitFor()
   }
   const openTitle=async (name,words)=>{
     await p.getByText(name,{exact:true}).tap()

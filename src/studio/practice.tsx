@@ -527,7 +527,7 @@ export function PracticePage({ track }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label="Cold-call practice" title="Train" /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
+    {!active && <>{isFlow ? <PageTitle label={interview||flowStep===0?"Train":"Cold-call practice"} title="Train" /> : <><div className="train-heading mb-4 flex items-center justify-between gap-2">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span className="hidden sm:inline">Speaking</span> Benchmark</button>
     </div>
