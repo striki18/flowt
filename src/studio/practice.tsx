@@ -1,3 +1,4 @@
+import {practiceMic} from './input'
 import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
@@ -123,6 +124,8 @@ function usePractice(track:Track) {
   const [run, setRun] = useState<Run | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [message, setMessage] = useState('')
+  const meter=useRef<HTMLMeterElement>(null)
+  const input=useRef({last:0,loud:0,started:0})
   const [turns, setTurns] = useState<Turn[]>([])
   const [showCaptions, setShowCaptions] = useState(true)
   const [recording, setRecording] = useState(false)
@@ -264,6 +267,14 @@ function usePractice(track:Track) {
     if(!mic||!context||mic.getAudioTracks().every(t=>t.readyState==='ended'))throw new Error('Microphone is no longer available. End and score the captured practice.')
     const controller=new AbortController();transportAbort.current=controller
     const connection=await connectLive(ticket,mic,context,voiceSettings.current.readAloud,{
+      onInput:level=>{
+        if(request!==pending.current||version!==transportVersion.current)return
+        const now=performance.now()
+        if(!input.current.started)input.current.started=now
+        input.current.last=now
+        if(level>0.006)input.current.loud=now
+        if(meter.current)meter.current.value=Math.min(1,Math.sqrt(level*5))
+      },
       onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
       onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
       onDisconnect:error=>disconnected(error,request,version),
@@ -297,7 +308,8 @@ function usePractice(track:Track) {
     try {
       if(!navigator.mediaDevices?.getUserMedia || typeof AudioContext==='undefined')throw new Error('Live voice needs a secure browser with microphone and audio access.')
       let context:AudioContext;try{context=new AudioContext({sampleRate:16000})}catch{context=new AudioContext()}audioContext.current=context;void context.resume().catch(()=>{})
-      mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})
+      input.current={last:0,loud:0,started:0}
+      mic=await practiceMic()
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
       stream.current=mic
       const ticket=await cloud.start(config,voiceSettings.current.accent);ticketId=ticket.id
@@ -379,7 +391,7 @@ function usePractice(track:Track) {
     try{await putPending(data);if(request===pending.current){durableDraft.current=true;setDraftOnDevice(true)}}catch{if(request===pending.current)setMessage('Local draft storage is unavailable; keep this page open until the attempt is saved.')}
     if(request===pending.current)await save()
   }
-  return {run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
+  return {meter,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
 }
 
 function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> }) {
@@ -401,6 +413,9 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
   if(!run)return message&&!practice.result?<p role="alert" className="mb-3 rounded-xl border border-border bg-card p-4 text-sm">{message}</p>:null
   const started=['live','paused','disconnected','reconnecting'].includes(run.status)
+  const mic=practice.input.current
+  const noCaption=run.duration>=10&&!practice.turns.some(t=>t.speaker==='user'&&t.text.trim())
+  const stalled=run.duration>=3&&performance.now()-mic.last>2500
   return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><p className={eyebrow}>Gemini Live session</p><h2 className={`${h2} mt-2`}>{run.config.title}</h2><p className="mt-1 text-sm text-muted">{run.config.subtitle}</p></div>
@@ -410,6 +425,10 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your Gemini coach or buyer.</p>}
     {started && <>
       <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
+      {run.status==='live'&&<>
+        <meter aria-label="Microphone signal" ref={practice.meter} className="mt-1 w-full" min={0} max={1}/>
+        {(stalled||noCaption)&&<p role="status" className="mt-1 text-sm">{stalled?'No audio frames sent recently. Check your connection and microphone.':!mic.loud?'No clear input yet. If you spoke, check mute or select a microphone in Settings → Device check.':'Audio detected. Waiting for your first caption. Pause briefly after speaking.'}</p>}
+      </>}
       <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
     </>}

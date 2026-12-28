@@ -42,10 +42,17 @@ await context.route('**/*',async route=>{
  }
  return route.abort()
 });
-const page=await context.newPage();let sockets=[],errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message)});page.on('dialog',d=>void d.accept());
+const page=await context.newPage();let frames=0,loudFrames=0,sockets=[],errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message)});page.on('dialog',d=>void d.accept());
 await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//,socket=>{
  const number=sockets.push(socket);socket.onMessage(message=>{
   const data=JSON.parse(String(message));
+  if(data.realtimeInput?.audio){
+   const a=data.realtimeInput.audio
+   assert.equal(a.mimeType,'audio/pcm;rate=16000')
+   const bytes=Buffer.from(a.data,'base64')
+   frames++
+   if(bytes.some(b=>b!==0))loudFrames++
+  }
   if(data.setup)socket.send(JSON.stringify({setupComplete:{}}));
   if(data.realtimeInput?.text){
    socket.send(JSON.stringify({serverContent:{outputTranscription:{text:number===1?'Begin mock practice.':'Continuing mock practice.'},turnComplete:true}}))
@@ -59,6 +66,9 @@ await page.getByRole('button',{name:'Start drill',exact:true}).click();
 await page.getByText('In practice',{exact:false}).waitFor({timeout:20000});
 await page.getByText('Begin mock practice.',{exact:false}).waitFor({timeout:10000});
 await page.waitForTimeout(2200);
+assert(frames>0 && loudFrames>0,'No audible PCM reached the mock socket')
+await page.getByLabel('Microphone signal').waitFor()
+console.log('Non-silent microphone PCM reached Gemini transport')
 sockets[0].send(JSON.stringify({serverContent:{inputTranscription:{text:'This is the first captured response from the learner.'},turnComplete:true}}))
 await page.getByText(/first captured response/).waitFor();
 await sockets[0].close({code:1011,reason:'Simulated disconnect'});

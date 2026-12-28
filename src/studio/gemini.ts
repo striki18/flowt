@@ -2,7 +2,7 @@ import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 
 // The caller owns the microphone, recording and active clock. A socket can
 // be replaced without destroying that capture or creating a new assessment.
-type Events = { onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
+type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
 type Options = { now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
 export type VoiceConnection = {
   begin:(continuation?:boolean)=>void
@@ -141,11 +141,12 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     if(options.signal?.aborted)close()
     source.connect(capture);capture.connect(silence);silence.connect(context.destination)
     capture.port.onmessage=(event:MessageEvent<Float32Array>)=>{
-      if(!ready||!begun||paused||closed||ending||ws.bufferedAmount>512000)return
+      if(!ready||!begun||paused||closed||ending||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>512000)return
       for(const sample of event.data)samplePower+=sample*sample
       sampleCount+=event.data.length
       if(sampleCount>=context.sampleRate/10){
-        const speaking=Math.sqrt(samplePower/sampleCount)>0.018
+        const level=Math.sqrt(samplePower/sampleCount)
+        const speaking=level>0.018
         const now=options.now()
         if(speaking){
           speechMs+=sampleCount/context.sampleRate*1000
@@ -156,6 +157,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
           }
           lastSpeech=now
         }
+        events.onInput?.(level)
         wasSpeaking=speaking;samplePower=0;sampleCount=0
       }
       send({realtimeInput:{audio:{data:encode(pcm16(event.data,context.sampleRate)),mimeType:'audio/pcm;rate=16000'}}})
