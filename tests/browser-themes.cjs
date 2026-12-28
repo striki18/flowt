@@ -40,6 +40,16 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
         if(route!=='settings')assert(!/gemini/i.test(await p.locator('body').innerText()),route)
         if(route==='train')await p.waitForFunction(()=>!document.querySelector('.drill-sheet > button').disabled)
         if(process.env.FLOWT_CAPTURE)await p.screenshot({path:'../'+route+theme+'.png'})
+        if(route==='tools'){
+          const top=p.getByRole('region',{name:'Featured tool'})
+          const pick=theme==='Black'?'Hyperbound':'Simmie AI'
+          await p.getByRole('button',{name:pick,exact:true}).click()
+          await top.getByRole('link',{name:'Open '+pick}).waitFor()
+          await p.waitForFunction(()=>document.querySelector('.tools-next').getBoundingClientRect().top<110)
+          await p.reload()
+          await top.getByRole('link',{name:'Open '+pick}).waitFor()
+          assert.equal(await p.locator('.tool-list article').count(),11)
+        }
         if(route==='train'){
           await p.getByText('All exercises',{exact:false}).first().click()
           await p.locator('#train-skill').selectOption('negotiation')

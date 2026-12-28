@@ -4,7 +4,7 @@ import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
 import { PracticeArchive } from './solo'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { tools } from './catalog'
 import { scenarioVersion } from './scenario-depth'
@@ -23,8 +23,21 @@ export function ToolsPage() {
   const month = dateKey(new Date()).slice(0, 7)
   const used = (item: typeof tools[number]) => item.monthly ? workspace.used[item.id] === month : Boolean(workspace.used[item.id])
   const available = tools.filter(item => !used(item))
-  const next = available[0]
+  const featured=useRef<HTMLElement>(null)
+  const [chosen,pick]=useState(()=>{
+    try{return localStorage.getItem('flowt.featured-tool')||''}catch{return ''}
+  })
+  const next = tools.find(item=>item.id===chosen)??available[0]
+  function choose(id:string){
+    pick(id)
+    try{localStorage.setItem('flowt.featured-tool',id)}catch{/* Keep the choice for this visit. */}
+    requestAnimationFrame(()=>{
+      featured.current?.focus({preventScroll:true})
+      featured.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    })
+  }
   function toggle(item: typeof tools[number]) {
+    if(next?.id===item.id&&!used(item))choose("")
     update(old => {
       const entries = { ...old.used }
       if (item.monthly ? entries[item.id] === month : entries[item.id]) delete entries[item.id]
@@ -33,9 +46,9 @@ export function ToolsPage() {
     })
   }
   return <>
-    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Mark a tool used up to see the next one." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
-    <section className={panel+" tools-next"}>
-      <p className={`${eyebrow} flex items-center gap-2`}><Icon name="phone" /> Next up</p>
+    <PageTitle label="Tools" title="Free cold-call practice, all in one place." description="Tap any tool below to put it first." action={<Link className={button} to="/studio/flow">Start voice practice</Link>} />
+    <section ref={featured} tabIndex={-1} aria-label="Featured tool" className={panel+" tools-next scroll-mt-24 focus:outline-none"}>
+      <p className={`${eyebrow} flex items-center gap-2`}><Icon name="phone" /> Next up {next&&used(next)&&" · Used up"}</p>
       <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight">{next ? next.name : 'Free minutes are used up'}</h2>
       {next ? <>
         <p className="mt-1 text-sm text-muted">{next.allowance} · {next.monthly ? 'resets every month' : 'one-time free allowance'}</p>
@@ -47,12 +60,12 @@ export function ToolsPage() {
     <section className="mt-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className={h2}>All free tools</h2><p className="text-sm text-muted">Allowances change — check each tool’s page</p></div>
       <div className="tool-list grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {tools.map(item => <article className={`${panel} flex flex-col`} key={item.id}>
-          <div className="flex items-start justify-between gap-2"><h3 className={h2}>{item.name}</h3><span className={badge}>{used(item) ? 'Used up' : 'Available'}</span></div>
+        {tools.map(item => <article className={`${panel} relative flex flex-col`} key={item.id}>
+          <div className="flex items-start justify-between gap-2"><h3 className={h2}><button type="button" aria-pressed={next?.id===item.id} className="text-left after:absolute after:inset-0 cursor-pointer" onClick={()=>choose(item.id)}>{item.name}</button></h3><span className={badge}>{next?.id===item.id?"Selected · ":""}{used(item) ? 'Used up' : 'Available'}</span></div>
           <p className="mt-2 text-sm font-medium">{item.allowance}</p>
           <p className="mt-1 text-sm text-muted">{item.monthly ? 'Monthly reset' : 'One-time allowance'}</p>
           <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{item.note}</p>
-          <div className="mt-4 flex flex-wrap gap-2"><a className={secondary} href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.name} in a new tab`}>Open <span aria-hidden="true">↗</span></a><button className={secondary} aria-label={`${used(item) ? 'Restore' : 'Mark used'} ${item.name}`} onClick={() => toggle(item)}>{used(item) ? 'Restore' : 'Mark used up'}</button></div>
+          <div className="mt-4 flex flex-wrap gap-2"><button className={secondary+" relative"} onClick={()=>choose(item.id)}>{next?.id===item.id?"View at top":"Select"}</button><button className={secondary+" relative"} aria-label={`${used(item) ? 'Restore' : 'Mark used'} ${item.name}`} onClick={() => toggle(item)}>{used(item) ? 'Restore' : 'Mark used up'}</button></div>
         </article>)}
       </div>
     </section>
