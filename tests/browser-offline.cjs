@@ -346,7 +346,9 @@ async function run() {
     assert(!/forbidden/.test(await restored.locator('article').innerText()))
     await upload('My long filename for a book on a narrow phone.txt',Buffer.from('Reading a long story in bright sunshine. '.repeat(40)))
     const pane=restored.locator('article').first()
+    assert.equal(await pane.locator('[data-passage]').count(),4)
     const normal=(await pane.boundingBox()).height
+    assert(normal>=restored.viewportSize().height*0.68)
     await click('Next')
     assert.equal((await pane.boundingBox()).height,normal)
     await click('Full screen')
@@ -371,8 +373,9 @@ async function run() {
     wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
     wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
     wav.write('data',36);wav.writeUInt32LE(48000,40)
-    let spoken
+    let spoken, requests=0
     await restored.route(endpoint,r=>{
+      requests++
       spoken=r.request().postDataJSON()
       return r.fulfill({json:{steps:[{type:'model_output',content:[{type:'audio',data:wav.toString('base64')}]}]}})
     })
@@ -381,7 +384,13 @@ async function run() {
     await restored.locator('article [data-current]').first().waitFor()
     assert.equal(spoken.generation_config.speech_config[0].voice,'Kore')
     assert.equal(spoken.store,false)
+    await click('Pause')
+    assert.equal(requests,2,'current and next passage requested before the first ends')
+    await restored.getByText(/^Passage 2$/).waitFor()
+    await click('Resume')
+    await restored.getByText(/^Passage 3$/).waitFor()
     await click('Stop')
+    await click('Back')
     await voices.selectOption('')
     await restored.unroute(endpoint)
     console.log('Named voice request and simulated audio playback passed')

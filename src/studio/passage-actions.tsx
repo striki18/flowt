@@ -12,6 +12,7 @@ export function PassageActions({
   highlights,
   onHighlights,
   article,
+  pages,
   source,
   title,
   disabled,
@@ -20,11 +21,13 @@ export function PassageActions({
   highlights: Highlight[];
   onHighlights: (value: Highlight[]) => void;
   article: RefObject<HTMLElement | null>;
+  pages: string[];
   source: string;
   title: string;
   disabled: boolean;
 }) {
   const [selection, select] = useState("");
+  const [selectedPage, choosePage] = useState(page);
   const [start, position] = useState(0);
   const [note, annotate] = useState("");
   const [status, report] = useState("");
@@ -62,12 +65,21 @@ export function PassageActions({
       if (!s?.rangeCount || s.isCollapsed) return;
       if (article.current?.contains(s.anchorNode) && article.current.contains(s.focusNode)) {
         const text = s.toString().trim();
-        if (text && source.includes(text)) {
-          const range = s.getRangeAt(0),
-            prefix = range.cloneRange();
-          prefix.selectNodeContents(article.current);
+        const range = s.getRangeAt(0);
+        const paragraph =
+          range.startContainer.parentElement?.closest<HTMLElement>("[data-passage]");
+        if (!paragraph || !paragraph.contains(range.endContainer)) {
+          select("");
+          return;
+        }
+        const index = Number(paragraph.dataset.passage);
+        const passage = pages[index];
+        if (text && passage?.includes(text)) {
+          const prefix = range.cloneRange();
+          prefix.selectNodeContents(paragraph);
           prefix.setEnd(range.startContainer, range.startOffset);
-          position(source.indexOf(text, prefix.toString().length));
+          choosePage(index);
+          position(passage.indexOf(text, prefix.toString().length));
           select(text);
           report("");
           annotate("");
@@ -76,7 +88,7 @@ export function PassageActions({
     }
     document.addEventListener("selectionchange", capture);
     return () => document.removeEventListener("selectionchange", capture);
-  }, [article, source]);
+  }, [article, pages, source]);
   const text = selection || source;
   async function save() {
     lock(true);
@@ -84,7 +96,11 @@ export function PassageActions({
     try {
       const db = await openNexus();
       try {
-        const item = makeMemory("note", text, title);
+        const item = makeMemory(
+          "note",
+          text,
+          selection ? title.replace(/Passage \d+$/, "Passage " + (selectedPage + 1)) : title,
+        );
         const entry = await insertTranscript(db, item);
         remember({ id: entry.id, text });
       } finally {
@@ -122,8 +138,8 @@ export function PassageActions({
             disabled={disabled}
             onClick={() => {
               onHighlights([
-                ...highlights.filter((h) => h.page !== page || h.start !== start),
-                { page, start, end: start + selection.length, note: note.trim() },
+                ...highlights.filter((h) => h.page !== selectedPage || h.start !== start),
+                { page: selectedPage, start, end: start + selection.length, note: note.trim() },
               ]);
               select("");
               annotate("");

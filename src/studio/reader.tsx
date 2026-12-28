@@ -310,7 +310,19 @@ export function Reader() {
     readerBox.current?.scrollIntoView({ block: "start" });
   }
   useLayoutEffect(() => {
-    if (article.current) article.current.scrollTop = 0;
+    const pane = article.current;
+    if (!pane) return;
+    const current = pane.querySelector("[data-active-passage]");
+    if (!speaking || page % 4 === 0) pane.scrollTop = 0;
+    if (current) {
+      const top =
+        current.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+      if (
+        top > 50 &&
+        (!speaking || current.getBoundingClientRect().bottom > pane.getBoundingClientRect().bottom)
+      )
+        pane.scrollTop = top - 24;
+    }
   }, [page, book?.id, mode]);
   useEffect(() => {
     if (!full) return;
@@ -334,7 +346,9 @@ export function Reader() {
     if (rect.bottom > box.bottom || rect.top < box.top)
       pane.scrollTop += rect.top - box.top - box.height / 3;
   }, [cursor]);
+  const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | null> } | null>(null);
   function cancelVoice() {
+    nextAudio.current = null;
     request.current?.abort();
     request.current = null;
     void audio.current?.close().catch(() => {});
@@ -348,11 +362,15 @@ export function Reader() {
       audio.current = ctx;
       if (ctx.state === "suspended" && !request.current) await ctx.resume();
       if (token !== run.current) return;
-      const ac = new AbortController();
+      const ac = request.current ?? new AbortController();
       request.current = ac;
       const chunk = pages[n].slice(from);
       remember(n, from);
-      const buffer = await narrate(ctx, chunk, prefs.voice, ac.signal);
+      const queued = nextAudio.current;
+      nextAudio.current = null;
+      const prepared = queued?.page === n && !from ? await queued.ready : null;
+      if (token !== run.current) return;
+      const buffer = prepared ?? (await narrate(ctx, chunk, prefs.voice, ac.signal));
       if (token !== run.current) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -381,6 +399,13 @@ export function Reader() {
       };
       source.start();
       tick();
+      // Keep at most one future passage in memory. Stop aborts both requests.
+      if (n + 1 < pages.length) {
+        nextAudio.current = {
+          page: n + 1,
+          ready: narrate(ctx, pages[n + 1], prefs.voice, ac.signal).catch(() => null),
+        };
+      }
     } catch (e) {
       if (token !== run.current) return;
       stop();
@@ -525,7 +550,8 @@ export function Reader() {
     }
   }
   const [bg, color] = themes[prefs.theme];
-  let offset = 0;
+  const first = mode === 1 ? page : page - (page % 4);
+  const visiblePages = pages.slice(first, first + (mode === 1 ? 1 : 4));
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
       <h1 className="font-display text-3xl font-semibold">Read</h1>
@@ -765,8 +791,8 @@ export function Reader() {
             <article
               ref={article}
               className={
-                "rounded-2xl border border-border p-5 [overflow-wrap:anywhere] overflow-y-auto " +
-                (full ? "min-h-40 flex-1" : "h-[48svh]")
+                "rounded-lg border border-border px-[clamp(18px,5vw,64px)] py-6 shadow-sm [overflow-wrap:anywhere] overflow-y-auto " +
+                (full ? "min-h-40 flex-1" : "h-[70svh]")
               }
               onScroll={(e) => {
                 if (mode !== 2 && (e.currentTarget.scrollTop > 0 || position(mode)[0] === page))
@@ -780,20 +806,53 @@ export function Reader() {
                 lineHeight: prefs.space,
               }}
             >
-              {text.split(" ").map((w, i) => {
-                const start = offset;
-                offset += w.length + 1;
+              {visiblePages.map((paragraph, index) => {
+                const number = first + index;
+                let offset = 0;
                 return (
-                  <span key={i} data-current={cursor >= start && cursor < offset ? "" : undefined}>
-                    {(cursor >= start && cursor < offset) ||
-                    book.highlights?.some(
-                      (h) => h.page === page && start < h.end && offset - 1 > h.start,
-                    ) ? (
-                      <mark>{w}</mark>
-                    ) : (
-                      w
-                    )}{" "}
-                  </span>
+                  <p
+                    key={number}
+                    data-passage={number}
+                    data-active-passage={number === page ? "" : undefined}
+                    onClick={() => {
+                      if (
+                        number !== page &&
+                        !disabled &&
+                        !speaking &&
+                        !window.getSelection()?.toString()
+                      )
+                        go(number);
+                    }}
+                    style={{
+                      boxShadow:
+                        number === page && visiblePages.length > 1
+                          ? " -2px 0 0 #8299bf"
+                          : undefined,
+                    }}
+                    className="mx-auto mb-[1em] max-w-[62ch] pl-3 last:mb-0"
+                  >
+                    {paragraph.split(" ").map((w, i) => {
+                      const start = offset;
+                      offset += w.length + 1;
+                      return (
+                        <span
+                          key={i}
+                          data-current={
+                            number === page && cursor >= start && cursor < offset ? "" : undefined
+                          }
+                        >
+                          {(number === page && cursor >= start && cursor < offset) ||
+                          book.highlights?.some(
+                            (h) => h.page === number && start < h.end && offset - 1 > h.start,
+                          ) ? (
+                            <mark>{w}</mark>
+                          ) : (
+                            w
+                          )}{" "}
+                        </span>
+                      );
+                    })}
+                  </p>
                 );
               })}
             </article>
@@ -827,6 +886,7 @@ export function Reader() {
               <PassageActions
                 key={book.id + ":" + page}
                 article={article}
+                pages={pages}
                 page={page}
                 highlights={book.highlights || []}
                 onHighlights={async (highlights) => {
@@ -904,7 +964,7 @@ export function Reader() {
                 )}
                 <p className="text-xs text-muted">
                   {prefs.voice
-                    ? "Online narration sends each passage for speech processing."
+                    ? "Online narration loads one passage ahead."
                     : "Uses your browser’s default voice."}
                 </p>
               </div>

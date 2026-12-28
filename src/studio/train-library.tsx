@@ -2,6 +2,12 @@ import type { ReactNode } from 'react'
 import { categories, drills, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { Icon } from './layout'
 
+const hints: Record<(typeof categories)[number]['id'],string> = {
+  articulation: 'Clear sounds', flow: 'Steady rhythm', vocabulary: 'Word choice',
+  publicspeaking: 'Engage listeners', control: 'Guide the story',
+  expression: 'Explain ideas', negotiation: 'Reach agreement', business: 'Workplace talk',
+}
+
 type Drill = (typeof drills)[number]
 const benchmark = drills.find(item => item.id === 'benchmark-speaking')!
 const practiceDrills = drills.filter(item => item.id !== benchmark.id)
@@ -28,13 +34,13 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
   }
 
   return <div className="min-w-0 space-y-4">
-    <div className="hidden grid-cols-4 gap-2 md:grid lg:grid-cols-7" role="group" aria-label="Choose a skill">
+    <div className="flex min-w-0 gap-1 overflow-x-auto snap-x lg:grid lg:grid-cols-8" role="group" aria-label="Choose a skill">
       {categories.map(category => {
         const selected = !isBenchmark && skill.id === category.id
         return <button key={category.id} type="button" aria-pressed={selected} onClick={() => selectSkill(category.id)}
-          className={`min-w-0 rounded-xl border px-3 py-3 text-left transition-colors ${selected ? 'border-primary/40 bg-accent text-primary' : 'border-border bg-card hover:border-input hover:bg-secondary/40'}`}>
-          <span className="block text-sm font-semibold leading-snug">{category.name}</span>
-          <span className="mt-1 block text-xs text-muted">{practiceDrills.filter(item => item.category === category.id).length} exercises</span>
+          className={`flex w-32 shrink-0 snap-start flex-col justify-between rounded-xl px-1.5 py-2.5 text-left lg:w-auto lg:min-w-0 transition-colors ${selected ? 'border-primary/40 bg-accent text-primary' : 'border-border bg-card hover:border-input hover:bg-secondary/40'}`}>
+          <span className="block text-[13px] lg:text-xs font-semibold leading-tight">{category.name}</span>
+          <span className="mt-1 block text-[11px] leading-tight text-muted">{hints[category.id]}</span>
         </button>
       })}
     </div>
@@ -84,7 +90,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
       </section>
     </div>
     <details className="exercise-picker md:hidden">
-      <summary><Icon name="grid"/>All exercises <span className="ml-auto text-muted">{practiceDrills.length}</span></summary>
+      <summary><Icon name="grid"/>All exercises</summary>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
           <label className="min-w-0 text-sm font-medium" htmlFor="train-skill">Skill
             <select id="train-skill" value={isBenchmark ? 'benchmark' : skill.id} onChange={event => selectSkill(event.target.value)} className="mt-1.5 block min-h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base">
