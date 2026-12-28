@@ -194,7 +194,7 @@ export function NotesPage() {
       <p className="text-sm text-muted">Everything is stored locally on this device. Export a backup before clearing browser data. Import .json Nexus backups or browser-exported .html bookmarks.</p>
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} onClick={()=>download('nexus-backup-'+new Date().toISOString().slice(0,10)+'.json',exportNexus(data))}>Download backup</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
-view==='graph'?<section className="space-y-4">
+    {view==='graph'?<section className="space-y-4">
       <h2 className="font-display text-2xl">Connections</h2>
       <p className="text-sm text-muted">Memories that share important words are connected automatically. You can also connect them yourself.</p>
       {graphNodes.length===0?<p className="py-10 text-center text-muted">Your graph grows as you save memories.</p>:<div className="relative h-80 overflow-hidden rounded-2xl border border-border bg-card sm:h-96">
