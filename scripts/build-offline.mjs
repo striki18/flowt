@@ -8,10 +8,10 @@ async function walk(dir) {
   return nested.flat()
 }
 const files = (await walk('')).filter(p => p === 'flowt-mic.js' || p === 'index.html' || p.startsWith('assets/') || p === 'manifest.webmanifest' || p === 'flowt-icon.svg').sort()
-const hash = createHash('sha256')
+const hash = createHash('sha256').update('root-shell-v2')
 for (const file of files) hash.update(file).update(await readFile(join(root,file)))
 const cache = 'flowt-shell-' + hash.digest('hex').slice(0,16)
-const urls = files.map(p => '/' + p.replaceAll('\\','/'))
+const urls = files.map(p => p === 'index.html' ? '/' : '/' + p.replaceAll('\\','/'))
 await writeFile(join(root,'sw.js'), `
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(urls)};
@@ -26,7 +26,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match('/index.html')).then(response => response || fetch(request)));
+    event.respondWith(caches.open(CACHE).then(cache => cache.match('/', { ignoreVary: true })).then(response => response || fetch(request)));
   } else if (FILES.includes(url.pathname) && !url.search) {
     event.respondWith(caches.open(CACHE).then(cache => cache.match(request, { ignoreVary: true })).then(response => response || fetch(request)));
   }

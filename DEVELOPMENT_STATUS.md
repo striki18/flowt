@@ -9,3 +9,7 @@ Windows build now uses URL separators for shell files. Only versioned shell asse
 Passed npm test (50), npm run build (includes typecheck), and the browser-voice-smoke, browser-nexus-links-smoke and browser-offline CJS tests under tests/ using Playwright. Voice uses fixtures. The offline test runs against a local preview or FLOWT_ORIGIN without a trailing slash, using an isolated browser context.
 
 Pending production verification, physical Android and live Gemini. Further work includes voice retention and recovery validation, semantic retrieval, duplicates, graph, reminders, Drive recovery, local Practice history, assessment and retention transfer tests. Preserve existing IndexedDB and loginless access.
+
+## Production follow-up
+
+PR 1 merged as 0e9190e. Verified both home targets on production. Cloudflare redirects /index.html to / with HTTP 307 and offline deep links failed. Cache / directly. Pending voice cleanup now compares IDs in one IndexedDB transaction to avoid stale deletion. Build, 50 tests and local Chromium checks passed including expiry and stale cleanup. Repeat the isolated FLOWT_ORIGIN browser-offline check on each deployment.

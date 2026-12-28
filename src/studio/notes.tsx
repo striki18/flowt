@@ -231,7 +231,7 @@ export function NotesPage() {
   function saveVoiceDraft(item: MemoryItem) {
     return runAction(async () => {
       await saveItem(item)
-      await clearPendingVoice()
+      await clearPendingVoice(item.id)
       pendingAudio.current = null; setHasPendingAudio(false)
       setVoiceDraft(null); setSelected(item.id); setView('notes')
       setStatus('Voice note saved.')
@@ -354,7 +354,7 @@ export function NotesPage() {
         </div>
       </form>
       {showLink&&<form onSubmit={e=>{e.preventDefault();addLink()}} className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4"><input aria-label="Link URL" type="url" disabled={busy} value={linkInput} onChange={e=>setLinkInput(e.target.value)} placeholder="https://example.com" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"/><button type="submit" disabled={disabled} className={quiet}>Save link</button></form>}
-      {hasPendingAudio&&!transcribing&&!voiceDraft&&<div className="mt-3 flex flex-wrap gap-3 text-sm"><button className={quiet} disabled={disabled} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Transcribe saved recording</button><button className={quiet} onClick={()=>{const pending=pendingAudio.current;if(!pending)return;const url=URL.createObjectURL(pending.audio);const a=document.createElement('a');a.href=url;a.download='nexus-voice-'+pending.id+(pending.audio.type.includes('mp4')?'.m4a':pending.audio.type.includes('ogg')?'.ogg':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Download audio</button><button className={quiet} disabled={disabled} onClick={()=>{if(window.confirm('Discard this recording?'))void runAction(async()=>{await clearPendingVoice();pendingAudio.current=null;setHasPendingAudio(false);setStatus('Recording discarded.')})}}>Discard audio</button></div>}
+      {hasPendingAudio&&!transcribing&&!voiceDraft&&<div className="mt-3 flex flex-wrap gap-3 text-sm"><button className={quiet} disabled={disabled} onClick={()=>{if(pendingAudio.current)void transcribe(pendingAudio.current)}}>Transcribe saved recording</button><button className={quiet} onClick={()=>{const pending=pendingAudio.current;if(!pending)return;const url=URL.createObjectURL(pending.audio);const a=document.createElement('a');a.href=url;a.download='nexus-voice-'+pending.id+(pending.audio.type.includes('mp4')?'.m4a':pending.audio.type.includes('ogg')?'.ogg':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Download audio</button><button className={quiet} disabled={disabled} onClick={()=>{if(window.confirm('Discard this recording?'))void runAction(async()=>{const current=pendingAudio.current;if(!current)return;await clearPendingVoice(current.id);pendingAudio.current=null;setHasPendingAudio(false);setStatus('Recording discarded.')})}}>Discard audio</button></div>}
       {voiceDraft&&!busy&&<div className="mt-3 space-y-2"><textarea readOnly aria-label="Unsaved voice transcript" className="w-full rounded-xl border border-border p-2" value={voiceDraft.body}/><button className={quiet} disabled={disabled} onClick={()=>void saveVoiceDraft(voiceDraft)}>Retry saving voice note</button></div>}
       {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
     </div>

@@ -20,12 +20,20 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
 }
 export async function readPendingVoice(): Promise<PendingVoice | undefined> {
   const item = await transact<PendingVoice | undefined>('readonly', s => s.get('pending'))
-  if (item && Date.now() - item.createdAt >= VOICE_TTL) { await clearPendingVoice(); return undefined }
+  if (item && Date.now() - item.createdAt >= VOICE_TTL) { await clearPendingVoice(item.id); return undefined }
   return item
 }
 export async function storePendingVoice(item: PendingVoice) {
   await transact('readwrite', s => s.add(item,'pending'))
 }
-export async function clearPendingVoice() {
-  await transact('readwrite', s => s.delete('pending'))
+// A different tab may already have saved this note and started a new one.
+// Compare and delete in one transaction so the newer recording survives.
+export async function clearPendingVoice(id: string) {
+  await transact('readwrite', store => {
+    const request = store.get('pending')
+    request.onsuccess = () => {
+      if (request.result?.id === id) store.delete('pending')
+    }
+    return request
+  })
 }

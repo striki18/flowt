@@ -27,6 +27,7 @@ async function run() {
     await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort())
     let page = await context.newPage()
     await page.goto(url)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout:45000})
     for (const section of ['train','notes']) {
       const target = page.locator('main:visible a[href="/studio/'+section+'"]:visible')
       const box = await target.boundingBox()
@@ -36,7 +37,29 @@ async function run() {
       await page.waitForURL('**/studio/'+section)
       if (section === 'train') await page.goto(url)
     }
-    await page.waitForFunction(() => navigator.serviceWorker.controller)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    if (!process.env.FLOWT_ORIGIN) {
+      const ts = require('typescript')
+      const source = require('node:fs').readFileSync(path.join(__dirname, '../src/studio/nexus-voice.ts'), 'utf8')
+      const code = ts.transpileModule(source, { compilerOptions: {
+        module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022
+      }}).outputText
+      const results = await page.evaluate(async code => {
+        const voice = await import(URL.createObjectURL(new Blob([code], {type:'text/javascript'})))
+        const audio = new Blob(['voice'], {type:'audio/webm'})
+        const save = (id, age=0) => voice.storePendingVoice({id, audio, createdAt:Date.now()-age})
+        await save('old', voice.VOICE_TTL)
+        const expired = await voice.readPendingVoice()
+        await save('next')
+        const rejected = await save('collision').then(()=>false,()=>true)
+        await voice.clearPendingVoice('old')
+        const next = await voice.readPendingVoice()
+        await voice.clearPendingVoice('next')
+        return [expired, rejected, next.id, await next.audio.text(), await voice.readPendingVoice()]
+      }, code)
+      assert.deepEqual(results, [undefined, true, 'next', 'voice', undefined])
+      console.log('Audio expiry, overwrite prevention and stale cleanup passed')
+    }
     await context.setOffline(true)
     const switchTo = name => page.getByRole('navigation',{name:'Switch workspace'}).getByRole('link',{name,exact:true}).click()
     await switchTo('Flowt')
