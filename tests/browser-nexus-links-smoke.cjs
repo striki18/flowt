@@ -87,8 +87,10 @@ async function run() {
     const capture = page.getByRole('textbox', { name: 'Capture a memory' })
     const search = page.getByRole('searchbox', { name: 'Search all memories' })
     async function saveUrl(url) {
+      await button('Library').click()
       await capture.fill(url)
-      await button('Save memory').click()
+      await button('Send').click()
+      await page.getByRole('button',{name:new RegExp(url.split('/').pop().split('#')[0])}).last().click()
       await page.getByRole('link', { name: url, exact: true }).waitFor()
     }
     await button('Import / export').click()
@@ -125,6 +127,7 @@ async function run() {
     await page.reload()
     await button(/My personal annotation/).waitFor()
     await context.setOffline(true)
+    await button('Search').click()
     const beforeSearch = external.length
     for (const query of ['Glacial Science', 'alpine field', 'permafrost valley']) {
       await search.fill(query)

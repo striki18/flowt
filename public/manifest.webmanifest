@@ -7,6 +7,15 @@
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
+  "share_target": {
+    "action": "/studio/notes/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title", "text": "text", "url": "url",
+      "files": [{"name":"book","accept":["application/pdf","application/epub+zip","text/plain","text/markdown"]}]
+    }
+  },
   "icons": [
     {
       "src": "/flowt-icon.svg",

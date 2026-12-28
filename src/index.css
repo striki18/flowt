@@ -247,3 +247,35 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
   .studio-main [aria-label="Choose a skill"] button {border:0;background:transparent}
   .studio-main [aria-label="Choose a skill"] button:is(:hover,[aria-pressed=true]) {background:var(--color-accent)}
 }
+
+/* Notes keeps navigation and capture outside the scrolling conversation. */
+.studio-shell:has([data-page=notes]) {padding-bottom:0}
+.studio-shell:has(.library-shell) {height:100dvh;min-height:0;overflow:hidden}
+.studio-shell:has(.library-shell) .studio-header {flex:none}
+.studio-main[data-page=notes] {padding-block:14px max(12px,env(safe-area-inset-bottom))}
+.studio-main:has(.library-shell) {min-height:0;display:flex;flex-direction:column}
+.library-shell {display:flex;flex-direction:column;gap:10px;width:100%;min-height:0;flex:1}
+.library-shell > :not(.library-stream) {flex-shrink:0}
+.library-stream {display:flex;flex:1;flex-direction:column;min-height:0}
+.library-feed {display:flex;flex-direction:column;gap:8px;overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 4px 8px;scrollbar-width:thin}
+.library-feed > div {flex:none}
+.library-message {width:fit-content;max-width:88%;margin-left:auto;border-radius:18px 18px 5px 18px;padding:10px 15px;background:var(--color-accent);overflow-wrap:anywhere;line-height:1.5}
+.library-message:has(audio) {width:min(88%,400px)}
+.library-message button {max-width:100%;overflow-wrap:anywhere}
+.library-compose {display:flex;align-items:center;gap:3px;background:var(--hero);color:white;border-radius:26px;padding:5px 7px}
+.library-compose :is(label,button) {display:grid;place-items:center;min-width:44px;min-height:44px;flex:none}
+.library-compose label:focus-within {outline:2px solid white;border-radius:100%}
+.library-compose textarea {color:white;caret-color:white;max-height:120px}
+.library-compose textarea::placeholder {color:#c3d2e9}
+.library-compose button:disabled {opacity:.55}
+[data-page=notes] [aria-label="Notes sections"] {display:flex;flex-wrap:nowrap;gap:2px;justify-content:space-between}
+[data-page=notes] [aria-label="Notes sections"] button {flex:1;min-height:44px;padding-inline:4px}
+[data-page=notes] select[aria-label="Filter library"] {width:105px;font-size:13px;margin-left:4px}
+@media(max-width:420px){
+ [data-page=notes] select[aria-label="Filter library"] {width:66px;font-size:12px}
+ .library-message {max-width:94%}
+}
+@media(max-height:500px){
+ .library-shell>div:first-of-type,.library-shell>section:not(.library-stream) {display:none}
+ .library-shell {gap:4px;overflow-y:auto}
+}

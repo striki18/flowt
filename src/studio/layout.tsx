@@ -133,13 +133,13 @@ export function StudioLayout() {
       </header>
       <main data-page={pathname.split("/")[2]} className="studio-main mx-auto w-full min-w-0 max-w-5xl flex-1 px-3.5 py-4 sm:px-5 sm:py-8">
         {error && !(!connected && ['/studio/train','/studio/flow'].includes(pathname)) && pathname!=='/studio/notes' && pathname!=='/studio/read' && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
-        {connected && <Reminder />}
+        {connected && pathname!=="/studio/notes" && <Reminder />}
         <Outlet />
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Flow, Train or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      {pathname!=="/studio/notes"&&<><footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Flow, Train or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
       <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden">
         {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
-      </nav>
+      </nav></>}
     </div>
   </StudioContext.Provider>
 }

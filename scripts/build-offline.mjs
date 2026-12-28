@@ -24,6 +24,25 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method==='POST' && url.origin===self.location.origin && url.pathname==='/studio/notes/share') {
+    event.respondWith((async()=>{
+      const back = fragment => Response.redirect(url.origin+'/studio/notes#'+fragment,303);
+      try{
+        const form=await request.formData();
+        const files=form.getAll('book');
+        if(files.length>1 || files.some(file=>!(file instanceof File)||file.size>20971520))return back('share-size');
+        const pending=await caches.open('flowt-share-v1');
+        const id=crypto.randomUUID();
+        for(const key of await pending.keys()){
+          const old=await pending.match(key);
+          if(old && Number(old.headers.get('x-created'))<Date.now()-3600000)await pending.delete(key);
+        }
+        await pending.put('/shared/'+id,new Response(form,{headers:{'x-created':String(Date.now())}}));
+        return back('share-'+id);
+      }catch{return back('share-error')}
+    })());
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith((async () => {

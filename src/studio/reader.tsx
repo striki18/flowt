@@ -110,7 +110,10 @@ async function assess(audio: Blob, passage: string, signal: AbortSignal) {
   if (!result) throw Error("No review returned. Retry the recording.");
   return String(result);
 }
-export function Reader() {
+export function Reader({
+  embedded = false,
+  initialBook,
+}: { embedded?: boolean; initialBook?: string } = {}) {
   const [shelf, books] = useState<Book[]>([]),
     [book, open] = useState<Book>(),
     [pages, load] = useState<string[]>([]);
@@ -155,13 +158,14 @@ export function Reader() {
       const rows = (await Promise.all(ids.map((id) => get<Book>(id)))).filter(
         (b): b is Book => !!b,
       );
-      const last = await get<string>("reader-last"),
+      const last = initialBook ?? (await get<string>("reader-last")),
         style = await get<typeof defaults>("reader-style");
       if (!alive.current) return;
       books(rows);
       if (style) settings({ ...style, voice: narrators.includes(style.voice) ? style.voice : "" });
       const current = rows.find((b) => b.id === last);
       if (current) await select(current);
+      else if (initialBook) warn("Book unavailable on this device. Import it again.");
     }
     void init().catch(fail);
     return () => {
@@ -555,7 +559,7 @@ export function Reader() {
   const visiblePages = pages.slice(first, first + (mode === 1 ? 1 : 4));
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
-      <h1 className="font-display text-3xl font-semibold">Read</h1>
+      {!embedded && <h1 className="font-display text-3xl font-semibold">Read</h1>}
       <div className="grid grid-cols-3 gap-2">
         {["URL", "Paste text"].map((m) => (
           <button
