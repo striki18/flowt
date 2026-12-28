@@ -120,7 +120,7 @@ export function NotesPage() {
   }
   function addEdge(a: string, b: string) {
     if (a===b || data.edges.some(e => [e.a,e.b].includes(a) && [e.a,e.b].includes(b))) return
-    const edge: MemoryEdge = { id: uid(), a, b, manual: true }
+    const edge: MemoryEdge = { id: crypto.randomUUID(), a, b, manual: true }
     setData(old=>({ ...old, edges:[...old.edges,edge] }))
     enqueue(async()=>{if(db.current)await putRecord(db.current,'edges',edge)})
     setEdgeTarget('')
