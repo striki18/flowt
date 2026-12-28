@@ -1,3 +1,4 @@
+import {scope,identity} from './account-session'
 import {displayCopy} from './display-copy'
 export type Track = 'train' | 'flow'
 export type Accent = 'us' | 'uk' | 'au'
@@ -7,7 +8,7 @@ export type VoiceActivity = { speakingMs: number; listeningMs: number; pausesMs:
 export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' }
-export type Assessment = { source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
+export type Assessment = { breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
 export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
@@ -18,12 +19,12 @@ export const defaultSettings: Settings = { accent: 'uk', reminder: false, time: 
 export const emptyWorkspace = (): Workspace => ({ sessions: [], used: {}, settings: { ...defaultSettings } })
 const endpoint = import.meta.env.VITE_FLOWT_API_URL || 'https://fupjihyuizrovtuipkro.supabase.co/functions/v1/flowt-api'
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
-const geminiStorage = 'flowt.gemini-key.v1'
+const geminiStorage = 'flowt.gemini-key.v1'+scope
 export function getGeminiKey() { try { return localStorage.getItem(geminiStorage) || '' } catch { return '' } }
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
-async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
-  const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
-  if (['companyResearch','start','reconnect','finish','transcribeNote'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
+async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; demo?:string; signal?: AbortSignal } = {}): Promise<T> {
+  const headers: Record<string,string> = { ...(options.demo?{'x-flowt-demo':options.demo}:await identity()), ...(publishableKey ? { apikey:publishableKey } : {}) }
+  if (['companyResearch','start','reconnect','finish','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
@@ -36,7 +37,7 @@ async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; s
 }
 function removalKey(create=false){
   try {
-    const key='flowt.audio-owner.v1'
+    const key='flowt.audio-owner.v1'+scope
     const value=localStorage.getItem(key)
     if(value||!create)return value
     const generated=crypto.randomUUID()
@@ -46,6 +47,8 @@ function removalKey(create=false){
 }
 export type CompanyResearch={suggestions?:string;method:'page'|'search';facts:{text:string;sources:{url:string;title:string}[]}[]}
 export const cloud = {
+  demo:(demo:string)=>call({action:'sync'},{demo}),
+  sync:(revision?:string,payload?:Record<string,string>)=>call<{revision:string;payload:Record<string,string>}>({action:'sync',revision,payload}),
   research:(company:string,position:string,url:string,signal:AbortSignal)=>call<CompanyResearch>({action:'companyResearch',company,position,url},{signal}),
   load: () => call<Connection>({action:'workspace'}),
   settings: (settings:Settings) => call({action:'settings',settings}),
@@ -56,6 +59,7 @@ export const cloud = {
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
   removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
+  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number)=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration},{audio}),
   transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
 

@@ -1,3 +1,4 @@
+import {scope} from './account-session'
 import {recommend} from './recommend'
 import {Link} from 'react-router'
 import {buildReviewPlans,repeatPracticePath} from './retention'
@@ -9,12 +10,12 @@ import type {Result,SessionConfig} from './services'
 import {samePracticeConditions,validScoredAttempt} from './comparison'
 
 const rounds=[
-  ['Make the case','State your idea, a reason and a concrete example.',60],
-  ['Compress it','Keep the central claim and the most useful detail.',15],
-  ['Drop the jargon','Explain it using everyday language.',30],
-  ['Win trust','Your listener doubts the benefit. Acknowledge the doubt and explain the trade-off.',45],
-  ['Recover','You get interrupted with “Why should I care?” Pick up from there.',20],
-  ['Tell a story','Show the problem, the turning point and what changed.',60],
+  ['Make the case','State your idea, a reason and a concrete example. Stress the claim.',60],
+  ['Compress it','Keep the central claim and the most useful detail. Pause before the key fact.',15],
+  ['Drop the jargon','Explain it using everyday language and a familiar analogy.',30],
+  ['Win trust','Your listener doubts the benefit. Acknowledge the doubt and explain the trade-off in a warm tone.',45],
+  ['Recover','You get interrupted with “Why should I care?” Pause, then respond calmly.',20],
+  ['Tell a story','Show the problem, the turning point and what changed. Shift tempo at the turn.',60],
 ] as const
 
 export function Remix({onRecording}:{onRecording:(value:boolean)=>void}){
@@ -95,7 +96,7 @@ const goals=[
   ['Interview preparation','answer-directly'],['Public speaking','one-minute-talk'],
   ['Storytelling','story-with-a-point'],['Clear expression','state-point-first'],['Negotiation','negotiation-interests'],
 ] as const
-const planKey='flowt.personal-workout.v1'
+const planKey='flowt.personal-workout.v1'+scope
 type Plan={goal:string;days:number;minutes:number;started:number}
 function savedPlan():Plan|undefined{
   try{

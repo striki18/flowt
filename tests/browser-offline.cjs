@@ -83,6 +83,7 @@ async function run() {
     const switchTo = name => page.getByRole('navigation',{name:'Switch workspace'}).getByRole('link',{name,exact:true}).click()
     await switchTo('Flowt')
     await page.waitForURL('**/studio/train')
+    await page.goto(url+'/studio/flow')
     await page.getByRole('button',{name:'Rehearse',exact:true}).click()
     await page.getByLabel('Conversation situation').fill('Upcoming manager conversation')
     assert(await page.getByRole('button',{name:'Start live rehearsal'}).isDisabled())
@@ -414,6 +415,7 @@ async function run() {
     let spoken, requests=0
     await restored.route(endpoint,async r=>{
       requests++
+      if(requests===3)return r.fulfill({status:429,headers:{'Retry-After':'1'},body:'temporary limit'})
       await new Promise(resolve=>setTimeout(resolve,350))
       spoken=r.request().postDataJSON()
       return r.fulfill({json:{steps:[{type:'model_output',content:[{type:'audio',data:wav.toString('base64')}]}]}})
@@ -442,8 +444,15 @@ async function run() {
     const gap=Math.round((two.at-one.at-one.duration)*1000)
     console.log('Prepared passage transition (simulated audio) ms',gap)
     assert(gap>=-30&&gap<300)
+    await restored.waitForFunction(()=>window.clipTimes.length>=4)
+    assert(requests>=5,'recovers after a temporary rate limit')
     await click('Stop')
-    await click('Back')
+    const reached=Number(await restored.locator('[data-active-passage]').getAttribute('data-passage'))
+    assert(reached>=4)
+    for(let n=reached;n>1;n--){
+      await click('Back')
+      await restored.locator('[data-active-passage][data-passage="'+(n-1)+'"]').waitFor()
+    }
     await voices.selectOption('')
     await restored.unroute(endpoint)
     console.log('Named voice request and simulated audio playback passed')

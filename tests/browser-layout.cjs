@@ -24,8 +24,6 @@ if(route==='train'){
 const skills=await page.getByRole('group',{name:'Choose a skill'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>({top:n.getBoundingClientRect().top, hint:n.lastElementChild.textContent,overflow:n.scrollWidth>n.clientWidth})))
 if(skills.length!==8 || skills.some(s=>(width>=1024&&s.top!==skills[0].top)||s.overflow||/\d/.test(s.hint)||!/^\S+(?: \S+){1,2}$/.test(s.hint)))throw Error('Skill row '+width)
 if(width<1024&&skills.some((s,i)=>i>0&&s.top<=skills[i-1].top))throw Error('Skill list order '+width)
-const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
-if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+width)
 const title=await page.getByRole('heading',{name:'Flow',exact:true}).boundingBox()
 const bench=await page.getByRole('button',{name:'Speaking benchmark'}).boundingBox()
 if(bench.y<title.y+title.height||bench.y>title.y+title.height+26)throw Error('Benchmark alignment '+width)
@@ -41,6 +39,10 @@ if(route==='train'){
  if(await page.locator('#train-exercise option').count()!==12)throw Error('Missing business tasks')
  await page.locator('#train-exercise').selectOption('business-recap')
  await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Marketing agreed to draft/}).waitFor()
+}
+if(route==='flow'){
+const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
+if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+width)
 }
 if(route==='flow')await page.getByRole('heading',{name:'Train',exact:true}).waitFor()
 if(route==='tools')await page.getByRole('heading',{name:'External Tools',exact:true}).waitFor()

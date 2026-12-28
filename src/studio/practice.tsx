@@ -8,7 +8,7 @@ import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
-import { buyerContext, buyers, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
+import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { connectLive, type VoiceConnection } from './gemini'
@@ -94,14 +94,17 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
         {change!==undefined&&<span className="ml-auto text-sm">{change>0?'+':''}{change.toFixed(1)} vs last</span>}</div>}
       <p className="mt-2 text-sm text-white/90">{score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):score.feedback}</p>
     </div>
-    {ordered.length>0&&<div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div>}
+    {score.breakdown&&<div className="my-3 grid grid-cols-2 gap-3">{[["Exercise",score.breakdown.exercise],["Communication",score.breakdown.communication]].map(([label,value])=><div key={label} className="rounded-xl bg-accent p-3 text-sm">{label}<strong className="block text-xl">{typeof value==="number"?value.toFixed(1):"—"}</strong></div>)}</div>}
+    {score.breakdown&&<p className="my-3 text-sm">{score.feedback}</p>}
+    {ordered.length>0&&!score.breakdown&&<details open><summary className="cursor-pointer py-3">Skill scores</summary><div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div></details>}
     <Replay key={result.id} result={result}/>
+
     {ordered.map((skill)=>{
       const quote=skill.evidence?.[0]
       const moment=quote?result.transcript.find(t=>t.speaker==='user'&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
-      return <article key={skill.name} className="skill-feedback border-b border-border py-4 text-sm leading-relaxed">
-        <div className="flex items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{skill.name}</h3>
-          {ordered.length>1&&<span className="shrink-0 font-semibold text-primary">{skill.value.toFixed(1)} / 10</span>}</div>
+      return <details open={score.breakdown?undefined:true} key={skill.name} className="skill-feedback border-b border-border py-4 text-sm leading-relaxed">
+        <summary className="flex cursor-pointer items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{skill.name}</h3>
+          {(score.breakdown||ordered.length>1)&&<span className="shrink-0 font-semibold text-primary">{skill.value.toFixed(1)} / 10 ›</span>}</summary>
         {skill.correction&&<div className="mt-3 rounded-2xl bg-accent p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">Try this</p>
           <p className="mt-1 text-base leading-snug">{skill.correction}</p>
@@ -113,10 +116,11 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
         </details>}
         {(skill.issue||skill.correction)&&<SaveInsight key={result.id} result={result} skill={skill}/>}
         {skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
-      </article>
+      </details>
     })}
-    {score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{score.feedback}</p>}
+    {!score.breakdown&&score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{score.feedback}</p>}
     <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-3 font-medium">How this was assessed</summary>
+      {score.breakdown&&<p>Exercise {Math.round(score.breakdown.weight*100)}% · Communication {Math.round((1-score.breakdown.weight)*100)}%</p>}
       {score.criteria&&<p>{score.criteria}</p>}
       <p className="mt-2">1–2 significant difficulty · 3–4 developing · 5–6 competent but inconsistent · 7–8 strong and controlled · 9–10 advanced and consistent.</p>
       <p className="mt-1 text-xs">{score.rubricVersion||'Earlier rubric'}</p>
@@ -493,8 +497,16 @@ function Choice({ active, disabled, onClick, title, detail, extra, action }: { a
   </div>
 }
 
-export function PracticePage({ track }: { track: Track }) {
+function requestedPrompt(past:Result[],level:string|null){
+  if(!level)return
+  const config=past.find(x=>x.config.level===level)?.config
+  return config?.context.split(' Exercise: ')[1]?.split(' Level challenge: ')[0]
+}
+
+export function PracticePage({ track:route }: { track: Track }) {
   const [search, setSearch] = useSearchParams()
+  const negotiation=search.get('drill')?.startsWith('negotiation-')&&drills.some(d=>d.id===search.get('drill'))
+  const track=negotiation?'train':route
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
@@ -511,11 +523,13 @@ export function PracticePage({ track }: { track: Track }) {
     })
   }
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
-  const [shortcut,setShortcut]=useState(custom?0:-1)
+  const studio=(isFlow&&!interview&&!sales)||!!custom
+  const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)
   const shortcutPanel=useRef<HTMLDivElement>(null)
   const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
   useEffect(()=>{
+    if(!studio&&shortcut>=0)setShortcut(-1)
     if(shortcut>=0)window.scrollTo(0,0)
     const panels=shortcutPanel.current?.querySelectorAll<HTMLDetailsElement>(':scope > details')
     if(!panels)return
@@ -524,8 +538,11 @@ export function PracticePage({ track }: { track: Track }) {
       el.ontoggle=()=>{if(!el.open&&i===shortcut)setShortcut(-1)}
     })
     return ()=>panels.forEach(el=>{el.ontoggle=null})
-  },[shortcut,active,search])
-  const drill = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
+  },[shortcut,active,search,studio])
+  const original = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
+  const past=workspace.sessions.filter(s=>s.config.itemId===original.id&&s.config.track==='train')
+  const priorPrompt=requestedPrompt(past,search.get('level'))
+  const drill={...original,prompt:priorPrompt||promptFor(original,past.length)}
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
@@ -559,34 +576,40 @@ export function PracticePage({ track }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : <>{shortcut<0?<div className="train-heading">
+    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : negotiation?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title="Negotiation"/></>: <>{shortcut<0?<div className="train-heading">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
     </div>:<button className="return-link" disabled={soloBusy} onClick={()=>setShortcut(-1)}>‹ Flow</button>}
+    </>}
+    {studio&&<>
+    <h2 className="mb-3 text-lg font-semibold">Confidence Booster</h2>
+
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
-      {['Rehearse','Remix','Solo'].map((label,i)=><button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
+      {[1,0,2].map(i=>{const label=['Rehearse','Remix','Solo'][i];return <button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
         onClick={()=>setShortcut(shortcut===i?-1:i)}
         className="flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-[13px] font-semibold shadow-xs aria-expanded:border-primary aria-expanded:bg-accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-primary" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={['M4 4h16v12H10l-6 4Z M8 9h8 M8 12h5','M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3','M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3'][i]}/></svg>
         <span>{label}</span>
-        <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Practise conversations","Vary delivery","Record yourself"][i]}</span>
-      </button>)}
+        <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Prepare a talk","Vary delivery","Record yourself"][i]}</span>
+      </button>})}
     </div>
     <div id="training-options" ref={shortcutPanel} className="training-options">
-      {!active&&!isFlow&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
-      {!active&&!isFlow&&<Remix onRecording={setSoloBusy}/>}
-      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
+      {!active&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
+      {!active&&<Remix onRecording={setSoloBusy}/>}
+      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title="Solo" prompt="Explain an idea in your own words. Pause before your main point."/>}
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
+      {!active&&!isFlow&&!negotiation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
-      {!active&&isFlow&&!interview&&!sales&&<div className="train-menu">
+      {!active&&isFlow&&!interview&&!sales&&shortcut<0&&<div className="train-menu">
+
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
+        <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
       </div>}
       {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
       {!active && ((!isFlow&&shortcut<0)||sales) && (isFlow ? <section className={panel}>

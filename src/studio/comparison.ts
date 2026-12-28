@@ -15,7 +15,7 @@ export function validScoredAttempt(result: Result) {
 export function samePracticeConditions(a: Result, b: Result) {
   return a.config.itemId!=='interview' && validScoredAttempt(a) && validScoredAttempt(b) &&
     a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
-    (a.config.itemId!=='custom-conversation'||a.config.context===b.config.context) &&
+    (!['custom-conversation','remix','solo'].includes(a.config.itemId)||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
     a.config.scenarioVersion === b.config.scenarioVersion &&
     !!a.config.benchmark === !!b.config.benchmark &&
@@ -41,7 +41,7 @@ export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'
   if(task.benchmark)return 'beginner'
   const attempts=sessions.filter(s=>validScoredAttempt(s)&&
     s.config.track===task.track&&s.config.itemId===task.itemId&&s.config.mode===task.mode&&
-    s.config.scenarioId===task.scenarioId&&s.config.scenarioVersion===task.scenarioVersion&&!s.config.benchmark&&s.score.rubricVersion==='flowt-v2'&&!!s.config.level)
+    s.config.scenarioId===task.scenarioId&&s.config.scenarioVersion===task.scenarioVersion&&!s.config.benchmark&&['flowt-v2','flowt-v3'].includes(s.score.rubricVersion||'')&&!!s.config.level)
     .sort((a,b)=>b.finishedAt-a.finishedAt)
   if(!attempts.length)return 'beginner'
   // An intentional lower-level review must not erase progression at higher levels.

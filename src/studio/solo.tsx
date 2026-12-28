@@ -4,7 +4,8 @@ import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
 import {useEffect,useRef,useState} from 'react'
 import {button,secondary,panel} from './layout'
 import {cacheHistory,expiry,readSolo,removeSolo,saveSolo,readReviews,type Solo} from './practice-local'
-import type {Result} from './services'
+import {cloud,getGeminiKey,type Result} from './services'
+import {useStudio} from './layout'
 
 function Clip({row}:{row:Solo}){
   const [url,setUrl]=useState('')
@@ -28,6 +29,18 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [latest,setLatest]=useState<Solo>()
+  const {update}=useStudio()
+  const [scored,score]=useState<Result>()
+  async function assessClip(row:Solo){
+    if(!row.audio)return
+    setBusy(true);setError('')
+    try{
+      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)))
+      score(result)
+      update(old=>({...old,sessions:[result,...old.sessions.filter(s=>s.id!==result.id)]}))
+    }catch(e){setError(e instanceof Error?e.message:'Assessment unavailable.')}
+    finally{setBusy(false)}
+  }
   useEffect(()=>{onRecording?.(recording||busy);return ()=>onRecording?.(false)},[busy,recording,onRecording])
   const recorder=useRef<MediaRecorder|null>(null)
   const alive=useRef(true)
@@ -71,7 +84,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
           window.dispatchEvent(new Event('flowt-solo-updated'))
           onSaved?.(row)
         }catch{setError('Local storage failed. Download this recording now.')}
-        finally{setLatest(row);setBusy(false)}
+        finally{score(undefined);setLatest(row);setBusy(false)}
       }
       rec.onerror=()=>setError('Recording interrupted. Check the playback before continuing.')
       rec.start(1000)
@@ -94,7 +107,9 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
       <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop solo · '+elapsed+'s':'Record solo'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
-    {latest&&<div className="mt-4"><Clip row={latest}/></div>}
+    {latest&&<div className="mt-4"><Clip row={latest}/>
+      {scored?<div className="mt-3 text-sm"><p>{scored.score.feedback}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>Send for scoring &amp; save to Track</button>}
+    </div>}
   </details>
 }
 
@@ -195,7 +210,7 @@ export function MemoryPractice({onRecording}:{onRecording:(active:boolean)=>void
   if(!memory||memory.id!==id)return <p>{error||'Opening this memory…'}</p>
   return <section className={panel}>
     <h2 className="font-semibold">From Notes · Speak from memory</h2>
-    <p className="my-2 text-xs text-muted">Local only. Your saved text stays out of AI sessions.</p>
+    <p className="my-2 text-xs text-muted">Your saved text stays out of AI sessions.</p>
     <SoloPractice onRecording={onRecording} title="Notes recall" prompt="Explain the main idea in 30 seconds, then give a concrete example of how you could use it."/>
     <details className="mt-3 text-sm"><summary className="cursor-pointer">Compare with saved source</summary>
       <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">

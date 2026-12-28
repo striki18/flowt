@@ -56,7 +56,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
         }
         if(route==='train'){
           await p.getByText('All exercises',{exact:false}).first().click()
-          await p.locator('#train-skill').selectOption('negotiation')
+          await p.locator('#train-skill').selectOption('vocality')
           await p.locator('#train-exercise').selectOption({index:1})
           await p.locator('.drill-label').click()
           await p.getByRole('group',{name:'Exercise difficulty'}).waitFor()

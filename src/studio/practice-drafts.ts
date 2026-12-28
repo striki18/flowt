@@ -1,3 +1,4 @@
+const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
 import type { SessionConfig, Track, Turn, VoiceActivity } from './services'
 
 export type PendingSave = { id:string; config:SessionConfig; duration:number; turns:Turn[]; audio?:Blob; recordedAt?:number; audioExpired?:boolean; activity?:VoiceActivity }
@@ -6,7 +7,7 @@ const store='pending'
 function open():Promise<IDBDatabase>{
   return new Promise((resolve,reject)=>{
     if(typeof indexedDB==='undefined'){reject(new Error('Local practice storage unavailable.'));return}
-    const req=indexedDB.open(database,1)
+    const req=indexedDB.open(database+scope,1)
     req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(store))req.result.createObjectStore(store)}
     req.onerror=()=>reject(req.error||new Error('Local practice storage unavailable.'))
     req.onblocked=()=>reject(new Error('Local practice storage is blocked by another tab.'))

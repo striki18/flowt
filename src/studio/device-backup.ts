@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { get, keys, setMany, update } from "idb-keyval";
+import { get, keys, setMany, update } from "./library-store";
 import { exportNexus, loadNexus, mergeImport, openNexus, parseImport } from "./nexus-store";
 import { cacheHistory, expiry, readReviews, readSolo, restoreMissing } from "./practice-local";
 import { listVoice, storePendingVoice } from "./nexus-voice";
@@ -63,6 +63,7 @@ const session = z.object({
     source: z.literal("gemini"),
     status: z.enum(["failed", "scored", "insufficient_evidence"]),
     overall: num.nullable(),
+    breakdown:z.object({task:strings,exercise:num,communication:num.nullable(),weight:num}).optional(),
     skills: skill.array(),
     notAssessed: strings.optional(),
     criteria: optional,
@@ -103,6 +104,7 @@ const book = z
   .object({
     id: str.regex(/^book:[a-f0-9-]{36}$/i),
     title: str,
+    cover: z.string().regex(/^data:image\/(png|jpeg|webp);base64,/).optional().catch(undefined),
     page,
     marks: page.array(),
     sections: z.object({ page, title: str }).array().optional(),
@@ -124,7 +126,7 @@ const clip = z.object({
   type: str.regex(/^audio\/(webm|ogg|mp4|wav|mpeg|aac|x-wav)(;[\w="., -]+)?$/i),
   data: z.base64(),
 });
-const archive = z.object({
+export const archive = z.object({
   format: z.literal("flowt-device-v1"),
   notes: str,
   books: book.array(),
@@ -150,7 +152,7 @@ async function encode(blob: Blob) {
 function decode(c: z.infer<typeof clip>) {
   return new Blob([Uint8Array.from(atob(c.data), (v) => v.charCodeAt(0))], { type: c.type });
 }
-export async function downloadDevice(sessions: Result[], audio: boolean) {
+export async function deviceData(sessions: Result[], audio: boolean) {
   const db = await openNexus();
   let notes: string;
   try {
@@ -187,6 +189,10 @@ export async function downloadDevice(sessions: Result[], audio: boolean) {
     solo,
     voice,
   });
+  return data
+}
+export async function downloadDevice(sessions: Result[], audio: boolean) {
+  const data=await deviceData(sessions,audio)
   const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   if (blob.size > limit) throw Error("Backup exceeds 100 MB. Export recordings separately.");
   const link = document.createElement("a");

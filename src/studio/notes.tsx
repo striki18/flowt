@@ -1,6 +1,7 @@
+import {scope} from './account-session'
 import {Artwork} from './art'
 import { paginate } from "./pagination";
-import { setMany, delMany } from "idb-keyval";
+import { setMany, delMany } from "./library-store";
 import { MemoryMap } from "./memory-map";
 import { Study } from "./study";
 import { extractReading } from "./reading";
@@ -94,7 +95,7 @@ export function NotesPage() {
   const [selected, setSelected] = useState<string | null>(graphId);
   const [capture, setCapture] = useState(() => {
     try {
-      return localStorage.getItem("nexus.capture.draft") || "";
+      return localStorage.getItem("nexus.capture.draft"+scope) || "";
     } catch {
       return "";
     }
@@ -102,7 +103,7 @@ export function NotesPage() {
   function changeCapture(value: string) {
     setCapture(value);
     try {
-      localStorage.setItem("nexus.capture.draft", value);
+      localStorage.setItem("nexus.capture.draft"+scope, value);
     } catch {
       setError("Draft storage unavailable. Save this memory before leaving.");
     }
@@ -415,8 +416,8 @@ export function NotesPage() {
       }
       sent();
       try {
-        if (localStorage.getItem("nexus.capture.draft") === value)
-          localStorage.removeItem("nexus.capture.draft");
+        if (localStorage.getItem("nexus.capture.draft"+scope) === value)
+          localStorage.removeItem("nexus.capture.draft"+scope);
       } catch {
         setError("Saved, but could not clear the temporary draft.");
       }

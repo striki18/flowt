@@ -1,9 +1,10 @@
+const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
 const DB = 'flowt.nexus.voice.v1'
 export const VOICE_TTL = 14 * 86400000
 export type PendingVoice = { id: string; audio: Blob; createdAt: number; transcribed?: boolean; temporary?: boolean }
 async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve,reject) => {
-    const req = indexedDB.open(DB,1)
+    const req = indexedDB.open(DB+scope,1)
     req.onupgradeneeded = () => req.result.createObjectStore('voice')
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)

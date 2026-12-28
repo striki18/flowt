@@ -1,10 +1,11 @@
+const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
 import type {Result} from './services'
 export const expiry=14*86400000
 export type Solo={id:string;title:string;prompt:string;createdAt:number;duration:number;audio?:Blob}
 type Store='sessions'|'solo'|'reviews'
 async function transaction<T>(name:Store,action:(store:IDBObjectStore)=>IDBRequest<T>,mode:IDBTransactionMode='readwrite'){
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{
-    const open=indexedDB.open('flowt.local.practice',1)
+    const open=indexedDB.open('flowt.local.practice'+scope,1)
     open.onupgradeneeded=()=>{for(const store of ['sessions','solo','reviews'])open.result.createObjectStore(store,{keyPath:'id'})}
     open.onsuccess=()=>resolve(open.result)
     open.onerror=()=>reject(open.error)
@@ -66,3 +67,5 @@ export async function restoreMissing(name:'reviews'|'solo',rows:{id:string}[]){
     return store.count()
   })
 }
+
+export const removeReview=(id:string)=>transaction('reviews',s=>s.delete(id))

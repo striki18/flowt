@@ -21,7 +21,7 @@ function evidenceSkill(result:Result,skill:Skill) {
 }
 function eligible(r:Result,now:number) {
   return validScoredAttempt(r)&&r.finishedAt>0&&r.finishedAt<=now&&
-    r.score.rubricVersion==='flowt-v2'&&!!r.score.model&&!!r.config.level&&!r.config.benchmark&&
+    ['flowt-v2','flowt-v3'].includes(r.score.rubricVersion||'')&&!!r.score.model&&!!r.config.level&&!r.config.benchmark&&
     (r.config.track==='train'||r.config.scenarioVersion===scenarioVersion)
 }
 function distinctTask(a:Result,b:Result){
@@ -71,14 +71,15 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
 export function repeatPracticePath(config:Result['config']){
   if(config.itemId==='interview')return '/studio/flow?interview=1'
   const query=new URLSearchParams()
-  if(config.itemId==='custom-conversation')return '/studio/train?custom=1'
+  if(config.itemId==='custom-conversation')return '/studio/flow?custom=1'
+  if(config.itemId==='solo'||config.itemId==='remix')return '/studio/flow?'+config.itemId+'=1'
   if(config.track==='flow'){
     if(config.mode)query.set('mode',config.mode)
     query.set('buyer',config.itemId)
     if(config.scenarioId)query.set('scenario',config.scenarioId)
   }else query.set('drill',config.itemId)
   query.set('level',config.level||'beginner')
-  return '/studio/'+config.track+'?'+query.toString()
+  return '/studio/'+(config.itemId.startsWith('negotiation-')?'flow':config.track)+'?'+query.toString()
 }
 
 export type JournalEntry = {

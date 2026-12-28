@@ -1,4 +1,5 @@
-// Notes keeps its private library in the browser. Nothing here is sent to Supabase.
+const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
+// Guests use the original local store. Signed-in profiles have separate caches.
 export type MemoryKind = 'note' | 'link' | 'bookmark'
 export const PAGE_TITLE_LIMIT = 300
 export const PAGE_DESCRIPTION_LIMIT = 1_000
@@ -44,7 +45,7 @@ function transactionDone(tx: IDBTransaction): Promise<void> { return new Promise
 export function openNexus(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('This browser cannot save Notes data.')); return }
-    const req = indexedDB.open(DB_NAME, 1)
+    const req = indexedDB.open(DB_NAME+scope, 1)
     req.onupgradeneeded = () => {
       const db = req.result
       for (const name of [STORE_ITEMS, STORE_EDGES, STORE_META]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
@@ -53,7 +54,7 @@ export function openNexus(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result)
   })
 }
-export const legacyNotesKey = 'flowt.notes.v1'
+export const legacyNotesKey = 'flowt.notes.v1'+scope
 
 export function parseLegacyNotes(raw: string | null): MemoryItem[] {
   if (raw === null) return []

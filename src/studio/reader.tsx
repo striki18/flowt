@@ -1,3 +1,4 @@
+import {scope} from './account-session'
 import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
 import { narrate, narrators } from "./narration";
@@ -6,7 +7,7 @@ import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
 import { fetchPageSnapshot } from "./nexus-link-extraction";
 import { memo, useMemo, useLayoutEffect, useEffect, useState, useRef } from "react";
-import { get, set, setMany, delMany, update, keys } from "idb-keyval";
+import { get, set, setMany, delMany, update, keys } from "./library-store";
 import { Link, useSearchParams } from "react-router";
 import { button, secondary, panel, h2 } from "./layout";
 import { getGeminiKey } from "./services";
@@ -351,7 +352,7 @@ export function Reader() {
   const audio = useRef<AudioContext | null>(null);
   const request = useRef<AbortController | null>(null);
   const readerBox = useRef<HTMLDivElement>(null);
-  const placeKey = (i: number) => "reader-place:" + book?.id + ":" + i;
+  const placeKey = (i: number) => "reader-place:" + scope + book?.id + ":" + i;
   function remember(n: number, word: number, i = mode) {
     if (!book) return;
     try {
@@ -503,7 +504,7 @@ export function Reader() {
     if (rect.bottom > box.bottom || rect.top < box.top)
       pane.scrollTop += rect.top - box.top - box.height / 3;
   }, [cursor, page]);
-  const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | null> } | null>(null);
+  const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | Error> } | null>(null);
   function cancelVoice() {
     nextAudio.current = null;
     request.current?.abort();
@@ -527,6 +528,7 @@ export function Reader() {
       nextAudio.current = null;
       const prepared = queued?.page === n && !from ? await queued.ready : null;
       if (token !== run.current) return;
+      if(prepared instanceof Error)throw prepared;
       const buffer = prepared ?? (await narrate(ctx, chunk, prefs.voice, ac.signal));
       if (token !== run.current) return;
       const source = ctx.createBufferSource();
@@ -560,7 +562,7 @@ export function Reader() {
       if (n + 1 < pages.length) {
         nextAudio.current = {
           page: n + 1,
-          ready: narrate(ctx, pages[n + 1], prefs.voice, ac.signal).catch(() => null),
+          ready: narrate(ctx, pages[n + 1], prefs.voice, ac.signal).catch(e => e instanceof Error?e:new Error("Online voice unavailable.")),
         };
       }
     } catch (e) {
@@ -817,7 +819,7 @@ export function Reader() {
           <h2 className={h2}>Your bookshelf</h2>
           <p className="mt-2 text-sm">
             PDF with selectable text, unlocked EPUB, TXT or Markdown. Up to 20 MB and 400 PDF pages.
-            Text and bookmarks stay in this browser. Keep the original.
+            {scope?'Text and bookmarks sync. Keep the original.':'Saved on this device. Keep the original.'}
           </p>
         </section>
       )}

@@ -1,8 +1,9 @@
+import {scope} from './account-session'
 import { useState, useSyncExternalStore } from 'react'
 
 const choices = ['Light', 'Charcoal', 'Black', 'System'] as const
 type Theme = typeof choices[number]
-const key = 'flowt.theme.v1'
+const key = 'flowt.theme.v1'+scope
 const dark = matchMedia('(prefers-color-scheme: dark)')
 const listeners = new Set<() => void>()
 function read(): Theme {

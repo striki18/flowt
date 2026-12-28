@@ -8,7 +8,8 @@ const geminiKey='test-only-gemini-key-01234567890123456789'
 const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*assessment.ts'.*$/m,'')
+const js=ts.transpileModule(combined,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {handle}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
@@ -53,7 +54,7 @@ globalThis.fetch=async(input,init={})=>{
   if(path.endsWith('/rpc/flowt_replace_tools'))return new Response(null,{status:204})
   throw Error('unexpected mock route '+path)
 }
-const invoke=(data,key=geminiKey)=>handle(new Request('https://example.invalid',{method:'POST',headers:{'Content-Type':'application/json',...(key?{'x-flowt-gemini-key':key}:{})},body:JSON.stringify(data)}))
+const invoke=(data,key=geminiKey)=>handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'Content-Type':'application/json',...(key?{'x-flowt-gemini-key':key}:{})},body:JSON.stringify(data)}))
 const reset=()=>{requests=[];finalization=undefined;inserted=undefined;quota=false;sessionStatus='in_progress';storedConfig=config;modelResponse=goodResponse()}
 const geminiCalls=()=>requests.filter(r=>r.url.hostname==='generativelanguage.googleapis.com')
 const finish=(turns=[validTurn],duration=15,extra={})=>invoke({action:'finish',id,duration,turns,...extra})
@@ -188,7 +189,7 @@ test('only recording browser can remove audio, never a transcript or assessment'
   const form=new FormData()
   form.set('payload',JSON.stringify({action:'finish',id,turns:[validTurn],duration:20,removalKey,recordedAt}))
   form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
-  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-gemini-key':geminiKey}}))
+  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
   assert.equal(res.status,200)
   assert(!audioRow.object_path.includes(removalKey))
   const path=audioRow.object_path
@@ -260,4 +261,28 @@ test('blocked LinkedIn falls back to cited public results only',async()=>{
   assert.equal((await invoke(data)).status,422)
   assert.equal((await invoke({...data,url:'http://127.0.0.1/'})).status,400)
   researchFixture=undefined
+})
+
+test('negotiation weighs task and delivery equally with evidence and saved audio',async()=>{
+  reset()
+  storedConfig={...config,itemId:'negotiation-anchor',title:'Anchor an opening offer'}
+  const names=['Anchoring','Articulation','Vocabulary','Fluency','Pace','Pauses','Vocal variety','Control','Clarity']
+  const text='I propose seven thousand dollars for all four milestones including two rounds of testing and launch support.'
+  modelResponse=goodResponse(names.map((name,i)=>({...goodSkill,name,value:i?6:8,evidence:['I propose seven thousand']})))
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'finish',id,duration:35,turns:[{speaker:'user',text},{speaker:'coach',text:'Can you lower that?'},{speaker:'user',text:'Only if we reduce the scope of testing.'}]}))
+  form.set('audio',new Blob(['audio fixture'],{type:'audio/webm'}),'voice.webm')
+  const response=await handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey},body:form}))
+  const {result}=await response.json()
+  assert.equal(result.score.overall,7)
+  assert.equal(result.score.breakdown.exercise,8)
+  assert.equal(result.score.breakdown.communication,6)
+  assert.equal(result.score.skills.length,names.length)
+  assert.equal(result.score.rubricVersion,'flowt-v3')
+})
+test('workspace requests require a verified account or a device identity', async()=>{
+  reset()
+  const response=await handle(new Request('https://example.invalid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'workspace'})}))
+  assert.equal(response.status,401)
+  assert.equal(requests.length,0)
 })
