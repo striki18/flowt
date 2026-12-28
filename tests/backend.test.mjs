@@ -216,3 +216,16 @@ test('all 12 business exercises start with their registered rubric',async()=>{
    assert.equal(res.status,200,id)
  }
 })
+
+test('interviewer roles use transient materials without persisting the profile',async()=>{
+  for(const other of ['HR','Hiring manager','CEO','Owner']){
+    reset()
+    const cfg={...config,track:'flow',itemId:'interview',other,mode:'call',scenarioId:'interview-0'}
+    const res=await invoke({action:'start',config:cfg,accent:'uk',brief:'Private CV example'})
+    assert.equal(res.status,200)
+    const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+    assert(prompt.includes(other)&&prompt.includes('Private CV example')&&prompt.includes('Never coach'))
+    assert(!JSON.stringify(inserted).includes('Private CV example'))
+    assert.equal((await invoke({action:'start',config:cfg,accent:'uk'})).status,400)
+  }
+})

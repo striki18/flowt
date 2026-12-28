@@ -86,10 +86,11 @@ export function NotesPage() {
   const [data, setData] = useState<NexusData>(empty);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [view, setView] = useState<View>("home");
+  const graphId=new URLSearchParams(window.location.search).get("graph");
+  const [view, setView] = useState<View>(graphId?"graph":"home");
   const [expand, setExpand] = useState(true);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(graphId);
   const [capture, setCapture] = useState(() => {
     try {
       return localStorage.getItem("nexus.capture.draft") || "";

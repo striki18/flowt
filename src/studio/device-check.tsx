@@ -1,3 +1,4 @@
+import {Icon as RowIcon} from './layout'
 import {practiceMic,selectedInput,selectInput} from './input'
 import {useState,useRef,useEffect} from 'react'
 import {panel,secondary} from './layout'
@@ -70,8 +71,8 @@ export function DeviceCheck(){
       if(active.current){setReport(rows.join('\n'));setBusy(false)}
     }
   }
-  return <details className={panel}>
-    <summary className="cursor-pointer font-medium">Device check</summary>
+  return <details name="preferences">
+    <summary className="cursor-pointer font-medium"><RowIcon name="mic" size={19}/>Device check</summary>
     <p className="my-3 text-sm text-muted">Check offline storage and record three seconds for playback. The sample stays in memory on this device. Leave Settings to clear it.</p>
     <label className="mb-3 block text-sm">Flow and Train microphone
       <select className="mt-1 block w-full rounded-xl border border-input bg-card p-3" disabled={busy} value={chosen} onChange={e=>{

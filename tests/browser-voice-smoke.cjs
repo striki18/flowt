@@ -17,7 +17,7 @@ try{
  }
  browser=await chromium.launch({...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
 const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['microphone']});
-const id='22222222-2222-4222-8222-222222222222';let config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
+const id='22222222-2222-4222-8222-222222222222';let brief,config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
 await context.addInitScript(()=>localStorage.setItem('flowt.gemini-key.v1','fake-local-test-key-no-real-api'));
 await context.route('**/*',async route=>{
  const req=route.request(),url=new URL(req.url());if(url.origin===origin)return route.continue();
@@ -29,7 +29,7 @@ await context.route('**/*',async route=>{
   }else data=req.postDataJSON();
   const fulfill=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}});
   if(data.action==='workspace')return fulfill({workspace,geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
-  if(data.action==='start'){starts++;config=data.config;return fulfill({id,token:'fake1',setup:{model:'test'}})}
+  if(data.action==='start'){starts++;brief=data.brief;config=data.config;return fulfill({id,token:'fake1',setup:{model:'test'}})}
   if(data.action==='reconnect'){reconnections++;assert.equal(data.id,id);assert(data.turns.some(t=>t.text.includes('first captured')));return fulfill({id,token:'fake2',setup:{model:'test'}})}
   if(data.action==='finish'){
     finishes.push({data,audioSize:blob?.size??0});
@@ -101,6 +101,11 @@ await page.setViewportSize({width:360,height:800})
 console.log('Full-width scorecard passed on 320 to 430px phones')
 
 assert.equal(finishes.length,2);assert.deepEqual(finishes[0].data,finishes[1].data);assert.equal(finishes[0].audioSize,finishes[1].audioSize);assert.equal(starts,1);assert.deepEqual(errors,[]);
+await page.getByRole('button',{name:'Save to Graph'}).first().click()
+await page.getByRole('link',{name:'View in Graph →'}).first().click()
+await page.getByLabel('Knowledge graph',{exact:true}).waitFor()
+await page.getByText('2 memories · 1 connections',{exact:false}).waitFor({timeout:5000})
+await page.goto(origin+'/studio/train')
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
 const weakResult={...workspace.sessions[0],id:'review-fixture',finishedAt:Date.now()-1000,score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
@@ -168,5 +173,36 @@ assert.equal(starts,2);assert.equal(config.scenarioVersion,'flowt-scenario-v2');
 assert(config.context.includes('PRIVATE FACT AND DISCLOSURE RULE:'));assert(config.prompts.length>=4);
 assert.deepEqual(errors,[]);console.log('Comparable Train repeat launches the correct versioned buyer brief and difficulty');
 
-}finally{await browser?.close();server?.kill()}
+
+await page.getByRole('button',{name:'End call & score'}).click()
+await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
+await page.goto(origin+'/studio/flow')
+await page.getByRole('link',{name:'Interview Preparation'}).tap()
+const act=async name=>page.getByRole('button',{name,exact:true}).click()
+await page.getByLabel('Upload résumé').setInputFiles({name:'cv.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic operations manager')})
+
+await page.getByLabel('Review your background').waitFor()
+assert.equal(await page.locator('textarea').inputValue(),'Synthetic operations manager')
+await act('Back')
+await act('Enter manually')
+for(const answer of ['Operations analyst','Managed logistics','Economics','Reduced churn by 10%']){
+ await page.locator('textarea').fill(answer)
+ await act('Continue')
+}
+await act('Continue')
+await page.getByLabel('Company',{exact:true}).fill('Test Works')
+await page.getByLabel('Job description').fill('Lead a logistics and analytics team')
+await act('Continue')
+await act('CEO')
+assert(await page.getByRole('button',{name:'Start interview'}).isDisabled())
+await page.getByRole('checkbox',{name:/Use my background/}).check()
+await act('Start interview')
+await page.getByText(/· In practice/).waitFor({timeout:15000})
+assert.equal(config.other,'CEO')
+assert(brief.includes('Reduced churn')&&brief.includes('Test Works')&&!JSON.stringify(config).includes('Reduced churn'))
+await act('End interview & score')
+await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
+assert.deepEqual(errors,[])
+console.log('Interview upload, manual profile, company, role, start and finish passed')
+}finally{await browser?.close() ;server?.kill()}
 })().catch(e=>{console.error(e);process.exit(1)})

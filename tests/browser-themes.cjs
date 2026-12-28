@@ -30,8 +30,9 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
     await verify('Charcoal')
     for(const theme of ['Black','Charcoal','Light']){
       await visit('/studio/settings')
+      await p.getByText('Appearance',{exact:true}).click()
       await p.getByText(theme,{exact:true}).click()
-      await p.reload()
+      await p.reload();await p.getByText('Appearance',{exact:true}).click()
       await p.getByRole('radio',{name:theme,checked:true}).waitFor({state:'attached'})
       await verify(theme)
       for(const route of ['train','flow','notes','read','tools','track','settings']){
@@ -61,6 +62,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
       }
       console.log(theme,'all studio pages, selection and reload passed')
     }
+    await p.getByText('Appearance',{exact:true}).click()
     await p.getByText('System',{exact:true}).click()
     await verify('Charcoal')
     await p.emulateMedia({colorScheme:'light'})

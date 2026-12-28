@@ -292,3 +292,24 @@ export async function insertTranscript(db: IDBDatabase, item: MemoryItem) {
   })
   return result
 }
+
+export async function saveSkillInsight(session:string,skill:string,title:string,body:string) {
+  const db=await openNexus()
+  try {
+    const hub='skill:'+skill.toLowerCase()
+    const id='insight:'+session+':'+skill.toLowerCase()
+    const tx=db.transaction([STORE_ITEMS,STORE_EDGES],'readwrite')
+    const items=tx.objectStore(STORE_ITEMS)
+    const done=transactionDone(tx)
+    // One editable skill note joins saved examples across both practice modes.
+    for(const item of [{...makeMemory('note','Speaking skill',skill),id:hub},{...makeMemory('note',body,title),id}]){
+      const lookup=items.get(item.id)
+      lookup.onsuccess=()=>{if(!lookup.result)items.add(item)}
+    }
+    const edges=tx.objectStore(STORE_EDGES)
+    const existing=edges.get(id)
+    existing.onsuccess=()=>{if(!existing.result)edges.add({id,a:hub,b:id,manual:true})}
+    await done
+    return id
+  } finally { db.close() }
+}

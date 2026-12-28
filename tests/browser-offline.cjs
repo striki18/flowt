@@ -43,14 +43,14 @@ async function run() {
     let page = await context.newPage()
     await page.goto(url)
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout:45000})
-    for (const section of ['train','notes']) {
+    for (const section of ['train','flow','read','notes']) {
       const target = page.locator('main:visible a[href="/studio/'+section+'"]:visible')
       const box = await target.boundingBox()
       console.log(section,box)
-      assert(box.width === 390 && Math.abs(box.height - 422) < 2)
+      assert(box.width >= 330 && box.height >= 86 && box.height <= 150 && box.y+box.height <=844)
       await target.click()
       await page.waitForURL('**/studio/'+section)
-      if (section === 'train') await page.goto(url)
+      if (section !== 'notes') await page.goto(url)
     }
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     if (!process.env.FLOWT_ORIGIN) {

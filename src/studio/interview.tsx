@@ -1,0 +1,81 @@
+import {useState} from 'react'
+import {Link} from 'react-router'
+import {button,secondary,panel,h2,useStudio} from './layout'
+import {extractReading} from './reading'
+import type {SessionConfig} from './services'
+
+const questions=['What role are you in or working towards?','What experience or projects have you worked on?','What did you study or train in?','What achievement are you proud of?']
+const roles=['HR','Hiring manager','CEO','Owner']
+const field='mt-3 w-full rounded-xl border border-border bg-background p-3 text-base'
+async function resumeText(file:File){
+  if(!/\.docx$/i.test(file.name))return extractReading(file)
+  if(file.size>10000000)throw Error('Choose a smaller document.')
+  const {unzipSync,strFromU8}=await import('fflate')
+  const files=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>f.name==='word/document.xml'&&f.originalSize<5000000})
+  const xml=files['word/document.xml']
+  if(!xml)throw Error('No document text found.')
+  const doc=new DOMParser().parseFromString(strFromU8(xml),'application/xml')
+  return Array.from(doc.getElementsByTagNameNS('*','p'),p=>p.textContent).join('\n').trim()
+}
+
+export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)=>void;disabled:boolean}){
+  const {connected,geminiConfigured}=useStudio()
+  const [step,go]=useState(0)
+  const [answers,setAnswers]=useState(questions.map(()=>''))
+  const [manual,setManual]=useState(false)
+  const [profile,setProfile]=useState('')
+  const [job,setJob]=useState('')
+  const [company,setCompany]=useState('')
+  const [role,setRole]=useState(roles[0])
+  const [error,fail]=useState('')
+  const [busy,wait]=useState(false)
+  const [agree,consent]=useState(false)
+  async function upload(file:File){
+    wait(true);fail('')
+    try{
+      const text=await resumeText(file)
+      if(!text.trim())throw Error('No readable text found.')
+      setProfile(text);setManual(false);go(5)
+    }catch(e){fail(e instanceof Error?e.message:'Choose a different file.')}
+    finally{wait(false)}
+  }
+  function next(){
+    if(step===4)setProfile(questions.map((q,i)=>q+'\n'+answers[i]).join('\n\n'))
+    consent(false);go(step+1)
+  }
+  const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?!!company.trim()&&job.trim().length>=20:!!answers[step-1]?.trim()
+  return <section className={panel} aria-label="Interview Preparation">
+    <div className="mb-5 flex items-center justify-between gap-2">
+      <h2 className={h2}>Interview Preparation</h2>
+      <Link className="p-2 text-sm text-primary" to="/studio/flow">Close</Link>
+    </div>
+    {!step&&<div className="grid gap-3">
+      <label className={button+' relative'}>{busy?'Reading…':'Upload résumé'}<input className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Upload résumé" type="file" accept=".pdf,.txt,.docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f)}}/></label>
+      <p className="text-center text-xs text-muted">PDF · DOCX · TXT</p>
+      <button className={secondary} disabled={busy} onClick={()=>{setManual(true);fail('');go(1)}}>Enter manually</button>
+      {error&&<p role="alert">{error}</p>}
+    </div>}
+    {step>0&&step<5&&<label key={step} className="block"><span className="mb-2 block text-xs text-muted">{step} of 4</span>{questions[step-1]}
+      <textarea className={field} rows={5} maxLength={2500} value={answers[step-1]} onChange={e=>setAnswers(answers.map((a,i)=>i===step-1?e.target.value:a))}/></label>}
+    {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}
+    {step===6&&<><label>Company<input className={field+' mb-4'} maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
+      <label>Job description<textarea className={field} rows={7} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
+      <p className="text-xs text-muted">20–12000 characters</p></>}
+    {step===7&&<>
+      <h3 className="break-words font-medium">Mock interview · {company}</h3>
+      <fieldset className="mt-5"><legend>Interviewer</legend>
+        <div className="mt-3 grid grid-cols-2 gap-2">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
+      </fieldset>
+      <label className="my-5 flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={agree} onChange={e=>consent(e.target.checked)}/>Use my background and job details for this AI interview. The transcript and feedback are saved in the shared workspace.</label>
+      {!geminiConfigured&&<Link className="text-primary underline" to="/studio/settings">Set up voice in Settings</Link>}
+    </>}
+    {step>0&&<div className="mt-5 flex justify-between gap-2">
+      <button className={secondary} onClick={()=>go(step===5&&!manual?0:step-1)}>Back</button>
+      {step<7?<button className={button} disabled={!valid} onClick={next}>Continue</button>:
+      <button className={button} disabled={!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
+        track:'flow',mode:'call',itemId:'interview',title:'Interview Preparation',subtitle:'Mock interview · '+role,other:role,
+        scenarioId:'interview-'+roles.indexOf(role),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
+      },JSON.stringify({company,job,profile}))}>Start interview</button>}
+    </div>}
+  </section>
+}

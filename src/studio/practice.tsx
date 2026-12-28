@@ -1,3 +1,5 @@
+import {saveSkillInsight} from './nexus-store'
+import {Interview} from './interview'
 import {displayCopy} from './display-copy'
 import {practiceMic} from './input'
 import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
@@ -58,6 +60,21 @@ export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: stri
 
 import {recommend} from './recommend'
 export {recommend}
+function SaveInsight({result,skill}:{result:Result;skill:Skill}){
+  const [state,set]=useState('')
+  async function save(){
+    set('saving')
+    try{
+      const label=result.config.track==='train'?'Flow':'Train'
+      const body=[skill.issue,skill.correction,skill.nextDrill&&drills.find(d=>d.id===skill.nextDrill)?.name].filter(Boolean).join('\n\n')
+      set(await saveSkillInsight(result.id,skill.name,label+' · '+skill.name+' · '+result.config.title,body))
+    }catch{set('failed')}
+  }
+  return <div className="mt-2 text-primary">{state.startsWith('insight:')?
+    <Link className="inline-flex min-h-11 items-center" to={'/studio/notes?graph='+encodeURIComponent(state)}>View in Graph →</Link>:
+    <button className="min-h-11 font-medium" disabled={state==='saving'} onClick={save}>{state==='failed'?'Couldn’t save · Retry':state==='saving'?'Saving…':'Save to Graph'}</button>}</div>
+}
+
 export function Scorecard({ result, previous }: { result: Result; previous?: Result }) {
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill } = recommend(result)
@@ -91,6 +108,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
           {quote&&<blockquote className="border-l-2 border-primary pl-3">“{quote}”</blockquote>}
           {skill.impact&&<p className="mt-2 text-muted">{skill.impact}</p>}
         </details>}
+        {(skill.issue||skill.correction)&&<SaveInsight key={result.id} result={result} skill={skill}/>}
         {skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
       </article>
     })}
@@ -297,8 +315,10 @@ function usePractice(track:Track) {
       media.start(1000);recorder.current={media,done};setRecording(true)
     }catch{setMessage('Recording unavailable. Your coach can still review the transcript.')}
   }
-  async function start(config:SessionConfig) {
+  const briefRef=useRef<string|undefined>(undefined)
+  async function start(config:SessionConfig,brief?:string) {
     if(phase.current||recovering)return
+    briefRef.current=brief
     const request=++pending.current,version=++transportVersion.current
     clock.current.reset();automaticRetry.current=false;autoEligible.current=false;captured.current=emptyCapture();durableDraft.current=false;setDraftOnDevice(false)
     voiceSettings.current={accent:workspace.settings.accent,readAloud:workspace.settings.readAloud}
@@ -313,7 +333,7 @@ function usePractice(track:Track) {
       mic=await practiceMic()
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
       stream.current=mic
-      const ticket=await cloud.start(config,voiceSettings.current.accent);ticketId=ticket.id
+      const ticket=await cloud.start(config,voiceSettings.current.accent,brief);ticketId=ticket.id
       if(request!==pending.current){void cloud.abandon(ticket.id).catch(()=>{});return}
       sessionId.current=ticket.id
       const connection=await attach(ticket,request,version,false)
@@ -332,7 +352,7 @@ function usePractice(track:Track) {
     const request=pending.current,version=++transportVersion.current
     setPhase('reconnecting');setMessage('Reconnecting the same practice…')
     try{
-      const ticket=await cloud.reconnect(sessionId.current,voiceSettings.current.accent,captured.current.turns)
+      const ticket=await cloud.reconnect(sessionId.current,voiceSettings.current.accent,captured.current.turns,briefRef.current)
       if(request!==pending.current||version!==transportVersion.current||(phase.current as Run['status']|null)!=='reconnecting')return
       const connection=await attach(ticket,request,version,true)
       if(!connection)return
@@ -423,7 +443,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
-    {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your coach or buyer.</p>}
+    {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to start speaking.</p>}
     {started && <>
       <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
       {run.status==='live'&&<>
@@ -434,7 +454,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
     </>}
     <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
+      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
       {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and preparing feedback…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
@@ -458,6 +478,7 @@ export function PracticePage({ track }: { track: Track }) {
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
+  const interview=isFlow&&search.has('interview')
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
   const [shortcut,setShortcut]=useState(custom?0:-1)
@@ -529,7 +550,9 @@ export function PracticePage({ track }: { track: Track }) {
       {!active&&!isFlow&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
-      {!active && (isFlow ? <section className={panel}>
+      {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
+      {!active&&isFlow&&!interview&&flowStep===0&&<Link to="/studio/flow?interview=1" className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="chat" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>}
+      {!active && !interview && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
@@ -559,9 +582,9 @@ export function PracticePage({ track }: { track: Track }) {
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
       {!active&&!isFlow&&<div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>}
-      {!active&&isFlow&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
+      {!active&&isFlow&&!interview&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
-    {!active && isFlow && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
+    {!active && isFlow && !interview && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{buyer.name}</p><p className="mt-0.5 truncate text-xs text-muted">{scenario.title}</p></div>
         <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>

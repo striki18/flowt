@@ -1,24 +1,19 @@
 import {Reader} from '../studio/reader'
 import { createBrowserRouter, type RouteObject, Link, Navigate, RouterProvider } from 'react-router'
 import Marketing from '../App'
-import { StudioLayout } from '../studio/layout'
+import { StudioLayout, Icon } from '../studio/layout'
 import { PracticePage } from '../studio/practice'
 import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
 function Home() {
   return <>
-    <main className="flex min-h-dvh flex-col bg-background md:hidden"><title>Flowt</title>
-      <Link to="/studio/train" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 bg-primary px-6 pt-[env(safe-area-inset-top)] text-center text-white">
-        <span className="font-display text-5xl font-semibold tracking-tight">Flowt</span>
-        <span className="text-sm opacity-90">Flow · Train · Track</span>
-        <span className="mt-2 text-sm font-medium">Open practice →</span>
-      </Link>
-      <Link to="/studio/notes" className="flex min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 border-t border-border bg-card px-6 pb-[env(safe-area-inset-bottom)] text-center">
-        <span className="font-display text-5xl font-semibold tracking-tight">Notes</span>
-        <span className="text-sm text-muted">Capture · Connect · Recall</span>
-        <span className="mt-2 text-sm font-medium text-primary">Open notes →</span>
-      </Link>
+    <main className="mobile-launcher md:hidden"><title>Flowt</title>
+      <header className="flex items-center justify-between"><h1 className="font-display text-4xl font-semibold">Flowt</h1>
+        <Link className="grid size-11 place-items-center" aria-label="Settings" to="/studio/settings"><Icon name="settings" size={23}/></Link>
+      </header>
+      {([['train','Flow','Speaking drills','audio'],['flow','Train','Real conversations','chat'],['read','Read','Books & audio','book'],['notes','Notes','Ideas & links','note']] as const).map(([path,label,hint,icon])=>
+        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="flex-1"><strong className="block font-display text-2xl">{label}</strong><span className="text-sm">{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
     </main>
     <div className="hidden md:block"><Marketing /></div>
   </>

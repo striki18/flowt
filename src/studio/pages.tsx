@@ -254,14 +254,21 @@ export function SettingsPage() {
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
-    <div className="settings-page mx-auto max-w-2xl"><Themes/>
-    <Link to="/studio/settings/tools" className="flex min-h-12 items-center justify-between gap-3 border-y border-border py-3 font-medium hover:text-primary">
-      <span className="inline-flex items-center gap-3"><Icon name="grid" size={18}/>External Tools</span>
-      <Icon name="arrow" size={16}/>
-    </Link>
-    <DeviceCheck/><DeviceBackup/>
-    <div className="max-w-2xl space-y-5">
-      <section className={panel}>
+    <div className="settings-page max-w-2xl space-y-5">
+      <div className="settings-group">
+        <details name="preferences"><summary><Icon name="theme" size={19}/>Appearance</summary><Themes/></details>
+        <details name="preferences"><summary><Icon name="audio" size={19}/>Voice accent</summary><fieldset disabled={!connected}><section className={panel}>
+        <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
+      </section></fieldset></details>
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
+        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
+        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
+        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
+        <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
+      </section></fieldset></details>
+      </div>
+      <div className="settings-group">
+        <details name="preferences"><summary><Icon name="key" size={19}/>API key</summary><section className={panel}>
 
         <h2 className={`${h2} mt-3`}>Your free Gemini key</h2>
         <p className="mt-1 text-sm text-muted">Saved on this device.</p>
@@ -271,25 +278,11 @@ export function SettingsPage() {
           <button className={button} disabled={!geminiKey.trim()} type="submit">{keySaved?'Replace key':'Save key'}</button>
         </form>
         <p className="mt-3 text-xs text-muted">Get a free key at aistudio.google.com/apikey.</p>
-      </section>
-      <fieldset disabled={!connected} className="space-y-5 disabled:opacity-60">
-      <section className={panel}>
-        <p className={eyebrow}>Voice accent</p>
-        <h2 className={`${h2} mt-3`}>How your coach and buyers sound</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">Applies to Flow and Train.</p>
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
-      </section>
-      <section className={panel}>
-        <p className={`${eyebrow} flex items-center gap-2`}><Icon name="bell" /> Daily reminder</p>
-        <h2 className={`${h2} mt-3`}>Articulation &amp; Flow drills</h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">A daily nudge to do your Articulation and Flow drills in Flow.</p>
-        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
-        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
-        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
-        <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
-      </section>
-      </fieldset>
-    </div></div>
+      </section></details>
+        <DeviceCheck/><DeviceBackup/>
+      </div>
+      <div className="settings-group"><Link to="/studio/settings/tools"><Icon name="grid" size={19}/>External Tools</Link></div>
+    </div>
   </>
 }
 

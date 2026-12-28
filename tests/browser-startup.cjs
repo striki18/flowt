@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
  let tries=0
  await p.route('**/assets/index-*.js',r=>++tries===1?r.abort():r.continue())
  await p.goto(origin,{waitUntil:'commit'})
- await p.getByText('Open practice →').waitFor({timeout:8000})
+ await p.getByRole('link',{name:'Flow Speaking drills'}).waitFor({timeout:8000})
  assert.equal(tries,2)
  await p.unrouteAll()
  await p.route('**/assets/index-*.js',r=>r.abort())
@@ -28,7 +28,7 @@ const server=http.createServer((req,res)=>{
  await p.getByText('Try again').waitFor({timeout:9000})
  await p.unrouteAll()
  await p.getByText('Try again').click()
- await p.getByText('Open practice →').waitFor()
+ await p.getByRole('link',{name:'Flow Speaking drills'}).waitFor()
  console.log('Automatic recovery and manual retry passed')
  dir=process.env.PREVIOUS_BUILD||'dist';const q=await browser.newPage(devices['Pixel 5'])
  await q.goto(origin)
@@ -45,7 +45,7 @@ const server=http.createServer((req,res)=>{
  }
  await q.context().setOffline(true)
  await q.reload()
- await q.getByText('Open practice →').waitFor({timeout:5000})
+ await q.getByRole('link',{name:'Flow Speaking drills'}).waitFor({timeout:5000})
  assert.equal(await q.evaluate(()=>localStorage.getItem('nexus.capture.draft')),'saved')
  console.log('Offline startup and draft preserved')
  }finally{await browser.close()}

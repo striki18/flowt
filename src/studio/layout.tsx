@@ -10,6 +10,10 @@ export const h2 = 'font-display text-lg font-semibold tracking-tight'
 export const eyebrow = 'text-xs font-semibold uppercase tracking-[0.16em] text-muted'
 
 const paths = {
+  backup:'M5 17H4a4 4 0 0 1 1-8 7 7 0 0 1 14 0 4 4 0 0 1 0 8h-1M12 21V10m-4 4 4-4 4 4',
+  chat:'M21 11a9 8 0 0 1-12 7.5L3 21l1.6-5.5A9 8 0 1 1 21 11Z M8 11h.1m4 0h.1m4 0h.1',
+  note:'M12 4H4v16h16v-8M9 15l1-4 9-9 3 3-9 9-4 1Z',
+  theme:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   audio: 'M2 10v4 M6 6v12 M10 3v18 M14 8v8 M18 5v14 M22 10v4',
   mic: 'M12 19v3 M19 10v2a7 7 0 0 1-14 0v-2 M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',

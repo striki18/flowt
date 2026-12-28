@@ -13,7 +13,7 @@ export function validScoredAttempt(result: Result) {
 // match. Different difficulty, scenarios, rubric versions or audio coverage
 // must not be interpreted as improvement or regression.
 export function samePracticeConditions(a: Result, b: Result) {
-  return validScoredAttempt(a) && validScoredAttempt(b) &&
+  return a.config.itemId!=='interview' && validScoredAttempt(a) && validScoredAttempt(b) &&
     a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
     (a.config.itemId!=='custom-conversation'||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&

@@ -10,7 +10,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   await p.goto(origin+'/')
-  await p.getByText('Capture · Connect · Recall',{exact:true}).click()
+  await p.getByText('Ideas & links',{exact:true}).click()
   await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
   assert(!/nexus/i.test(await p.locator('body').innerText()))
   const click=name=>p.getByRole('button',{name,exact:true}).click()

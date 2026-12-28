@@ -1,3 +1,4 @@
+import {Icon as RowIcon} from './layout'
 import { useState } from "react";
 import { secondary, useStudio } from "./layout";
 
@@ -29,8 +30,8 @@ export function DeviceBackup() {
     }
   }
   return (
-    <details>
-      <summary className="font-medium">Backup and restore</summary>
+    <details name="preferences">
+      <summary className="font-medium"><RowIcon name="backup" size={19}/>Backup and restore</summary>
       <p className="my-3 text-sm text-muted">
         Private, unencrypted JSON · 100 MB maximum. Includes Notes, books and bookmarks, loaded
         practice history, Solo entries and reviews. Excludes API keys, settings, drafts, original

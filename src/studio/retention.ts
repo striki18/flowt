@@ -69,6 +69,7 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
   return [...plans.values()].sort((a,b)=>(a.dueAt??Infinity)-(b.dueAt??Infinity)||a.latestValue-b.latestValue||a.key.localeCompare(b.key))
 }
 export function repeatPracticePath(config:Result['config']){
+  if(config.itemId==='interview')return '/studio/flow?interview=1'
   const query=new URLSearchParams()
   if(config.itemId==='custom-conversation')return '/studio/train?custom=1'
   if(config.track==='flow'){
