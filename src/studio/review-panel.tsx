@@ -9,7 +9,7 @@ import { button, h2, panel, secondary } from './layout'
 import { freshObservations, buildReviewPlans, repeatPracticePath, retentionIntervals, type ReviewPlan } from './retention'
 import type { Result } from './services'
 
-function Playbook({plan}:{plan:ReviewPlan}){
+function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:number}){
   const [entries,setEntries]=useState<JournalEntry[]>([])
   const [note,setNote]=useState('')
   const [clip,setClip]=useState('')
@@ -22,7 +22,7 @@ function Playbook({plan}:{plan:ReviewPlan}){
     void readReviews<JournalEntry>().then(rows=>{if(alive)setEntries(rows)}).catch(()=>setMessage('Review history unavailable.'))
     return ()=>{alive=false}
   },[cycle])
-  const evidence=reviewEvidence(plan,entries)
+  const evidence=reviewEvidence(plan,entries,sessions,now)
   async function saveCorrection(){
     setSaving(true)
     try{
@@ -65,6 +65,7 @@ function Playbook({plan}:{plan:ReviewPlan}){
         </div>}
         <p className="text-xs">Self-review only. Record a response above to log recall.</p>
       </div>}
+      {plan.baseline.config.mode==="call"&&<p className="text-xs text-muted">For consistent practice, finish the scheduled checks and score 7+ in three new buyer situations at least a day apart, spanning 14 days. A lower first encounter resets this streak.</p>}
       <dl className="divide-y divide-border">{evidence.stages.map(([name,label])=><div key={name} className="flex justify-between gap-2 py-2"><dt>{name}</dt><dd className="text-right text-xs text-muted">{label}</dd></div>)}</dl>
       <SoloPractice title="Respond under pressure" prompt={triggerFor(plan.skill.name)}/>
       <p className="font-medium">Real-world mission</p>
@@ -77,7 +78,7 @@ function Playbook({plan}:{plan:ReviewPlan}){
   </details>
 }
 
-function ReviewCard({plan,now}:{plan:ReviewPlan;now:number}){
+function ReviewCard({plan,now,sessions}:{plan:ReviewPlan;now:number;sessions:Result[]}){
   const p=plan, due=p.dueAt!==null&&p.dueAt<=now
   const drill=drills.find(d=>d.id===p.skill.nextDrill&&d.id!=='benchmark-speaking')
   const date=p.dueAt===null?'Review sequence complete':due?'Ready to review':'Next check '+new Date(p.dueAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})
@@ -89,7 +90,7 @@ function ReviewCard({plan,now}:{plan:ReviewPlan;now:number}){
     {p.lastFailure&&<p className="mt-2 text-xs text-muted">The last repeat was below 7/10. Review intervals reset to practise the correction again.</p>}
     {p.transfer&&<p className="mt-2 text-xs text-muted">Also observed in a different {p.baseline.config.track==='flow'?'buyer situation':'drill'}: {p.transfer.result.config.title}, {p.transfer.value.toFixed(1)}/10. This is not a direct score comparison.</p>}
     {p.dueAt!==null?<><details className="mt-3 border-t border-border pt-2 text-sm"><summary className="cursor-pointer font-medium">Recall the correction, then reveal the tip</summary><p className="mt-2 text-muted">{p.skill.correction}</p></details><div className="mt-3 flex flex-wrap gap-2">{due?<Link className={button} state={p.baseline.config.itemId==='custom-conversation'?{customConfig:p.baseline.config}:undefined} to={repeatPracticePath(p.baseline.config)}>Review skill</Link>:<Link className={secondary} state={p.baseline.config.itemId==='custom-conversation'?{customConfig:p.baseline.config}:undefined} to={repeatPracticePath(p.baseline.config)}>Practise early</Link>}{drill&&<Link className={secondary} to={'/studio/train?drill='+encodeURIComponent(drill.id)}>Train: {drill.name}</Link>}</div></>:<p className="mt-2 text-xs text-muted">Repeated performance held across the scheduled checks. Real-world use still needs verification.</p>}
-    <Playbook key={reviewCycle(p)} plan={p}/>
+    <Playbook sessions={sessions} now={now} key={reviewCycle(p)} plan={p}/>
   </article>
 }
 export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
@@ -114,7 +115,7 @@ export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
         <p className="mt-2 text-xs text-muted">These are separate observations. A new case alone cannot prove long-term mastery.</p>
       </details>}
     </div>}
-    {!plans.length?<p className="mt-1 text-sm text-muted">Evidence-backed weaknesses will appear here for spaced practice after your first scored sessions.</p>:<><p className="mt-1 text-sm text-muted">Repeat under comparable conditions. A score of 7/10 or higher advances the schedule; reviewing early does not replace a scheduled check.</p><div className="mt-3 space-y-2">{plans.slice(0,3).map(p=><ReviewCard key={p.key} plan={p} now={now}/>)}</div>{plans.length>3&&<details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Show {plans.length-3} more skills</summary><div className="mt-3 space-y-2">{plans.slice(3).map(p=><ReviewCard key={p.key} plan={p} now={now}/>)}</div></details>}</>}
+    {!plans.length?<p className="mt-1 text-sm text-muted">Evidence-backed weaknesses will appear here for spaced practice after your first scored sessions.</p>:<><p className="mt-1 text-sm text-muted">Repeat under comparable conditions. A score of 7/10 or higher advances the schedule; reviewing early does not replace a scheduled check.</p><div className="mt-3 space-y-2">{plans.slice(0,3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div>{plans.length>3&&<details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Show {plans.length-3} more skills</summary><div className="mt-3 space-y-2">{plans.slice(3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div></details>}</>}
   </section>
 }
 

@@ -102,3 +102,16 @@ test('first-encounter checks exclude prior practice, coached responses and chang
  assert.equal(rows[0].quote,transcript[1].text)
  assert.deepEqual(freshObservations(plan([base]),list,start+6*day),[])
 })
+
+test('independent evidence persists across scheduled passes, excludes cues and resets after a miss',()=>{
+ const repeats=[1,2,5,12,26,56].map(n=>attempt('r'+n,start+n*day,8))
+ const fresh=(n,value=8)=>attempt('f'+n,start+n*day,value,{config:{scenarioId:'new'+n}})
+ const rows=[base,...repeats,fresh(3),fresh(4),fresh(17)]
+ const evaluate=xs=>reviewEvidence(plan(xs),[],xs,start+100*day).sustained
+ assert.deepEqual(evaluate(rows),{count:3,span:14,ready:true})
+ assert.equal(evaluate(rows.slice(0,-1)).ready,false)
+ assert.equal(evaluate([...rows,fresh(59,5)]).count,0)
+ assert.equal(evaluate([...rows,attempt('miss',start+59*day,4),attempt('retry',start+61*day,9)]).count,0)
+ const helped={...fresh(17),transcript:[{speaker:'coach',text:'Coach feedback: ask first'},transcript[1]]}
+ assert.equal(evaluate([...rows.slice(0,-1),helped]).ready,false)
+})

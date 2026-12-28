@@ -10,6 +10,7 @@ const day=86_400_000
 export type ReviewPlan = {
   key:string; baseline:Result; skill:Skill; latest:Result; latestValue:number
   passes:number; dueAt:number|null; lastFailure:boolean
+  firstPassAt?:number
   transfer?:{result:Result;value:number}
 }
 const normalize=(s:string)=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
@@ -51,9 +52,10 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
       if(samePracticeConditions(p.baseline,r)){
         p.latest=r;p.latestValue=skill.value
         if(skill.value<target){
-          p.passes=0;p.dueAt=r.finishedAt+day;p.lastFailure=true;p.transfer=undefined
+          p.firstPassAt=undefined;p.passes=0;p.dueAt=r.finishedAt+day;p.lastFailure=true;p.transfer=undefined
           if(skill.correction?.trim())p.skill={...p.skill,correction:skill.correction,nextDrill:skill.nextDrill||p.skill.nextDrill}
         }else if(p.dueAt!==null&&r.finishedAt>=p.dueAt){
+          p.firstPassAt??=r.finishedAt
           p.passes++
           p.dueAt=p.passes>=retentionIntervals.length?null:r.finishedAt+retentionIntervals[p.passes]*day
           p.lastFailure=false
@@ -83,7 +85,7 @@ export type JournalEntry = {
   result:'remembered'|'prompted'|'reflection'|'explained'; text?:string; clip?:string
 }
 export const reviewCycle=(plan:ReviewPlan)=>JSON.stringify([plan.key,plan.baseline.id,plan.skill.correction])
-export function reviewEvidence(plan:ReviewPlan,entries:JournalEntry[]){
+export function reviewEvidence(plan:ReviewPlan,entries:JournalEntry[],sessions:Result[]=[],now=Date.now()){
   const history=entries.filter(e=>e.cycle===reviewCycle(plan)).sort((a,b)=>b.at-a.at)
   const recall=history.filter(e=>e.kind==='recall')
   const latestRecall=recall[0]
@@ -92,15 +94,16 @@ export function reviewEvidence(plan:ReviewPlan,entries:JournalEntry[]){
   const recalled=latestRecall?.result==='remembered'
   // These are separate observations. Neither a self-rating nor a strong
   // repeat alone can establish spontaneous transfer or internalisation.
+  const sustained=independentPractice(plan,sessions,now)
   const stages=[
     ['Introduced','Correction recorded'],
     ['Understood',explained?'Self-assessed explanation':'Explain in your own words'],
     ['Recalled',recalled?'Self-reported recall':'Try without the tip'],
     ['Applied',plan.passes>0?plan.passes+' comparable checks passed':'Awaiting scored repeat'],
     ['Transferred',plan.transfer?'Observed on a different task':'Awaiting a different task'],
-    ['Internalised','Needs repeated unprompted evidence'],
+    ['Internalised',sustained.ready?'Consistent in practice · real-world use unverified':sustained.count?'Independent practice · '+sustained.count+' days over '+sustained.span+' days':'Needs repeated unprompted evidence'],
   ]
-  return {history,latestRecall,mission,stages}
+  return {history,latestRecall,mission,stages,sustained}
 }
 
 export function triggerFor(skill:string){
@@ -137,7 +140,7 @@ export function nextWordCheck(word:WordGoal,remembered:boolean,at:number):WordGo
 // Only the first encounter with a buyer situation can be a fresh test.
 // A missing transcript, different rubric or an earlier coached encounter
 // cannot establish independent use.
-export function freshObservations(plan:ReviewPlan,sessions:Result[],now:number){
+export function freshObservations(plan:ReviewPlan,sessions:Result[],now:number,since=plan.latest.finishedAt){
   const seen=new Set<string>()
   const observations:{id:string;title:string;date:number;value:number;quote:string}[]=[]
   const baseline=plan.baseline
@@ -147,7 +150,7 @@ export function freshObservations(plan:ReviewPlan,sessions:Result[],now:number){
     const key=JSON.stringify([row.config.itemId,row.config.scenarioId])
     if(seen.has(key))continue
     seen.add(key)
-    if(row.finishedAt<=plan.latest.finishedAt||row.finishedAt>now||!eligible(row,now)||
+    if(row.finishedAt<=since||row.finishedAt>now||!eligible(row,now)||
       !distinctTask(baseline,row)||row.config.level!==baseline.config.level)continue
     const skill=row.score.skills.find(s=>s.name===plan.skill.name&&evidenceSkill(row,s))
     if(!skill)continue
@@ -159,4 +162,20 @@ export function freshObservations(plan:ReviewPlan,sessions:Result[],now:number){
     observations.push({id:row.id,date:row.finishedAt,title:row.config.title+' · '+row.config.subtitle,value:skill.value,quote:row.transcript[index].text})
   }
   return observations
+}
+
+// Product evidence rule. Count distinct first encounters, never prompted repeats.
+// Keep successes across later comparable passes, reset after a low fresh attempt.
+export function independentPractice(plan:ReviewPlan,sessions:Result[],now:number){
+  const rows=freshObservations(plan,sessions,now,plan.firstPassAt??plan.latest.finishedAt)
+  const days:number[]=[]
+  const used=new Set<string>()
+  for(const row of rows){
+    if(used.has(row.id))continue
+    used.add(row.id)
+    if(row.value<target){days.length=0;continue}
+    if(!days.length||row.date-days[days.length-1]>=day)days.push(row.date)
+  }
+  const span=days.length?Math.floor((days[days.length-1]-days[0])/day):0
+  return {count:days.length,span,ready:plan.passes>=retentionIntervals.length&&days.length>=3&&span>=14}
 }

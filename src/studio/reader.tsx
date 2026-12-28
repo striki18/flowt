@@ -1,3 +1,4 @@
+import {PassageActions} from "./passage-actions"
 import { fetchPageSnapshot } from "./nexus-link-extraction";
 import { useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "idb-keyval";
@@ -111,6 +112,7 @@ export function Reader() {
     [recording, record] = useState(false),
     [cursor, highlight] = useState(-1),
     [feedback, review] = useState("");
+  const article = useRef<HTMLElement>(null)
   const rec = useRef<MediaRecorder | null>(null),
     recognition = useRef<any>(null),
     timer = useRef<number>(0),
@@ -578,7 +580,7 @@ export function Reader() {
               {marked ? "Unmark" : "Bookmark"}
             </button>
           </div>
-          <article
+          <article ref={article}
             className="rounded-2xl border border-border p-5 [overflow-wrap:anywhere]"
             style={{
               background: bg,
@@ -618,6 +620,7 @@ export function Reader() {
               Next
             </button>
           </div>
+          {mode === 0 && <PassageActions key={book.id+":"+page} article={article} source={text} title={book.title+" · Passage "+(page+1)} disabled={disabled}/>}
           {mode === 2 && (
             <div className="flex flex-wrap gap-2">
               <select
