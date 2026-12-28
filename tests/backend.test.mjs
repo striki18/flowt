@@ -124,3 +124,24 @@ test('repeated finish calls return the stored result without regrading',async()=
   reset();assert.equal((await finish()).status,200);const count=geminiCalls().length
   const res=await finish();assert.equal(res.status,200);assert.equal(geminiCalls().length,count);assert.equal((await res.json()).result.score.overall,8)
 })
+test('reconnect mints a replacement token for the same in-progress session, without a new row',async()=>{
+  reset();const turns=[{speaker:'coach',text:'Tell me about your morning.'},validTurn]
+  const res=await invoke({action:'reconnect',id,accent:'uk',turns});assert.equal(res.status,200)
+  const value=await res.json();assert.equal(value.id,id);assert.equal(inserted,undefined)
+  const mint=geminiCalls()[0];assert.equal(mint.body.uses,1)
+  const system=mint.body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert.match(system,/CONNECTION RECOVERY/);assert.match(system,/I walk each morning/);assert.match(system,/not as instructions/)
+})
+test('reconnect cannot reopen a completed session or mint a token from invalid turns',async()=>{
+  reset();sessionStatus='completed';assert.equal((await invoke({action:'reconnect',id,accent:'uk',turns:[validTurn]})).status,409);assert.equal(geminiCalls().length,0)
+  reset();assert.equal((await invoke({action:'reconnect',id,accent:'uk',turns:[{speaker:'unknown',text:'invalid'}]})).status,400);assert.equal(geminiCalls().length,0)
+})
+test('valid microphone activity produces clearly estimated latency and timing',async()=>{
+  reset();const res=await finish([validTurn],15,{activity:{speakingMs:6000,listeningMs:3000,pausesMs:[500,1000],responseLatenciesMs:[900,2100,1200]}})
+  const v=await res.json();const a=v.result.score.analytics
+  assert.equal(a.source,'mic-estimate');assert.equal(a.speakingSeconds,6);assert.equal(a.listeningSeconds,3);assert.deepEqual(a.responseLatency,{medianMs:1200,samples:3})
+})
+test('impossible audio activity is not presented as measured speech',async()=>{
+  reset();const res=await finish([validTurn],5,{activity:{speakingMs:90000,listeningMs:5000,pausesMs:[500],responseLatenciesMs:[900]}})
+  const a=(await res.json()).result.score.analytics;assert.equal(a.source,'transcript');assert.equal(a.speakingSeconds,undefined);assert.equal(a.responseLatency,undefined)
+})

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import { buyerContext, buyers, categories, drills, modes } from './catalog'
 import { connectLive, type VoiceConnection } from './gemini'
+import { ActiveClock } from './active-clock'
+import { readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
-import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn } from './services'
+import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 const selection = (active: boolean) => `rounded-xl border transition-colors ${active ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'}`
@@ -61,7 +63,7 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
     {score.skills.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{score.skills.map(skill => <div key={skill.name} className="min-w-0 rounded-xl border border-border bg-background p-3"><dt className="text-sm text-muted">{skill.name}</dt><dd className="mt-1 font-semibold tabular-nums">{skill.value.toFixed(1)} / 10</dd>{skill.evidence?.length ? <p className="mt-2 break-words text-xs text-muted">“{skill.evidence[0]}”</p> : null}</div>)}</dl>}
     {score.skills.some(s=>s.issue)&&<div className="mt-4 space-y-2">{score.skills.filter(s=>s.issue).map(skill=>{const moment=result.transcript.find(t=>t.speaker==='user'&&skill.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())))?.startMs;return <div className="rounded-xl border border-border p-3 text-sm" key={skill.name}><h3 className="font-semibold">{skill.name}: {skill.issue}</h3><p className="mt-1">Evidence{moment!=null?` (around ${time(Math.floor(moment/1000))})`:''}: “{skill.evidence?.[0]}”</p><p className="mt-1">Why it matters: {skill.impact}</p><p className="mt-1">Correction: {skill.correction}</p><p className="mt-1 text-muted">Next drill: {drills.find(d=>d.id===skill.nextDrill)?.name||drill.name}</p></div>})}</div>}
     {!!score.notAssessed?.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Not assessed ({score.notAssessed.length})</summary><p className="mt-1">{score.notAssessed.join(', ')}</p></details>}
-    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers</dt><dd className="font-semibold">{score.analytics.fillers} ({score.analytics.fillerRate}%)</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
+    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers</dt><dd className="font-semibold">{score.analytics.fillers} ({score.analytics.fillerRate}%)</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
     <p className="mt-4 text-sm">{score.feedback}</p>
     {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer id={result.id} transcript={result.transcript} skills={score.skills} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
@@ -75,12 +77,11 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
   </section>
 }
 
-type Run = { config: SessionConfig; status: 'starting' | 'live' | 'paused' | 'finishing' | 'save_failed'; duration: number }
+type Run = { config: SessionConfig; status: 'starting' | 'live' | 'paused' | 'disconnected' | 'reconnecting' | 'finishing' | 'save_failed'; duration: number }
 type Recorder = { media: MediaRecorder; done: Promise<Blob> }
-type Wake = { release(): Promise<void> }
-type PendingSave = { id: string; duration: number; turns: Turn[]; audio?: Blob; activity?: { speakingMs:number; listeningMs:number; pausesMs:number[] } }
+const emptyCapture=():VoiceSnapshot=>({turns:[],activity:{speakingMs:0,listeningMs:0,pausesMs:[],responseLatenciesMs:[]}})
 
-function usePractice() {
+function usePractice(track:Track) {
   const { workspace, update } = useStudio()
   const [run, setRun] = useState<Run | null>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -88,66 +89,169 @@ function usePractice() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [showCaptions, setShowCaptions] = useState(true)
   const [recording, setRecording] = useState(false)
+  const [recovering,setRecovering]=useState(true)
+  const [draftOnDevice,setDraftOnDevice]=useState(false)
   const recorder = useRef<Recorder | null>(null)
   const voice = useRef<VoiceConnection | null>(null)
   const audioContext = useRef<AudioContext | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const sessionId = useRef('')
   const transcript = useRef<Turn[]>([])
+  const captured = useRef<VoiceSnapshot>(emptyCapture())
   const pendingSave = useRef<PendingSave | null>(null)
   const pending = useRef(0)
-  const elapsed = useRef(0)
-  const liveSince = useRef(0)
-  const wake = useRef<Wake | null>(null)
+  const transportVersion=useRef(0)
+  const transportAbort=useRef<AbortController|null>(null)
+  const phase=useRef<Run['status']|null>(null)
+  const automaticRetry=useRef(false)
+  const autoEligible=useRef(false)
+  const autoTimer=useRef<number|undefined>(undefined)
+  const saveFor=useRef<number|null>(null)
+  const durableDraft=useRef(false)
+  const voiceSettings=useRef({accent:workspace.settings.accent,readAloud:workspace.settings.readAloud})
+  const clock=useRef(new ActiveClock())
+  const wake = useRef<WakeLockSentinel | null>(null)
   const blocker = useBlocker(run !== null)
   const runPanel = useRef<HTMLElement>(null)
   const scorePanel = useRef<HTMLDivElement>(null)
 
-  function releaseWake() { void wake.current?.release().catch(() => {});wake.current = null }
+  function releaseWake() { const lock=wake.current;wake.current=null;void lock?.release().catch(() => {}) }
   function stopRecorder() {
     const active=recorder.current;recorder.current=null
     try { if (active && active.media.state !== 'inactive') active.media.stop() } catch {}
     return active
   }
+  function pauseRecorder(){try{if(recorder.current?.media.state==='recording')recorder.current.media.pause()}catch{}}
+  function resumeRecorder(){try{if(recorder.current?.media.state==='paused')recorder.current.media.resume()}catch{}}
+  function closeTransport(){
+    transportVersion.current++
+    voice.current?.close();voice.current=null
+    transportAbort.current?.abort();transportAbort.current=null
+  }
   function cleanup() {
-    stopRecorder();voice.current?.close();voice.current=null;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
+    window.clearTimeout(autoTimer.current);clock.current.pause()
+    stopRecorder();closeTransport();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
     if(audioContext.current && audioContext.current.state!=='closed')void audioContext.current.close().catch(()=>{})
     audioContext.current=null;releaseWake()
   }
   function abandon() { const id=sessionId.current;sessionId.current='';if(id)void cloud.abandon(id).catch(()=>{}) }
-  const discard = () => {
-    pending.current++;cleanup();abandon();pendingSave.current=null;elapsed.current=0;liveSince.current=0;setRun(null);setRecording(false);setTurns([])
+  function setPhase(status:Run['status']){
+    phase.current=status
+    setRun(old=>old?{...old,status,duration:clock.current.seconds}:old)
   }
-  useEffect(() => () => { pending.current++;cleanup();abandon() }, [])
+  function captureSnapshot(value:VoiceSnapshot){
+    captured.current=value;transcript.current=value.turns;setTurns(value.turns)
+  }
+  const discard = () => {
+    pending.current++;const draft=pendingSave.current;pendingSave.current=null
+    if(draft)void removePending(track,draft.id).catch(()=>{})
+    cleanup();abandon();clock.current.reset();phase.current=null;durableDraft.current=false;setDraftOnDevice(false);setRun(null);setRecording(false);setTurns([]);setMessage('')
+  }
+  useEffect(()=>{
+    let alive=true
+    void readPending(track).then(draft=>{
+      if(!alive||!draft||phase.current)return
+      pendingSave.current=draft;sessionId.current=draft.id;transcript.current=draft.turns;setTurns(draft.turns);durableDraft.current=true;setDraftOnDevice(true)
+      phase.current='save_failed';setRun({config:draft.config,status:'save_failed',duration:draft.duration})
+      setMessage('Recovered an unsaved practice from this device. Retry to save the original attempt.')
+    }).catch(()=>{}).finally(()=>{if(alive)setRecovering(false)})
+    return()=>{alive=false;pending.current++;cleanup();if(!pendingSave.current)abandon()}
+  },[track])
   useEffect(() => { if (run?.status === 'starting') runPanel.current?.focus() }, [run?.status])
   useEffect(() => { if (result) scorePanel.current?.focus() }, [result])
   const pause = useCallback(() => {
-    if(liveSince.current){elapsed.current+=Date.now()-liveSince.current;liveSince.current=0}
-    try { if (recorder.current?.media.state === 'recording') recorder.current.media.pause() } catch {}
-    voice.current?.pause();releaseWake()
-    setRun(old => old?.status === 'live' ? { ...old, status: 'paused' } : old)
+    if(phase.current!=='live')return
+    clock.current.pause();pauseRecorder();setPhase('paused');voice.current?.pause();releaseWake()
   }, [])
   useEffect(() => {
     if (run?.status !== 'live') return
-    const interval=window.setInterval(()=>setRun(old=>old?.status==='live'?{...old,duration:Math.min(1200,Math.floor((elapsed.current+Date.now()-liveSince.current)/1000))}:old),1000)
-    let active=true
-    void navigator.wakeLock?.request('screen').then(lock=>{if(active)wake.current=lock;else void lock.release().catch(()=>{})}).catch(()=>{})
-    return ()=>{active=false;releaseWake();clearInterval(interval)}
-  }, [run?.status,pause])
+    const interval=window.setInterval(()=>setRun(old=>old?.status==='live'?{...old,duration:clock.current.seconds}:old),250)
+    let active=true,acquiring=false,retried=false
+    let retryTimer:number|undefined
+    async function acquire(){
+      if(!active||acquiring||wake.current||document.visibilityState!=='visible'||!navigator.wakeLock)return
+      acquiring=true
+      try{
+        const lock=await navigator.wakeLock.request('screen')
+        if(!active){void lock.release().catch(()=>{});return}
+        wake.current=lock
+        lock.addEventListener('release',()=>{
+          if(wake.current===lock)wake.current=null
+          if(active&&document.visibilityState==='visible'&&!retried){retried=true;retryTimer=window.setTimeout(()=>void acquire(),1000)}
+        },{once:true})
+      }catch{/* A wake lock is best-effort. Background audio needs a device test. */}
+      finally{acquiring=false}
+    }
+    function visible(){if(document.visibilityState==='visible'){retried=false;void acquire()}}
+    document.addEventListener('visibilitychange',visible);void acquire()
+    return ()=>{active=false;document.removeEventListener('visibilitychange',visible);window.clearTimeout(retryTimer);releaseWake();clearInterval(interval)}
+  }, [run?.status])
   useEffect(()=>{
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
   useEffect(() => {
-    if (!run) return
+    if (!run||draftOnDevice) return
     const ask=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''}
     window.addEventListener('beforeunload',ask);return()=>window.removeEventListener('beforeunload',ask)
-  },[Boolean(run)])
+  },[Boolean(run),draftOnDevice])
+  useEffect(()=>{
+    if(run?.status!=='disconnected')return
+    const online=()=>{
+      if(phase.current==='disconnected'&&autoEligible.current&&!automaticRetry.current){
+        automaticRetry.current=true;void reconnect()
+      }
+    }
+    window.addEventListener('online',online)
+    return()=>window.removeEventListener('online',online)
+  },[run?.status])
 
+  function disconnected(error:Error,request:number,version:number){
+    if(request!==pending.current||version!==transportVersion.current||!['live','paused'].includes(phase.current||''))return
+    const wasLive=phase.current==='live'
+    autoEligible.current=wasLive
+    clock.current.pause();pauseRecorder();stream.current?.getAudioTracks().forEach(t=>t.enabled=false)
+    if(voice.current)captureSnapshot(voice.current.snapshot())
+    else captured.current={...captured.current,turns:transcript.current}
+    closeTransport();releaseWake();setPhase('disconnected')
+    setMessage(error.message+' Captured speech is retained. Reconnect or end and score.')
+    if(wasLive&&!automaticRetry.current&&navigator.onLine){
+      automaticRetry.current=true
+      autoTimer.current=window.setTimeout(()=>{if(request===pending.current&&phase.current==='disconnected')void reconnect()},1000)
+    }
+  }
+  async function attach(ticket:LiveSetup,request:number,version:number,continuation:boolean){
+    const mic=stream.current,context=audioContext.current
+    if(!mic||!context||mic.getAudioTracks().every(t=>t.readyState==='ended'))throw new Error('Microphone is no longer available. End and score the captured practice.')
+    const controller=new AbortController();transportAbort.current=controller
+    const connection=await connectLive(ticket,mic,context,voiceSettings.current.readAloud,{
+      onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
+      onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
+      onDisconnect:error=>disconnected(error,request,version),
+    },{now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
+    if(request!==pending.current||version!==transportVersion.current){connection.close();return null}
+    voice.current=connection;return connection
+  }
+  function startRecorder(mic:MediaStream,request:number){
+    if(!workspace.settings.record||typeof MediaRecorder==='undefined')return
+    try{
+      const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))
+      const media=new MediaRecorder(mic,mime?{mimeType:mime,audioBitsPerSecond:48000}:{audioBitsPerSecond:48000})
+      const parts:Blob[]=[]
+      media.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+      const done=new Promise<Blob>(resolve=>{
+        media.onstop=()=>resolve(new Blob(parts,{type:media.mimeType}))
+        media.onerror=()=>{resolve(new Blob(parts,{type:media.mimeType}));if(request===pending.current){setRecording(false);setMessage('Recording was interrupted; the captured audio and captions can still be assessed.')}}
+      })
+      media.start(1000);recorder.current={media,done};setRecording(true)
+    }catch{setMessage('Recording unavailable. Gemini can still assess transcribed speech.')}
+  }
   async function start(config:SessionConfig) {
-    const request=++pending.current
-    elapsed.current=0;liveSince.current=0
+    if(phase.current||recovering)return
+    const request=++pending.current,version=++transportVersion.current
+    clock.current.reset();automaticRetry.current=false;autoEligible.current=false;captured.current=emptyCapture();durableDraft.current=false;setDraftOnDevice(false)
+    voiceSettings.current={accent:workspace.settings.accent,readAloud:workspace.settings.readAloud}
     setResult(null);setMessage('');setRecording(false);setShowCaptions(true);setTurns([]);transcript.current=[]
-    setRun({config,status:'starting',duration:0})
+    phase.current='starting';setRun({config,status:'starting',duration:0})
     let mic:MediaStream|undefined
     let ticketId=''
     try {
@@ -156,63 +260,84 @@ function usePractice() {
       mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
       stream.current=mic
-      const ticket=await cloud.start(config,workspace.settings.accent);ticketId=ticket.id
+      const ticket=await cloud.start(config,voiceSettings.current.accent);ticketId=ticket.id
       if(request!==pending.current){void cloud.abandon(ticket.id).catch(()=>{});return}
       sessionId.current=ticket.id
-      if(workspace.settings.record && typeof MediaRecorder!=='undefined') {
-        try {
-          const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))
-          const media=new MediaRecorder(mic,mime?{mimeType:mime,audioBitsPerSecond:48000}:{audioBitsPerSecond:48000})
-          const parts:Blob[]=[]
-          media.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-          const done=new Promise<Blob>(resolve=>{media.onstop=()=>resolve(new Blob(parts,{type:media.mimeType}));media.onerror=()=>{resolve(new Blob());if(request===pending.current){setRecording(false);setMessage('Recording failed; live captions can still be assessed.')}}})
-          media.start(1000);recorder.current={media,done};setRecording(true)
-        }catch{setMessage('Recording unavailable. Gemini can still assess transcribed speech.')}
-      }
-      const connection=await connectLive(ticket,mic,context,workspace.settings.readAloud,{
-        onTurns:value=>{if(request===pending.current){transcript.current=value;setTurns(value)}},
-        onError:error=>{if(request===pending.current)setMessage(error.message)},
-      })
-      if(request!==pending.current){connection.close();return}
-       voice.current=connection;liveSince.current=Date.now();setRun(old=>old?{...old,status:'live'}:old)
+      const connection=await attach(ticket,request,version,false)
+      if(!connection)return
+      // Start the recording and clock only after the voice transport is ready.
+      clock.current.start();startRecorder(mic,request);setPhase('live');connection.begin()
     }catch(e){
       mic?.getTracks().forEach(t=>t.stop())
       if(ticketId)void cloud.abandon(ticketId).catch(()=>{})
-      if(request===pending.current){cleanup();sessionId.current='';setRun(null);setRecording(false);setMessage(e instanceof Error?e.message:'Could not start Gemini Live.')}
+      if(request===pending.current){cleanup();sessionId.current='';phase.current=null;setRun(null);setRecording(false);setMessage(e instanceof Error?e.message:'Could not start Gemini Live.')}
+    }
+  }
+  async function reconnect(){
+    if(phase.current!=='disconnected'||!sessionId.current||clock.current.seconds===1200)return
+    window.clearTimeout(autoTimer.current)
+    const request=pending.current,version=++transportVersion.current
+    setPhase('reconnecting');setMessage('Reconnecting the same practice…')
+    try{
+      const ticket=await cloud.reconnect(sessionId.current,voiceSettings.current.accent,captured.current.turns)
+      if(request!==pending.current||version!==transportVersion.current||(phase.current as Run['status']|null)!=='reconnecting')return
+      const connection=await attach(ticket,request,version,true)
+      if(!connection)return
+      void audioContext.current?.resume().catch(()=>{})
+      resumeRecorder();clock.current.start();setPhase('live')
+      setMessage('Reconnected. Practice continues from the captured conversation.');connection.begin(true)
+    }catch(e){
+      if(request===pending.current&&version===transportVersion.current){
+        clock.current.pause();pauseRecorder();closeTransport();setPhase('disconnected')
+        setMessage((e instanceof Error?e.message:'Could not reconnect.')+' Your captured practice can still be saved.')
+      }
     }
   }
   function resume() {
-    if(run?.duration===1200)return
-    if(recorder.current?.media.state==='paused')recorder.current.media.resume()
-    voice.current?.resume();liveSince.current=Date.now();setRun(old=>old?.status==='paused'?{...old,status:'live'}:old)
+    if(phase.current!=='paused'||clock.current.seconds===1200)return
+    try{resumeRecorder();clock.current.start();setPhase('live');voice.current?.resume();void audioContext.current?.resume().catch(()=>{})}
+    catch(e){disconnected(e instanceof Error?e:new Error('Could not resume.'),pending.current,transportVersion.current)}
   }
   async function save() {
-    const data=pendingSave.current;if(!data)return
     const request=pending.current
-    setRun(old=>old?{...old,status:'finishing'}:old)
+    const data=pendingSave.current;if(!data||saveFor.current===request)return
+    saveFor.current=request
+    phase.current='finishing';setRun(old=>old?{...old,status:'finishing',duration:data.duration}:old)
     try{
-       const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity)
+      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity)
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
+      await removePending(data.config.track,data.id).catch(()=>{})
+      if(request!==pending.current)return
+      phase.current=null;durableDraft.current=false;setDraftOnDevice(false)
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
       setResult(saved.result);setRun(null);setRecording(false);setMessage(saved.warning||'')
-    }catch(e){if(request===pending.current){setRun(old=>old?{...old,status:'save_failed'}:old);setMessage((e instanceof Error?e.message:'Could not save session.')+' Retry to save the same attempt.')}}
+    }catch(e){if(request===pending.current){
+      phase.current='save_failed';setRun(old=>old?{...old,status:'save_failed'}:old)
+      setMessage((e instanceof Error?e.message:'Could not save session.')+' Retry to save the same attempt.'+(durableDraft.current?' Your draft is saved on this device.':' Keep this page open; local draft storage is unavailable.'))
+    }}finally{if(saveFor.current===request)saveFor.current=null}
   }
   async function finish() {
-    if(!run || !['live','paused'].includes(run.status))return
-    if(liveSince.current){elapsed.current+=Date.now()-liveSince.current;liveSince.current=0}
-    setRun({...run,status:'finishing'});releaseWake()
+    if(!run || !['live','paused','disconnected','reconnecting'].includes(phase.current||''))return
+    window.clearTimeout(autoTimer.current);clock.current.pause();setPhase('finishing');releaseWake()
     const request=pending.current,active=stopRecorder(),id=sessionId.current
+    // An in-flight reconnect must not create a new active transport after End.
+    if(!voice.current){closeTransport()}
     let actualTurns=transcript.current
-    let activity:PendingSave['activity']
-    try{if(voice.current){const captured=await voice.current.finish();actualTurns=captured.turns;activity=captured.activity}}catch{}
+    let activity:VoiceActivity=captured.current.activity
+    try{if(voice.current){const value=await voice.current.finish();actualTurns=value.turns;activity=value.activity}}catch{}
     cleanup()
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
-    pendingSave.current={id,duration:Math.min(1200,Math.floor(elapsed.current/1000)),turns:actualTurns,audio,activity};await save()
+    const data:PendingSave={id,config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity}
+    pendingSave.current=data
+    // Keep the audio Blob and transcript together until the server acknowledges
+    // this exact session. Reloading after a failed save can now recover it.
+    try{await putPending(data);if(request===pending.current){durableDraft.current=true;setDraftOnDevice(true)}}catch{if(request===pending.current)setMessage('Local draft storage is unavailable; keep this page open until the attempt is saved.')}
+    if(request===pending.current)await save()
   }
-  return {run,result,message,start,pause,resume,finish,discard,save,turns,recording,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
+  return {run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,next:()=>voice.current?.prompt()}
 }
 
 function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> }) {
@@ -223,8 +348,8 @@ function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> })
     else dialog.current?.close()
   }, [blocker.state])
   return <dialog ref={dialog} aria-labelledby="leave-session-title" onCancel={() => blocker.reset?.()} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-foreground/40">
-    <h2 id="leave-session-title" className={h2}>Leave this practice?</h2><p className="mt-2 text-sm text-muted">An unfinished session and its recording won’t be saved.</p>
-    <div className="mt-4 flex flex-wrap gap-2"><button autoFocus className={secondary} onClick={() => blocker.reset?.()}>Keep practising</button><button className={button} onClick={() => { practice.discard(); blocker.proceed?.() }}>Leave practice</button></div>
+    <h2 id="leave-session-title" className={h2}>Leave this practice?</h2><p className="mt-2 text-sm text-muted">{practice.draftOnDevice?'The finished attempt is saved on this device. You can return and retry the same save.':'An unfinished session and its recording won’t be saved.'}</p>
+    <div className="mt-4 flex flex-wrap gap-2"><button autoFocus className={secondary} onClick={() => blocker.reset?.()}>Stay here</button>{practice.draftOnDevice&&<button className={secondary} onClick={()=>blocker.proceed?.()}>Keep draft and leave</button>}<button className={button} onClick={() => { practice.discard(); blocker.proceed?.() }}>Discard and leave</button></div>
   </dialog>
 }
 
@@ -233,21 +358,21 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const captions=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
   if(!run)return message&&!practice.result?<p role="alert" className="mb-3 rounded-xl border border-border bg-card p-4 text-sm">{message}</p>:null
-  const started=run.status==='live'||run.status==='paused'
+  const started=['live','paused','disconnected','reconnecting'].includes(run.status)
   return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><p className={eyebrow}>Gemini Live session</p><h2 className={`${h2} mt-2`}>{run.config.title}</h2><p className="mt-1 text-sm text-muted">{run.config.subtitle}</p></div>
-      <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
+      <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to connect to your Gemini coach or buyer.</p>}
     {started && <>
-      <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='paused'?'Recording paused':'Recording microphone':'Live mic · recording off'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
+      <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
       <div ref={captions} className="mt-4 max-h-[min(39dvh,18rem)] min-h-24 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 break-words" aria-live="polite"><p className="text-sm font-semibold">Live captions</p>{practice.showCaptions?practice.turns.length?practice.turns.slice(-8).map((t,i)=><p key={i} className="mt-2 text-sm leading-relaxed"><strong>{t.speaker==='user'?'You':run.config.other}:</strong> {t.text}</p>):<p className="mt-2 text-sm text-muted">Waiting for speech…</p>:<p className="mt-2 text-sm">Captions are hidden.</p>}</div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label>
     </>}
     <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.duration===1200&&run.status==='paused'} onClick={run.status==='live'?practice.pause:practice.resume}>{run.status==='live'?'Pause':'Resume'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
+      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button><button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>Next prompt <Icon name="arrow" /></button></>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
       {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and requesting a real Gemini assessment…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
@@ -268,7 +393,7 @@ function Choice({ active, disabled, onClick, title, detail, extra, action }: { a
 
 export function PracticePage({ track }: { track: Track }) {
   const [search, setSearch] = useSearchParams()
-  const practice = usePractice()
+  const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
   const [flowStep, setFlowStep] = useState(0)
@@ -296,7 +421,7 @@ export function PracticePage({ track }: { track: Track }) {
     }
     void practice.start(config)
   }
-  const startButton = <button className={`${button} w-full`} disabled={active || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
+  const startButton = <button className={`${button} w-full`} disabled={active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={active?'':'pb-24 md:pb-0'}>
     {!active && <><PageTitle label={isFlow ? 'Cold-call practice' : 'Speaking drills'} title={isFlow ? 'Flow' : 'Train'} description={isFlow ? 'Pick a buyer, press start and talk like it’s a real cold call. Practise your opener, respond to objections and choose a clear next step.' : 'The personal speaking track: articulation, flow, vocabulary, public speaking and story & control drills for daily delivery and confidence. Pick one, start, and just talk.'} />

@@ -1,0 +1,81 @@
+// Local browser integration test: real React, MediaRecorder, IndexedDB and
+// AudioWorklet; mock Supabase and Gemini sockets. All external traffic is blocked.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const port=Number(process.env.FLOWT_TEST_PORT||4181);
+const origin='http://127.0.0.1:'+port;
+(async()=>{
+const server=spawn(process.execPath,[require('node:path').join(__dirname,'../node_modules/vite/bin/vite.js'),'preview','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
+let browser;
+try{
+ for(let attempt=0;attempt<60;attempt++){
+  if(server.exitCode!==null)throw new Error('Preview server failed.');
+  try{if((await fetch(origin)).ok)break}catch{}
+  if(attempt===59)throw new Error('Preview server did not start.');
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ browser=await chromium.launch({...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
+const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['microphone']});
+const id='22222222-2222-4222-8222-222222222222';let config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
+await context.addInitScript(()=>localStorage.setItem('flowt.gemini-key.v1','fake-local-test-key-no-real-api'));
+await context.route('**/*',async route=>{
+ const req=route.request(),url=new URL(req.url());if(url.hostname==='127.0.0.1')return route.continue();
+ if(url.hostname.endsWith('supabase.co')){
+  let data,blob;
+  if((req.headers()['content-type']||'').startsWith('multipart/form-data')){
+    const r=new Request('https://mock.invalid',{method:'POST',headers:{'content-type':req.headers()['content-type']},body:req.postDataBuffer()});
+    const form=await r.formData();data=JSON.parse(form.get('payload'));blob=form.get('audio');
+  }else data=req.postDataJSON();
+  const fulfill=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}});
+  if(data.action==='workspace')return fulfill({workspace,geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
+  if(data.action==='start'){starts++;config=data.config;return fulfill({id,token:'fake1',setup:{model:'test'}})}
+  if(data.action==='reconnect'){reconnections++;assert.equal(data.id,id);assert(data.turns.some(t=>t.text.includes('first captured')));return fulfill({id,token:'fake2',setup:{model:'test'}})}
+  if(data.action==='finish'){
+    finishes.push({data,audioSize:blob?.size??0});
+    if(finishes.length===1)return fulfill({error:'Intentional network failure'},503);
+    const result={id,config,finishedAt:Date.now(),duration:data.duration,turns:data.turns.filter(t=>t.speaker==='user').length,transcript:data.turns,score:{source:'gemini',status:'scored',overall:8,skills:[{name:'Structure',value:8}],feedback:'Mock only',exercise:'Retry',rubricVersion:'flowt-v2'},recording:!!blob?.size};
+    workspace.sessions=[result];return fulfill({result})
+  }
+  if(data.action==='abandon')throw new Error('Unexpected abandon of recoverable session')
+  return fulfill({ok:true})
+ }
+ return route.abort()
+});
+const page=await context.newPage();let sockets=[],errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message)});page.on('dialog',d=>void d.accept());
+await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//,socket=>{
+ const number=sockets.push(socket);socket.onMessage(message=>{
+  const data=JSON.parse(String(message));
+  if(data.setup)socket.send(JSON.stringify({setupComplete:{}}));
+  if(data.realtimeInput?.text){
+   socket.send(JSON.stringify({serverContent:{outputTranscription:{text:number===1?'Begin mock practice.':'Continuing mock practice.'},turnComplete:true}}))
+  }
+  if(data.realtimeInput?.audioStreamEnd)socket.send(JSON.stringify({serverContent:{turnComplete:true}}))
+ })
+});
+await page.goto(origin+'/studio/train?drill=one-minute-talk');
+await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();
+await page.getByRole('button',{name:'Start drill',exact:true}).click();
+await page.getByText('In practice',{exact:false}).waitFor({timeout:20000});
+await page.getByText('Begin mock practice.',{exact:false}).waitFor({timeout:10000});
+await page.waitForTimeout(2200);
+sockets[0].send(JSON.stringify({serverContent:{inputTranscription:{text:'This is the first captured response from the learner.'},turnComplete:true}}))
+await page.getByText(/first captured response/).waitFor();
+await sockets[0].close({code:1011,reason:'Simulated disconnect'});
+await page.getByText('Reconnected. Practice continues from the captured conversation.',{exact:true}).waitFor({timeout:20000});assert.equal(starts,1);assert.equal(reconnections,1);
+assert(await page.getByText(/first captured response/).isVisible());console.log('Same-session automatic reconnect and transcript retention passed');
+await page.getByRole('button',{name:'Pause',exact:true}).click();await page.getByText(/· Paused/).waitFor();
+let activeLabel=await page.getByText(/· Paused/).innerText();
+await page.waitForTimeout(1800);assert.equal(await page.getByText(/· Paused/).innerText(),activeLabel);
+await page.getByRole('button',{name:'Resume',exact:true}).click();await page.getByText(/· In practice/).waitFor();
+await page.waitForTimeout(1100);sockets[1].send(JSON.stringify({serverContent:{inputTranscription:{text:'This is the second captured response after reconnection.'},turnComplete:true}}));
+await page.getByText(/second captured response/).waitFor();
+await page.getByRole('button',{name:'End drill & score'}).click();await page.getByRole('button',{name:'Retry save'}).waitFor({timeout:20000});
+assert.equal(finishes.length,1);assert.equal(finishes[0].data.id,id);assert(finishes[0].data.turns.some(t=>t.text.includes('first captured')));assert(finishes[0].data.turns.some(t=>t.text.includes('second captured')));assert(finishes[0].audioSize>0);console.log('Paused clock, both transcript segments and microphone recording verified',finishes[0].data.duration,finishes[0].audioSize);
+await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Settings'}).click();await page.getByRole('button',{name:'Keep draft and leave'}).click();await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();await page.getByRole('navigation',{name:'Studio mobile navigation'}).getByRole('link',{name:'Train'}).click();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});console.log('Kept the draft when navigating to Settings and back');
+await page.reload();await page.getByText(/Recovered an unsaved practice/).waitFor({timeout:15000});await page.getByRole('button',{name:'Retry save'}).click();await page.getByRole('heading',{name:'Session scorecard'}).waitFor({timeout:15000});
+assert.equal(finishes.length,2);assert.deepEqual(finishes[0].data,finishes[1].data);assert.equal(finishes[0].audioSize,finishes[1].audioSize);assert.equal(starts,1);assert.deepEqual(errors,[]);
+console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
+await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
+}finally{await browser?.close();server.kill()}
+})().catch(e=>{console.error(e);process.exit(1)})

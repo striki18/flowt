@@ -31,12 +31,11 @@ Do not use it for confidential material.
   history entry, not a simulated score. No paid models or automatic
   provider fallbacks are configured. The user's AI Studio account must
   remain on the free tier to avoid charges; quota still applies.
+- A socket disconnect pauses the active clock and recording. Flowt attempts one automatic replacement connection (or a manual retry) using the same session ID and bounded prior transcript context. This is context-based continuation, not Gemini session-resumption telemetry.
+- Finished but unsaved attempts are stored with their microphone Blob and transcript in device-local IndexedDB until the backend acknowledges the same session. Leaving an unfinished live session still discards it.
 - Recordings are optional and stored in the private `flowt-recordings`
   bucket. The test API accepts recordings up to 8 MB per session; playback
-  uses an owner-authorized five-minute signed URL. Live sessions expire
-  after at most 20 minutes; the browser pauses when hidden. Android
-  screen-locked/background audio and automatic session resumption are not
-  implemented yet.
+  uses an owner-authorized five-minute signed URL. Live practice is capped at 20 active minutes. Flowt tries to restore a screen wake lock when the page becomes visible. Android locked-screen/background microphone behaviour still needs physical-device testing.
 - The eight RLS-protected tables are writable only by the trusted service
   role, but the public Edge Function can operate on them for any visitor. The two RPC functions atomically finalize sessions and replace
   tool usage. Both RPCs are security-invoker and executable only by the
@@ -52,7 +51,7 @@ Do not use it for confidential material.
 
 `npm test` exercises session creation, token scope, quota
 rejection, evidence validation and unscored outcomes using local test doubles
-only. `npm exec tsc -- --noEmit` and `npm run build` verify the frontend.
+only. `npm exec tsc -- --noEmit` and `npm run build` verify the frontend. Install the test browser with `npx playwright install chromium`, then run `npm run test:browser` for a mobile-viewport integration test with a real browser microphone test source, mocked Gemini WebSocket and mocked Supabase. It forces a disconnect, a failed save, reload and retry; no external API usage or actual practice data is involved.
 
 After setting secrets, test a real Train drill and Flow call on the target
 device, confirm captions, audio playback, saved score and persistence after
