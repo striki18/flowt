@@ -31,7 +31,6 @@ export function NotesPage() {
   const [error, setError] = useState('')
   const [view, setView] = useState<View>('home')
   const [expand,setExpand]=useState(true)
-  const [zoom,setZoom] = useState(1)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [capture, setCapture] = useState(()=>{
@@ -431,7 +430,7 @@ export function NotesPage() {
       <h1 className="font-display text-4xl">Nexus</h1>
       <div className="flex items-center gap-2"><button className={quiet} onClick={()=>setImportOpen(v=>!v)}>Import / export</button><Link to="/studio/train" className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline">Practice ↗</Link></div>
     </div>
-    <div className="notes-capture rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <div hidden={view==="graph"&&!recording&&!voiceDraft&&!transcribing} className="notes-capture rounded-2xl border border-border bg-card p-4 sm:p-5">
       <form onSubmit={e=>{e.preventDefault();addText(capture)}} className="nexus-compose space-y-3">
         <label className="sr-only" htmlFor="nexus-capture">Capture a memory</label>
         <textarea id="nexus-capture" value={capture} onChange={e=>changeCapture(e.target.value)} placeholder="What would you like to remember?" rows={3} className="w-full resize-y bg-transparent text-base leading-relaxed outline-none placeholder:text-muted/70" />
@@ -470,13 +469,13 @@ export function NotesPage() {
       {voiceDraft&&!busy&&<div className="mt-3 space-y-2"><textarea readOnly aria-label="Unsaved voice transcript" className="w-full rounded-xl border border-border p-2" value={voiceDraft.body}/><button className={quiet} disabled={disabled} onClick={()=>void saveVoiceDraft(voiceDraft)}>Retry saving voice note</button></div>}
       {status&&<p role="status" className="mt-3 text-xs text-muted">{status}</p>}
     </div>
-    {due.length>0&&<section className="rounded-xl bg-accent p-4 text-sm"><h2 className="font-medium">Due for review</h2>
+    {view!=="graph"&&due.length>0&&<section className="rounded-xl bg-accent p-4 text-sm"><h2 className="font-medium">Due for review</h2>
       {due.map(item=><div key={item.id} className="mt-2 flex items-center justify-between gap-3">
         <button className="truncate text-left underline" onClick={()=>{focus(item.id);setView('home')}}>{titleFor(item)}</button>
         <button className={quiet} disabled={disabled} onClick={()=>schedule(item)}>Done</button>
       </div>)}</section>}
     <nav aria-label="Nexus sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
-      {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);if(tab.id!=='graph')setSelected(null);setSearch('')}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
+      {tabs.map(tab=><button key={tab.id} type="button" onClick={()=>{setView(tab.id);setSelected(null);setSearch('')}} className={`rounded-full px-3 py-2 text-sm ${view===tab.id?'bg-foreground text-background':'text-muted hover:bg-card'}`}>{tab.label}</button>)}
     </nav>
     {error&&<div role="alert" className="rounded-xl border border-red-300 px-3 py-3 text-sm">{error} <button onClick={()=>setError('')} className="ml-2 underline">Dismiss</button></div>}
     {hasDrafts&&error&&<button className={quiet} disabled={disabled} onClick={()=>{setError('');drafts.forEach(saveDraft)}}>Retry unsaved edits</button>}
@@ -491,27 +490,7 @@ export function NotesPage() {
       <div className="flex flex-wrap items-center gap-3"><button className={quiet} disabled={busy || !ready || !db.current} onClick={()=>void downloadBackup()}>Download backup</button><button className={quiet} onClick={downloadOriginalNotes}>Download original Notes</button><label className={quiet}>Import file <input aria-label="Import bookmarks or Nexus backup" type="file" disabled={disabled || hasDrafts} accept=".html,.htm,.json" className="sr-only" onChange={e=>void importFile(e)}/></label></div>
     </section>}
     <DriveBackup open={importOpen} data={data} connection={connection} onRestore={setData} disabled={disabled||hasDrafts}/>
-    {view==='graph'?<section className="space-y-4">
-      <h2 className="font-display text-2xl">Connections</h2><p className="text-sm text-muted">Choose a memory below. Two memories can connect through two related concepts, two shared topics or one distinctive word in both titles. You can also link them yourself from an open memory.</p>
-      <input aria-label="Find a graph memory" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a memory to explore" className="w-full rounded-xl border border-border bg-card p-3"/>
-      <div className="max-h-44 overflow-y-auto rounded-xl border border-border">
-        {visible.map(item=><button key={item.id} aria-pressed={selected===item.id} onClick={()=>focus(item.id)} className="block min-h-11 w-full truncate px-4 text-left text-sm aria-pressed:bg-accent">{titleFor(item)}</button>)}
-        {!visible.length&&<p className="p-4 text-sm text-muted">No matching memories.</p>}
-      </div>
-      {active?<div className="space-y-4 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between"><button className={quiet} onClick={()=>setView('home')}>Open memory</button>
-        <label className="text-xs">Zoom <input aria-label="Graph zoom" className="w-20" type="range" min="0.9" max="1.5" step="0.1" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label></div>
-        <MemoryMap key={active.id} center={active} links={connections} focus={focus}/>
-        <div style={{fontSize:zoom+'rem'}}><h3 className="break-words rounded-xl bg-accent p-3 font-medium">{titleFor(active)}</h3>
-          {connections.length===0&&<p className="mt-3 text-sm text-muted">No connections yet. Open the memory to link another one.</p>}
-          {connections.map(({item,reason,edge})=><div key={item.id} className="ml-3 flex items-center gap-2 border-l border-border pt-3">
-            <span className="w-4 border-t border-border"/>
-            <button className="min-w-0 flex-1 break-words text-left" onClick={()=>focus(item.id)}>{titleFor(item)}<span className="block text-muted" style={{fontSize:'0.8em'}}>{reason}</span></button>
-            {!edge&&<button className={quiet} disabled={disabled} onClick={()=>addEdge(active.id,item.id,true)}>Dismiss</button>}
-          </div>)}
-        </div>
-      </div>:<p className="text-sm text-muted">Choose a memory to explore its connections.</p>}
-    </section>:<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    {view==='graph'?<MemoryMap data={data} selected={selected} select={setSelected} search={search} change={setSearch} matches={visible} links={connections} open={()=>setView('home')} dismiss={(a,b)=>addEdge(a,b,true)} disabled={disabled}/>:<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="min-w-0">
         <label htmlFor="nexus-search" className="sr-only">Search all memories</label>
         <input id="nexus-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search all memories…" className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-primary"/>

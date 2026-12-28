@@ -172,3 +172,11 @@ export function conceptLinks(active:MemoryItem, others:MemoryItem[]){
     return matches.size<2?[]:[{item,links:[...matches.values()]}]
   }).sort((a,b)=>b.links.length-a.links.length||b.item.updatedAt-a.item.updatedAt).slice(0,6)
 }
+
+export function graphKeys(item:MemoryItem){
+  const tokens=words([item.title,...item.topics,item.body.slice(0,700),item.pageSnapshot?.description].join(' '))
+  return [...new Set([...item.topics,...tokens.flatMap(t=>{
+    const group=concepts.get(t)
+    return group?['concept:'+group.values().next().value]:[]
+  })])]
+}

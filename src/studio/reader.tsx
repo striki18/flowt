@@ -666,7 +666,15 @@ export function Reader() {
               article={article}
               page={page}
               highlights={book.highlights || []}
-              onHighlights={(highlights) => save({ ...book, highlights })}
+              onHighlights={async highlights=>{
+                const updated={...book,highlights}
+                lock(true)
+                try{
+                  await set(book.id,updated)
+                  open(updated)
+                  books(old=>old.map(x=>x.id===book.id?updated:x))
+                }catch(e){fail(e)}finally{lock(false)}
+              }}
               source={text}
               title={book.title + " · Passage " + (page + 1)}
               disabled={disabled}
