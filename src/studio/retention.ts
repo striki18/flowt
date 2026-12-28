@@ -133,3 +133,30 @@ export function nextWordCheck(word:WordGoal,remembered:boolean,at:number):WordGo
   const passes=remembered?Math.min(5,word.passes+1):0
   return {...word,passes,due:at+[1,3,7,14,30,30][passes]*day}
 }
+
+// Only the first encounter with a buyer situation can be a fresh test.
+// A missing transcript, different rubric or an earlier coached encounter
+// cannot establish independent use.
+export function freshObservations(plan:ReviewPlan,sessions:Result[],now:number){
+  const seen=new Set<string>()
+  const observations:{id:string;title:string;date:number;value:number;quote:string}[]=[]
+  const baseline=plan.baseline
+  if(!plan.passes||baseline.config.track!=='flow'||baseline.config.mode!=='call')return observations
+  for(const row of [...sessions].sort((a,b)=>a.finishedAt-b.finishedAt)){
+    if(row.config.track!=='flow'||!row.config.scenarioId)continue
+    const key=JSON.stringify([row.config.itemId,row.config.scenarioId])
+    if(seen.has(key))continue
+    seen.add(key)
+    if(row.finishedAt<=plan.latest.finishedAt||row.finishedAt>now||!eligible(row,now)||
+      !distinctTask(baseline,row)||row.config.level!==baseline.config.level)continue
+    const skill=row.score.skills.find(s=>s.name===plan.skill.name&&evidenceSkill(row,s))
+    if(!skill)continue
+    const index=row.transcript.findIndex(t=>t.speaker==='user'&&skill.evidence?.some(e=>normalize(e).length>=3&&normalize(t.text).includes(normalize(e))))
+    if(index<0)continue
+    const before=row.transcript.slice(0,index).filter(t=>t.speaker==='coach').map(t=>normalize(t.text))
+    const correction=normalize(plan.skill.correction||'')
+    if(before.some(text=>text.includes('coach feedback')||(correction&&text.includes(correction))))continue
+    observations.push({id:row.id,date:row.finishedAt,title:row.config.title+' · '+row.config.subtitle,value:skill.value,quote:row.transcript[index].text})
+  }
+  return observations
+}

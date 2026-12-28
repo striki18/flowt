@@ -109,6 +109,17 @@ await reviewLink.click();
 await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
 await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();
 console.log('Evidence-backed review appears after assessment and preserves the original drill and difficulty');
+const baseline={...weakResult,id:'first-call',finishedAt:Date.now()-5000,config:{...weakResult.config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',itemId:'skeptic'}}
+const pass={...baseline,id:'passed-call',finishedAt:Date.now()-3000,score:{...baseline.score,skills:[{...baseline.score.skills[0],value:8}]}}
+workspace.sessions=[pass,baseline]
+await page.goto(origin+'/studio/track')
+const nextCase=page.getByRole('link',{name:'Try a new situation'})
+await nextCase.waitFor()
+const challenge=new URL(await nextCase.getAttribute('href'),origin)
+assert.equal(challenge.searchParams.get('level'),'beginner')
+assert.notEqual(challenge.searchParams.get('scenario'),'bad-quarter')
+assert(!challenge.searchParams.has('skill'))
+console.log('Unfamiliar challenge excludes past scenario and preserves difficulty')
 await page.goto(origin+'/studio/flow?mode=call&buyer=skeptic&scenario=bad-quarter&level=intermediate');
 await page.getByRole('heading',{name:'Ready to practise'}).waitFor();
 assert(await page.getByText('Difficulty: intermediate (comparable repeat)',{exact:true}).isVisible());

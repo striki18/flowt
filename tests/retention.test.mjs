@@ -7,7 +7,7 @@ const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('ba
 const comparison=asModule(transpile('../src/studio/comparison.ts'))
 const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
 const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
-const {usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const {freshObservations,usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
 const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
@@ -89,4 +89,16 @@ test('word transfer excludes coach cues, source exercise, early attempts and sub
  assert.equal(next.due,start+3*day)
  assert.equal(nextWordCheck(next,true,start+day).passes,1)
  assert.equal(nextWordCheck(next,false,start+day).due,start+2*day)
+})
+
+test('first-encounter checks exclude prior practice, coached responses and changed difficulty',()=>{
+ const repeat=attempt('repeat',start+1000,8)
+ const f=(id,n,scenarioId,extra={})=>attempt(id,start+n*day,8,{config:{scenarioId,...extra}})
+ const challenge=f('challenge',1,'new-buyer')
+ const assisted={...f('assisted',2,'assisted'),transcript:[{speaker:'coach',text:'Coach feedback: try a question'},transcript[1]]}
+ const list=[base,repeat,challenge,assisted,f('repeat-new',3,'new-buyer'),f('hard',4,'different',{level:'advanced'})]
+ const rows=freshObservations(plan(list),list,start+6*day)
+ assert.deepEqual(rows.map(o=>o.id),['challenge'])
+ assert.equal(rows[0].quote,transcript[1].text)
+ assert.deepEqual(freshObservations(plan([base]),list,start+6*day),[])
 })

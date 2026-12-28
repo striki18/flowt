@@ -61,3 +61,7 @@ fb2c6db verified against production with isolated mobile and desktop browser con
 ## Schedule vocabulary practice and distinguish later usage from supplied cues
 
 07528c9 confirmed live on retry. Vocabulary tracks self-rated practice separately from later transcript examples. Earlier turns, prompted phrases and the source exercise are excluded when known. Typecheck/build, 58 tests, voice recovery, vocabulary persistence, offline and link browser checks passed. Production Playwright runs now skip starting local servers.
+
+## Offer unfamiliar full-call challenges and show first-encounter evidence
+
+Production vocabulary and offline recovery checks passed after rollout. A new full-call case excludes scenarios present in loaded history, preserves difficulty and never includes the target skill in its URL. Review evidence excludes matching earlier coach prompts, different scoring conditions and repeats. 59 tests plus build and local Playwright challenge selection passed. Track remains conservative about long-term mastery.
