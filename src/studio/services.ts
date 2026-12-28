@@ -23,7 +23,7 @@ export function getGeminiKey() { try { return localStorage.getItem(geminiStorage
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
 async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(publishableKey ? { apikey:publishableKey } : {}) }
-  if (['start','reconnect','finish','transcribeNote'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
+  if (['companyResearch','start','reconnect','finish','transcribeNote'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
@@ -44,7 +44,9 @@ function removalKey(create=false){
     return generated
   } catch{return null}
 }
+export type CompanyResearch={suggestions?:string;method:'page'|'search';facts:{text:string;sources:{url:string;title:string}[]}[]}
 export const cloud = {
+  research:(company:string,position:string,url:string,signal:AbortSignal)=>call<CompanyResearch>({action:'companyResearch',company,position,url},{signal}),
   load: () => call<Connection>({action:'workspace'}),
   settings: (settings:Settings) => call({action:'settings',settings}),
   tools: (used:Workspace['used']) => call({action:'tools',used}),

@@ -29,6 +29,11 @@ await context.route('**/*',async route=>{
   }else data=req.postDataJSON();
   const fulfill=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}});
   if(data.action==='workspace')return fulfill({workspace,geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
+  if(data.action==='companyResearch'){
+    assert.equal(data.url,'https://linkedin.com/company/test-works')
+    assert(!JSON.stringify(data).includes('Reduced churn'))
+    return fulfill({method:'search',facts:[{text:'Test Works operates freight terminals.',sources:[{url:'https://example.com/',title:'Test Works'}]}]})
+  }
   if(data.action==='start'){starts++;brief=data.brief;config=data.config;return fulfill({id,token:'fake1',setup:{model:'test'}})}
   if(data.action==='reconnect'){reconnections++;assert.equal(data.id,id);assert(data.turns.some(t=>t.text.includes('first captured')));return fulfill({id,token:'fake2',setup:{model:'test'}})}
   if(data.action==='finish'){
@@ -195,13 +200,14 @@ await page.getByLabel('Company website or LinkedIn').fill('linkedin.com/company/
 await page.getByLabel('Company',{exact:true}).fill('Test Works')
 await page.getByLabel('Job description').fill('Lead a logistics and analytics team')
 await act('Continue')
+await page.getByText('Test Works operates freight terminals.').waitFor()
 await act('CEO')
 assert(await page.getByRole('button',{name:'Start interview'}).isDisabled())
 await page.getByRole('checkbox',{name:/Use my background/}).check()
 await act('Start interview')
 await page.getByText(/· In practice/).waitFor({timeout:15000})
 assert.equal(config.other,'CEO')
-assert(brief.includes('Reduced churn')&&brief.includes('Test Works')&&brief.includes('Operations Lead')&&brief.includes('https://linkedin.com/company/test-works')&&!JSON.stringify(config).includes('Reduced churn'))
+assert(brief.includes('Reduced churn')&&brief.includes('Test Works')&&brief.includes('Operations Lead')&&brief.includes('freight terminals')&&!JSON.stringify(config).includes('Reduced churn'))
 await act('End interview & score')
 await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
 assert.deepEqual(errors,[])

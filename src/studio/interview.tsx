@@ -1,8 +1,8 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {button,secondary,panel,h2,useStudio} from './layout'
 import {extractReading} from './reading'
-import type {SessionConfig} from './services'
+import {cloud,type CompanyResearch,type SessionConfig} from './services'
 
 const questions=['What role are you in or working towards?','What experience or projects have you worked on?','What did you study or train in?','What achievement are you proud of?']
 const roles=['HR','Hiring manager','CEO','Owner']
@@ -53,6 +53,26 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       return url.hostname.includes('.')&&!url.username&&!url.password&&!/\s/.test(site.trim())&&!site.trim().match(/^(?!https?:)[a-z]+:/i)
     }catch{return false}
   })()
+  const [research,setResearch]=useState<CompanyResearch>()
+  const [searching,searchingNow]=useState(false)
+  const [problem,report]=useState('')
+  const [skip,skipFacts]=useState(false)
+  const [attempt,retry]=useState(0)
+  useEffect(()=>{
+    if(step!==7||!geminiConfigured||!connected)return
+    const controller=new AbortController()
+    const timer=setTimeout(()=>controller.abort(),55000)
+    let current=true
+    searchingNow(true);report('');skipFacts(false);setResearch(undefined)
+    cloud.research(company.trim(),position.trim(),site.trim()?siteUrl:'',controller.signal)
+      .then(data=>{
+        if(!data?.facts?.length)throw Error('No sources found.')
+        if(current)setResearch(data)
+      }).catch(e=>{
+        if(current)report(controller.signal.aborted?'Research timed out.':e instanceof Error?e.message:'Research unavailable.')
+      }).finally(()=>{clearTimeout(timer);if(current)searchingNow(false)})
+    return ()=>{current=false;clearTimeout(timer);controller.abort()}
+  },[step,company,position,site,siteUrl,attempt,geminiConfigured,connected])
   const jobOK=!!position.trim()&&!!company.trim()&&job.trim().length>=20&&siteOK
   const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?jobOK:!!answers[step-1]?.trim()
   return <section className={panel} aria-label="Interview Preparation">
@@ -80,6 +100,18 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
 
     {step===7&&<>
       <h3 className="break-words font-medium">{position} · {company}</h3>
+      <div aria-live="polite" className="mt-4 space-y-2 break-words text-sm">
+        {searching&&!skip&&<p role="status">Researching {company}…</p>}
+        {problem&&!skip&&<p>{problem} <button className="min-h-11 font-medium text-primary underline" onClick={()=>retry(n=>n+1)}>Retry</button></p>}
+        {research&&!skip&&<>
+          <p className="font-medium">{research.method==='page'?'From the company link':'From public search'}</p>
+          {research.facts.map((fact,i)=><div key={i}><p>{fact.text}</p>
+            <div className="flex flex-wrap gap-x-3">{fact.sources.map((source,j)=><a key={j} className="max-w-full py-2 text-xs text-primary underline" target="_blank" rel="noopener noreferrer" href={source.url}>{source.title} ↗</a>)}</div>
+          </div>)}
+          {research.suggestions&&<iframe title="Search suggestions" className="h-24 w-full border-0" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={research.suggestions}/>}
+        </>}
+        {geminiConfigured&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={skip} onChange={e=>skipFacts(e.target.checked)}/>Use job details only</label>}
+      </div>
       <fieldset className="mt-5"><legend>Interviewer</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
       </fieldset>
@@ -89,10 +121,10 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
     {step>0&&<div className="mt-5 flex justify-between gap-2">
       <button className={secondary} onClick={()=>go(step===5&&!manual?0:step-1)}>Back</button>
       {step<7?<button className={button} disabled={!valid} onClick={next}>Continue</button>:
-      <button className={button} disabled={!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
+      <button className={button} disabled={(!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
         track:'flow',mode:'call',itemId:'interview',title:'Interview Preparation',subtitle:'Mock interview · '+role,other:role,
         scenarioId:'interview-'+roles.indexOf(role),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
-      },JSON.stringify({position,company,referenceUrl:site.trim()?siteUrl:undefined,job,profile}))}>Start interview</button>}
+      },JSON.stringify({position,company,companyFacts:skip?undefined:research?.facts.map(f=>f.text),job,profile}))}>Start interview</button>}
     </div>}
   </section>
 }

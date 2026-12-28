@@ -15,6 +15,7 @@ const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',oth
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
 const goodSkill={name:'Structure',value:8,evidence:['I walk each morning'],issue:'The opening is clear but lacks a second reason.',impact:'A second reason would support the point.',correction:'State one more reason before the conclusion.',nextDrill:'story-start-to-finish'}
 const goodResponse=(skills=[goodSkill])=>({feedback:'State the benefit more specifically.',exercise:'Try a clear closing line.',quote:'I walk each morning',repeated:[],alternatives:['I go for a brisk walk'],skills})
+let researchFixture
 let audioRow
 let requests=[], finalization, inserted, modelResponse, quota=false, sessionStatus='in_progress', storedConfig=config
 const row=()=>({id,workspace_id:w,config:storedConfig,finished_at:new Date().toISOString(),duration_ms:finalization?.p_duration_ms??0,status:sessionStatus,flowt_session_turns:finalization?.p_turns.map((x,ordinal)=>({speaker:x.speaker,text:x.text,start_ms:x.startMs,end_ms:x.endMs,ordinal}))||[],flowt_assessments:finalization?{...finalization.p_score,rubric_version:'flowt-v2',details:finalization.p_score,flowt_assessment_scores:finalization.p_score.skills.map(x=>({skill_label:x.name,score:x.value,evidence:x.evidence}))}:null,flowt_recordings:[]})
@@ -24,6 +25,7 @@ globalThis.fetch=async(input,init={})=>{
   requests.push({url,method,body,headers:init.headers})
   if(url.hostname==='generativelanguage.googleapis.com'){
     assert.equal(init.headers['x-goog-api-key'],geminiKey)
+    if(body.tools&&researchFixture)return reply({candidates:[researchFixture(body.tools[0])]})
     if(quota)return reply({error:'rate-limit'},429)
     if(url.pathname.endsWith('/auth_tokens'))return reply({name:'auth_tokens/test-ephemeral'})
     return reply({candidates:[{content:{parts:[{text:JSON.stringify(modelResponse)}]}}]})
@@ -224,8 +226,38 @@ test('interviewer roles use transient materials without persisting the profile',
     const res=await invoke({action:'start',config:cfg,accent:'uk',brief:'Private CV example'})
     assert.equal(res.status,200)
     const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+    assert(prompt.includes('responsibilities in job')&&prompt.includes('Calibrate technical depth')&&prompt.includes('companyFacts'))
     assert(prompt.includes(other)&&prompt.includes('Private CV example')&&prompt.includes('Never coach'))
     assert(!JSON.stringify(inserted).includes('Private CV example'))
     assert.equal((await invoke({action:'start',config:cfg,accent:'uk'})).status,400)
   }
+})
+
+test('public research strips tracking parameters and keeps candidate data out of lookups',async()=>{
+  reset()
+  const url='https://example.com/about'
+  const text='Example builds distribution software for regional freight companies.'
+  researchFixture=()=>({content:{parts:[{text}]},urlContextMetadata:{urlMetadata:[{retrievedUrl:url,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}})
+  const res=await invoke({action:'companyResearch',url:url+'?secret=abc#private',profile:'private CV',company:'Example',position:'Planner'})
+  assert.equal(res.status,200)
+  assert.equal((await res.json()).facts[0].sources[0].url,url)
+  assert.equal(geminiCalls().length,1)
+  assert.doesNotMatch(JSON.stringify(geminiCalls()[0].body),/secret|private CV/)
+})
+test('blocked LinkedIn falls back to cited public results only',async()=>{
+  reset()
+  const data={action:'companyResearch',company:'Example',position:'Planner',url:'https://www.linkedin.com/company/example'}
+  researchFixture=tool=>tool.url_context?{content:{parts:[{text:'UNKNOWN'}]}}:{groundingMetadata:{
+    groundingChunks:[{web:{uri:'https://example.com/company',title:'Company'}},{web:{uri:'javascript:alert(1)'}}],
+    groundingSupports:[{segment:{text:'Manufactures engines.'},groundingChunkIndices:[0]},{segment:{text:'Unsupported claim'},groundingChunkIndices:[1]}]}}
+  const response=await invoke(data)
+  const result=await response.json()
+  assert.equal(result.method,'search')
+  assert.equal(result.facts.length,1)
+  assert.equal(result.facts[0].text,'Manufactures engines.')
+  assert.equal(geminiCalls().length,2)
+  researchFixture=()=>({})
+  assert.equal((await invoke(data)).status,422)
+  assert.equal((await invoke({...data,url:'http://127.0.0.1/'})).status,400)
+  researchFixture=undefined
 })
