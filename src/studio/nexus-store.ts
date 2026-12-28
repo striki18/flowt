@@ -22,6 +22,18 @@ export function makeMemory(kind: MemoryKind, body: string, title = '', url?: str
   item.topics = topicsFor(item)
   return item
 }
+// Simple on-device reminder commands work without an AI service.
+// Example: "Remind me to review the article tomorrow at 10 PM".
+export function reminderFromText(input: string): { text: string; dueAt: number } | null {
+  const match = input.trim().match(/^remind me (?:to )?(.+?)\\s+(today|tomorrow)\\s+(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?[.!]?$/i)
+  if (!match) return null
+  const hour = Number(match[3]), minute = Number(match[4] || 0), suffix = match[5]?.toLowerCase()
+  if (minute > 59 || hour > (suffix ? 12 : 23) || hour < (suffix ? 1 : 0)) return null
+  const due = new Date()
+  if (match[2].toLowerCase() === 'tomorrow') due.setDate(due.getDate() + 1)
+  due.setHours(suffix ? hour % 12 + (suffix === 'pm' ? 12 : 0) : hour, minute, 0, 0)
+  return due.getTime() > Date.now() ? { text: match[1].trim(), dueAt: due.getTime() } : null
+}
 export function normalizeUrl(input: string): string | null {
   try {
     const url = new URL(input.trim())

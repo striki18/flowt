@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { cloud, getGeminiKey } from './services'
 import { Icon } from './layout'
-import { deleteMemory, deleteRecord, exportNexus, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, putRecord, related, topicsFor, uid, type MemoryEdge, type MemoryItem, type NexusData, type NexusReminder } from './nexus-store'
+import { deleteMemory, deleteRecord, exportNexus, loadNexus, makeMemory, mergeImport, migrateLegacy, normalizeUrl, openNexus, parseBookmarkHtml, parseImport, putRecord, related, reminderFromText, topicsFor, uid, type MemoryEdge, type MemoryItem, type NexusData, type NexusReminder } from './nexus-store'
 
 type View = 'home' | 'notes' | 'links' | 'bookmarks' | 'graph' | 'reminders'
 const empty: NexusData = { items: [], edges: [], reminders: [] }
@@ -87,6 +87,14 @@ export function NotesPage() {
   function addText(input: string) {
     const clean = input.trim()
     if (!clean) return
+    const instruction = reminderFromText(clean)
+    if (instruction) {
+      const reminder: NexusReminder = { id: uid(), itemId: selected || undefined, text: instruction.text, dueAt: instruction.dueAt, done: false, notified: false }
+      setData(old => ({ ...old, reminders: [...old.reminders, reminder].sort((a,b)=>a.dueAt-b.dueAt) }))
+      enqueue(async () => { if (db.current) await putRecord(db.current, 'reminders', reminder) })
+      setCapture(''); setStatus('Reminder scheduled on this device.'); setView('reminders')
+      return
+    }
     const url = normalizeUrl(clean)
     const item = url ? makeMemory('link', '', '', url) : makeMemory('note', clean)
     saveItem(item); setSelected(item.id); setView('home'); setCapture(''); setStatus('Saved on this device.')
