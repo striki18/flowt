@@ -8,7 +8,7 @@ const source = await fs.readFile(new URL('../src/studio/nexus-store.ts', import.
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { makeMemory, normalizeUrl, topicsFor, related, reminderFromText, parseImport, exportNexus } =
+const { makeMemory, normalizeUrl, topicsFor, related, parseImport, exportNexus } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
 
 test('recognizes safe link schemes and rejects executable URLs', () => {
@@ -25,18 +25,9 @@ test('indexes contents and associates related memories without external AI', () 
   assert.deepEqual(related(one, [two, three]).map(r => r.item.id), [two.id])
 })
 
-test('detects an offline tomorrow reminder with 12-hour time', () => {
-  const reminder = reminderFromText('Remind me to review the pricing article tomorrow at 10 PM')
-  assert.ok(reminder)
-  assert.equal(reminder.text, 'review the pricing article')
-  assert.equal(new Date(reminder.dueAt).getHours(), 22)
-  assert.ok(reminder.dueAt > Date.now())
-  assert.equal(reminderFromText('Remind me to do something yesterday at 10 PM'), null)
-})
-
 test('round trips a Nexus backup and rejects corrupted backups', () => {
   const item = makeMemory('note', 'Keep this safe', 'Remember')
-  const source = { items: [item], edges: [], reminders: [] }
+  const source = { items: [item], edges: [] }
   const restored = parseImport(exportNexus(source))
   assert.equal(restored.items[0].id, item.id)
   assert.equal(restored.items[0].body, 'Keep this safe')

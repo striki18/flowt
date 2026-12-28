@@ -2,10 +2,9 @@
 export type MemoryKind = 'note' | 'link' | 'bookmark'
 export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[] }
 export type MemoryEdge = { id: string; a: string; b: string; manual: boolean }
-export type NexusReminder = { id: string; itemId?: string; text: string; dueAt: number; done: boolean; notified: boolean }
-export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[]; reminders: NexusReminder[] }
+export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
-const STORE_ITEMS = 'items', STORE_EDGES = 'edges', STORE_REMINDERS = 'reminders', STORE_META = 'meta'
+const STORE_ITEMS = 'items', STORE_EDGES = 'edges', STORE_META = 'meta'
 const STOP = new Set('about above after again against along also another because before below between could different every first from have into just like more most much only other over same some than that their them there these they this those through under using very what when where which while with would your http https www com page article notes note'.split(' '))
 const now = () => Date.now()
 export const uid = () => crypto.randomUUID()
@@ -21,18 +20,6 @@ export function makeMemory(kind: MemoryKind, body: string, title = '', url?: str
   const item = { id: uid(), kind, title: derived, body: clean, ...(url ? { url } : {}), createdAt: now(), updatedAt: now(), topics: [] as string[] }
   item.topics = topicsFor(item)
   return item
-}
-// Simple on-device reminder commands work without an AI service.
-// Example: "Remind me to review the article tomorrow at 10 PM".
-export function reminderFromText(input: string): { text: string; dueAt: number } | null {
-  const match = input.trim().match(/^remind me (?:to )?(.+?)\\s+(today|tomorrow)\\s+(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?[.!]?$/i)
-  if (!match) return null
-  const hour = Number(match[3]), minute = Number(match[4] || 0), suffix = match[5]?.toLowerCase()
-  if (minute > 59 || hour > (suffix ? 12 : 23) || hour < (suffix ? 1 : 0)) return null
-  const due = new Date()
-  if (match[2].toLowerCase() === 'tomorrow') due.setDate(due.getDate() + 1)
-  due.setHours(suffix ? hour % 12 + (suffix === 'pm' ? 12 : 0) : hour, minute, 0, 0)
-  return due.getTime() > Date.now() ? { text: match[1].trim(), dueAt: due.getTime() } : null
 }
 export function normalizeUrl(input: string): string | null {
   try {
@@ -55,7 +42,7 @@ export function openNexus(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, 1)
     req.onupgradeneeded = () => {
       const db = req.result
-      for (const name of [STORE_ITEMS, STORE_EDGES, STORE_REMINDERS, STORE_META]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
+      for (const name of [STORE_ITEMS, STORE_EDGES, STORE_META]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
     }
     req.onerror = () => reject(req.error || new Error('Unable to open Nexus'))
     req.onsuccess = () => resolve(req.result)
@@ -89,25 +76,23 @@ export async function migrateLegacy(db: IDBDatabase): Promise<void> {
   // Keep old localStorage data as a second, untouched recovery copy.
 }
 export async function loadNexus(db: IDBDatabase): Promise<NexusData> {
-  const tx = db.transaction([STORE_ITEMS, STORE_EDGES, STORE_REMINDERS], 'readonly')
-  const [items, edges, reminders] = await Promise.all([
+  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readonly')
+  const [items, edges] = await Promise.all([
     request(tx.objectStore(STORE_ITEMS).getAll()) as Promise<MemoryItem[]>,
     request(tx.objectStore(STORE_EDGES).getAll()) as Promise<MemoryEdge[]>,
-    request(tx.objectStore(STORE_REMINDERS).getAll()) as Promise<NexusReminder[]>,
   ])
-  return { items: items.sort((a,b) => b.updatedAt-a.updatedAt), edges, reminders: reminders.sort((a,b)=>a.dueAt-b.dueAt) }
+  return { items: items.sort((a,b) => b.updatedAt-a.updatedAt), edges }
 }
-export async function putRecord(db: IDBDatabase, store: 'items'|'edges'|'reminders', record: MemoryItem | MemoryEdge | NexusReminder) {
+export async function putRecord(db: IDBDatabase, store: 'items'|'edges', record: MemoryItem | MemoryEdge) {
   const tx = db.transaction(store, 'readwrite'); const done = transactionDone(tx); tx.objectStore(store).put(record); await done
 }
-export async function deleteRecord(db: IDBDatabase, store: 'items'|'edges'|'reminders', id: string) {
+export async function deleteRecord(db: IDBDatabase, store: 'items'|'edges', id: string) {
   const tx = db.transaction(store, 'readwrite'); const done = transactionDone(tx); tx.objectStore(store).delete(id); await done
 }
 export async function deleteMemory(db: IDBDatabase, id: string, data: NexusData) {
-  const tx = db.transaction([STORE_ITEMS, STORE_EDGES, STORE_REMINDERS], 'readwrite'); const done = transactionDone(tx)
+  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite'); const done = transactionDone(tx)
   tx.objectStore(STORE_ITEMS).delete(id)
   for (const edge of data.edges.filter(e => e.a === id || e.b === id)) tx.objectStore(STORE_EDGES).delete(edge.id)
-  for (const reminder of data.reminders.filter(r => r.itemId === id)) tx.objectStore(STORE_REMINDERS).delete(reminder.id)
   await done
 }
 export function parseBookmarkHtml(html: string): MemoryItem[] {
@@ -128,7 +113,7 @@ export function parseImport(json: string): NexusData {
   const obj: unknown = JSON.parse(json)
   if (!obj || typeof obj !== 'object') throw new Error('Invalid backup file')
   const value = obj as Record<string, unknown>
-  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges) || !Array.isArray(value.reminders)) throw new Error('This is not a Nexus backup')
+  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Nexus backup')
   const items: MemoryItem[] = value.items.filter((x: unknown) => {
     if (!x || typeof x !== 'object') return false
     const i = x as Partial<MemoryItem>
@@ -139,16 +124,11 @@ export function parseImport(json: string): NexusData {
     const e = x as Partial<MemoryEdge> | null
     return !!e && typeof e.id === 'string' && typeof e.a === 'string' && typeof e.b === 'string' && ids.has(e.a) && ids.has(e.b) && e.a !== e.b
   }).slice(0, 30000)
-  const reminders: NexusReminder[] = value.reminders.filter((x: unknown) => {
-    const r = x as Partial<NexusReminder> | null
-    return !!r && typeof r.id === 'string' && typeof r.text === 'string' && typeof r.dueAt === 'number' && typeof r.done === 'boolean' && (!r.itemId || ids.has(r.itemId))
-  }).slice(0, 10000).map((r: NexusReminder)=>({ ...r, notified: !!r.notified }))
-  return { items, edges, reminders }
+  return { items, edges }
 }
 export async function mergeImport(db: IDBDatabase, imported: NexusData) {
-  const tx = db.transaction([STORE_ITEMS, STORE_EDGES, STORE_REMINDERS], 'readwrite'); const done = transactionDone(tx)
+  const tx = db.transaction([STORE_ITEMS, STORE_EDGES], 'readwrite'); const done = transactionDone(tx)
   for (const item of imported.items) tx.objectStore(STORE_ITEMS).put(item)
   for (const edge of imported.edges) tx.objectStore(STORE_EDGES).put(edge)
-  for (const reminder of imported.reminders) tx.objectStore(STORE_REMINDERS).put(reminder)
   await done
 }
