@@ -2,7 +2,8 @@
 export async function extractReading(file:File) {
   if(file.size>20*1024*1024)throw new Error('Choose a file under 20 MB.')
   let body=''
-  if(/\.(txt|md)$/i.test(file.name))body=(await file.text()).trim()
+  if(/\.epub$/i.test(file.name))body=await (await import('./epub')).epub(file)
+  else if(/\.(txt|md)$/i.test(file.name))body=(await file.text()).trim()
   else if(/\.pdf$/i.test(file.name)){
     const pdf=await import('pdfjs-dist')
     pdf.GlobalWorkerOptions.workerSrc=new URL('pdfjs-dist/build/pdf.worker.min.mjs',import.meta.url).href
@@ -22,6 +23,6 @@ export async function extractReading(file:File) {
     }finally{await task.destroy()}
   }else throw new Error('Choose a PDF, TXT or Markdown file.')
   if(!body)throw new Error('No readable text found. Scanned pages need a text version.')
-  if(body.length>750000)throw new Error('Choose a shorter excerpt under 750,000 characters.')
+  if(body.length>3000000)throw new Error('Choose a shorter excerpt under 3 million characters.')
   return body
 }

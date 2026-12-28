@@ -3,11 +3,12 @@ const {spawn}=require('child_process')
 const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5178'
 const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5178'])
 ;(async()=>{
+if(server)for(let i=0;i<50;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await new Promise(resolve=>setTimeout(resolve,100))}
 const browser=await chromium.launch()
 try{
 const page=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'})
 await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
-for(const route of ['train','flow','track','notes','tools','settings']){
+for(const route of ['train','flow','read','track','notes','tools','settings']){
 await page.goto(origin+'/studio/'+route)
 await page.locator('main h1').first().waitFor()
 await page.evaluate(()=>document.fonts.ready)

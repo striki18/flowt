@@ -1,3 +1,4 @@
+import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
 import { PracticeArchive } from './solo'
@@ -160,6 +161,7 @@ export function TrackPage() {
   ]
   return <>
     <PageTitle label="Progress" title="Track" description="See what you’ve practised, where you’re improving, and what to do next. Only real, evidence-backed assessments contribute to your scores." />
+    <ReadingLog/>
     <div className="space-y-5">
       <section className={panel+" next-practice"}>
         <p className={eyebrow}>Recommended next practice</p>

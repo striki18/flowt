@@ -1,3 +1,4 @@
+import {Reader} from '../studio/reader'
 import { createBrowserRouter, type RouteObject, Link, Navigate, RouterProvider } from 'react-router'
 import Marketing from '../App'
 import { StudioLayout } from '../studio/layout'
@@ -39,6 +40,7 @@ const routes: RouteObject[] = [
     { path: 'train', element: <PracticePage key="train" track="train" /> },
     { path: 'notes', Component: NotesPage },
     { path: 'flow', element: <PracticePage key="flow" track="flow" /> },
+    { path: 'read', Component: Reader },
     { path: 'tools', Component: ToolsPage },
     { path: 'track', Component: TrackPage },
     { path: 'settings', Component: SettingsPage },

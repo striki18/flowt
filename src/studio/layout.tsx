@@ -10,6 +10,7 @@ export const h2 = 'font-display text-lg font-semibold tracking-tight'
 export const eyebrow = 'text-xs font-semibold uppercase tracking-[0.16em] text-muted'
 
 const paths = {
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   audio: 'M2 10v4 M6 6v12 M10 3v18 M14 8v8 M18 5v14 M22 10v4',
   mic: 'M12 19v3 M19 10v2a7 7 0 0 1-14 0v-2 M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',
   phone: 'M22 17v3a2 2 0 0 1-2 2A19 19 0 0 1 2 4a2 2 0 0 1 2-2h3l2 6-2.3 2.3a15 15 0 0 0 7 7L16 15l6 2Z M15 2a9 9 0 0 1 7 7 M15 6a5 5 0 0 1 3 3',
@@ -26,7 +27,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: num
 }
 
 const navigation = [
-  ['train', 'Train', 'mic'], ['flow', 'Flow', 'phone'], ['tools', 'Tools', 'grid'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
+  ['train', 'Train', 'mic'], ['flow', 'Flow', 'phone'], ['read', 'Read', 'book'], ['tools', 'Tools', 'grid'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
 ] as const
 
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -126,17 +127,17 @@ export function StudioLayout() {
             <Link to="/studio/notes" aria-current={pathname === '/studio/notes' ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-full px-3 font-medium ${pathname === '/studio/notes' ? 'bg-foreground text-background' : 'text-muted'}`}>Notes</Link>
           </nav>
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
-            {navigation.map(([id, label]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{label}</NavLink>)}
+            {navigation.map(([id, label]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{label}</NavLink>)}
           </nav>
         </div>
       </header>
       <main className="studio-main mx-auto w-full min-w-0 max-w-5xl flex-1 px-3.5 py-4 sm:px-5 sm:py-8">
-        {error && pathname!=='/studio/notes' && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
+        {error && pathname!=='/studio/notes' && pathname!=='/studio/read' && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
         {connected && <Reminder />}
         <Outlet />
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Open Train or Flow and practise.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
-      <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Train, Flow or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
       </nav>
     </div>

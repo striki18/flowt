@@ -13,6 +13,8 @@
     "test:browser": "npm run build && node tests/browser-voice-smoke.cjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
+    "idb-keyval": "^6.3.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
