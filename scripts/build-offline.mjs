@@ -8,7 +8,7 @@ async function walk(dir) {
   return nested.flat()
 }
 const files = (await walk('')).filter(p => p === 'flowt-mic.js' || p === 'index.html' || p.startsWith('assets/') || p === 'manifest.webmanifest' || p === 'flowt-icon.svg').sort()
-const hash = createHash('sha256').update('root-shell-v2')
+const hash = createHash('sha256').update('root-shell-v3')
 for (const file of files) hash.update(file).update(await readFile(join(root,file)))
 const cache = 'flowt-shell-' + hash.digest('hex').slice(0,16)
 const urls = files.map(p => p === 'index.html' ? '/' : '/' + p.replaceAll('\\','/'))
@@ -16,7 +16,7 @@ await writeFile(join(root,'sw.js'), `
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(urls)};
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('flowt-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
@@ -26,7 +26,13 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match('/', { ignoreVary: true })).then(response => response || fetch(request)));
+    event.respondWith((async () => {
+      try {
+        const online = await fetch(request, {cache:'no-store', signal:AbortSignal.timeout(5000)});
+        if (online.ok && online.headers.get('content-type')?.includes('text/html')) return online;
+      } catch {}
+      return await caches.match('/', {cacheName:CACHE, ignoreVary:true}) || fetch(request);
+    })());
   } else if (FILES.includes(url.pathname) && !url.search) {
     event.respondWith(caches.open(CACHE).then(cache => cache.match(request, { ignoreVary: true })).then(response => response || fetch(request)));
   }

@@ -3,3 +3,8 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: microphone=(self), camera=(), geolocation=()
   X-Frame-Options: DENY
+
+/sw.js
+  Cache-Control: no-cache
+/studio/*
+  Cache-Control: no-cache
