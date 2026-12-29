@@ -29,7 +29,7 @@ globalThis.fetch=async(input,init={})=>{
     if(body.tools&&researchFixture)return reply({candidates:[researchFixture(body.tools[0])]})
     if(quota)return reply({error:'rate-limit'},429)
     if(url.pathname.endsWith('/auth_tokens'))return reply({name:'auth_tokens/test-ephemeral'})
-    return reply({candidates:[{content:{parts:[{text:JSON.stringify(modelResponse)}]}}]})
+    return reply({candidates:[{content:{parts:[{text:JSON.stringify(typeof modelResponse==="function"?modelResponse(body):modelResponse)}]}}]})
   }
   assert.equal(url.hostname,'database.invalid')
   assert.equal(init.headers.apikey,'test-only-db-key')
@@ -389,7 +389,7 @@ test('all three presentation modes retain the entire source at start, storage, r
   const {result}=await (await finish(turns,900)).json()
   assert.equal(result.config.context,c.context)
   const calls=geminiCalls()
-  assert.equal(calls.length,3)
+  assert.equal(calls.length,4) // Start, reconnect, assessment and one missing-skill audit
   for(const request of calls){
    const text=request.body.bidiGenerateContentSetup?.systemInstruction.parts[0].text??request.body.contents[0].parts[0].text
    for(const page of pages)assert.ok(text.includes(page),style)
@@ -433,4 +433,37 @@ test('Rehearse pressure changes the exchange and checks the outcome without inve
    assert.match(prompt,/Never invent agreement/)
    assert.match(prompt,/Effectiveness/)
  }
+})
+
+test('audio audit repairs learner captions, verifies fillers and retries missing skills once',async()=>{
+  reset()
+  storedConfig={...config,itemId:'state-point-first'}
+  const turns=[{speaker:'coach',text:'I haven’t imported'}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.'}]
+  let calls=0
+  modelResponse=()=>++calls===1?{
+    ...goodResponse([goodSkill,{...goodSkill,name:'Control',issue:'Required repetition due to missed audio cues.'}]),
+    captionRepairs:[0,1].map(turn=>({turn,original:'I haven’t imported',heard:'I have an important meeting'})),
+    fillerEvents:[{second:2,word:'um',anchor:'I walk each morning'},{second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
+  }:{skills:[{...goodSkill,name:'Pauses'},{...goodSkill,value:2},{...goodSkill,name:'Discovery'}]}
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'finish',id,turns,duration:20,removalKey:crypto.randomUUID(),recordedAt:Date.now()-10000}))
+  form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
+  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
+  const {result}=await res.json()
+  assert.equal(calls,2)
+  assert.equal(result.transcript[0].text,turns[0].text)
+  assert.match(result.transcript[1].text,/important meeting/)
+  assert.equal(result.score.analytics.fillers,1)
+  assert.deepEqual(result.score.skills.map(s=>[s.name,s.value]),[['Structure',8],['Pauses',8]])
+  assert.ok(result.score.notAssessed.includes('Vocal variety'))
+  assert.ok(!result.score.notAssessed.includes('Discovery'))
+})
+test('quota on the audit preserves initial scores and identifies missing audio',async()=>{
+  reset()
+  modelResponse=()=>{quota=true;return goodResponse()}
+  const {result}=await (await finish([{speaker:'user',text:validTurn.text+' Umm, uhhh, I need to clear my mind before I start work.'}])).json()
+  assert.equal(result.score.analytics.fillers,2)
+  assert.equal(result.score.skills[0].value,8)
+  assert.ok(result.score.coverage.needsRecording.includes('Pauses'))
+  assert.equal(geminiCalls().length,2)
 })

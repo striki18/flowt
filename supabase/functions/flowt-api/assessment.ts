@@ -1,3 +1,31 @@
+// Only replace a single unambiguous caption fragment in a learner turn.
+// Never let a model rewrite the coach, alter timing or expand the session limit.
+export function repairCaptions(turns:Record<string,unknown>[],repairs:unknown){
+  if(!Array.isArray(repairs))return 0
+  let total=turns.reduce((n,t)=>n+String(t.text).length,0),count=0
+  const used=new Set<number>()
+  for(const item of repairs.slice(0,25)){
+    const {turn,original,heard}=item||{}
+    if(!Number.isInteger(turn)||turns[turn]?.speaker!=='user'||used.has(turn))continue
+    const text=String(turns[turn].text)
+    if(![original,heard].every(v=>typeof v==='string'&&v.trim().length>=3&&v.length<=140&&!/[\r\n]/.test(v)&&v.trim().split(/\s+/).length<=12))continue
+    if(original===heard||text.split(original).length!==2||heard.length>original.length*2+4)continue
+    const next=text.replace(original,()=>heard.trim())
+    if(next.length>12000||total+next.length-text.length>100000)continue
+    used.add(turn)
+    total+=next.length-text.length
+    turns[turn].text=next
+    count++
+  }
+  return count
+}
+export function isClarification(text:string){
+  return /^(?:(?:ok(?:ay)?|sorry|please)[, ]+)*(?:(?:can|could|would) you )?(?:please )?(?:repeat(?: that| the question)?|say that again|what was that|i didn.t catch that)[?.! ]*$/i.test(text.trim())
+}
+export function isRepairPenalty(text:string){
+  return /(?:missed audio cues?|(?:asked|asking|requested|requesting|required|needing|needed) (?:\w+ ){0,4}(?:repeat|repetition|clarification)|(?:recognition|transcription|caption) error|technical (?:issue|interruption)|audio (?:glitch|dropout))/i.test(text)
+}
+
 export function communication(audio:boolean, words:number) {
   if(words<12)return []
   return ['Clarity','Vocabulary',...(words>=20?['Control']:[]),

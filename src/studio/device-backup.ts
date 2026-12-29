@@ -66,6 +66,7 @@ const session = z.object({
     goals:z.object({label:str,status:z.enum(["achieved","developing","unobserved"]),quote:optional,note:optional}).array().optional(),
     breakdown:z.object({task:strings,exercise:num,communication:num.nullable(),weight:num}).optional(),
     skills: skill.array(),
+    coverage:z.object({needsRecording:strings,events:z.object({word:str,second:num}).array().optional(),repaired:num.optional()}).optional(),
     notAssessed: strings.optional(),
     criteria: optional,
     feedback: str,
