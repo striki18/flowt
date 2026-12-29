@@ -17,7 +17,7 @@ const rules:Rule[]=[
   {ids:['upgrade-plain-words','word-of-the-day','better-verbs','describe-without-repeating','colourful-adjectives','natural-phrasing'],focus:['awareness','empathy'],cue:'On a retry, name a listener and ask for a version that fits that relationship. Preserve the vocabulary target and intended meaning.'},
   {ids:['thinking-out-loud','explain-simply','adapt-to-listener','organize-thoughts','be-precise'],focus:['awareness','confidence'],cue:'Indicate one specific detail a novice could misunderstand. Let the learner clarify it in plain words without abandoning the claim.'},
   {ids:['story-start-to-finish','story-arc','story-in-a-minute','story-with-a-point','toast-and-thanks'],focus:['empathy','awareness'],cue:'Ask for one concrete detail that shows how someone was affected. Avoid guessing what the person felt.'},
-  {ids:['one-minute-talk','hook-practice','persuade-me','support-opinion'],focus:['influence','confidence'],cue:'Give the audience one credible reservation. Invite a reason that matters to them and an honest limitation.'},
+  {ids:['presentation','one-minute-talk','hook-practice','persuade-me','support-opinion'],focus:['influence','confidence'],cue:'Give the audience one credible reservation. Invite a reason that matters to them and an honest limitation.'},
   {ids:['steer-the-conversation','handle-the-derail'],focus:['assertiveness','awareness'],cue:'Raise a relevant side issue. Allow the learner to acknowledge it and return to the original decision.'},
   {ids:['show-your-thinking','explain-what-you-thought','answer-directly','state-point-first'],focus:['confidence','composure'],cue:'Question one assumption after the answer. Let them distinguish what they know from what they would verify.'},
   {ids:['negotiation-preparation','negotiation-anchor','negotiation-boundaries','negotiation-alternatives','negotiation-pressure'],focus:['assertiveness','composure'],cue:'Use the existing price or scope constraint to test a boundary. For preparation only, ask how the learner would respond. Respect a clear refusal.'},
@@ -50,4 +50,26 @@ export function coachingFor(c:Situation,phase:'live'|'assessment'){
       :'Keep the first attempt supportive. Use the cue only on a retry or a required counterpart turn.'
   return boundary+' Private practice direction. Keep the original task, role, timing, facts and feedback rules. Never read these directions aloud. '+difficulty+' '+rule.cue+
     ' Encourage one applicable action: '+focus+' Do not add a question to a timed or fixed-text performance. Stay in character where coaching is prohibited.'
+}
+
+export const behaviourNames=Object.keys(behaviours)
+export const behaviourDirections=Object.entries(behaviours).map(([id,action])=>id+' = '+action).join(' ')
+export function checkBehaviours(raw:unknown,turns:{speaker:string;text:string}[]){
+  const clean=(s:string)=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
+  return behaviourNames.map(id=>{
+    const missing={id,status:'unobserved' as const}
+    if(!Array.isArray(raw))return missing
+    const matches=raw.filter(x=>x?.id===id)
+    const x=matches[0]
+    if(matches.length!==1|| !['achieved','developing'].includes(x.status)||
+       typeof x.quote!=='string'||clean(x.quote).length<3||x.quote.length>240||
+       typeof x.note!=='string'||!x.note.trim()||x.note.length>200)return missing
+    const index=x.turn
+    if(!Number.isInteger(index)||turns[index]?.speaker!=='user'||!clean(turns[index].text).includes(clean(x.quote)))return missing
+    if(['empathy','awareness','composure'].includes(id)){
+      const cue=turns.slice(0,index).reverse().find(t=>t.speaker==='coach')
+      if(!cue||typeof x.cue!=='string'||clean(x.cue).length<3||!clean(cue.text).includes(clean(x.cue)))return missing
+    }
+    return {id,status:x.status as 'achieved'|'developing',quote:x.quote as string,note:x.note as string,turn:index as number}
+  })
 }

@@ -13,6 +13,8 @@ export const categories = [
 type Category = typeof categories[number]['id']
 const drill = (category: Category, id: string, name: string, tagline: string, prompt: string) => ({ category, id, name, tagline, prompt })
 
+// Standalone Train scenario. Public speaking drills remain in Flow.
+export const presentationDrill=drill('publicspeaking','presentation','Presentation','Present an idea and take questions.','Pitch a change that would improve everyday life for your audience.')
 export const drills = [
   drill('control', 'benchmark-speaking', 'Speaking benchmark', 'Repeat the same two-minute task weekly.', 'Speak for up to two minutes about a habit worth keeping. State your point, give two reasons, include one real example, and finish with a concise conclusion.'),
   drill('articulation', 'tongue-twisters', 'Tongue twisters', 'Tricky sounds, said cleanly.', 'Say “Red lorry, yellow lorry” clearly three times, then try it faster.'),
@@ -83,6 +85,11 @@ export const drills = [
 // an exact-level review still repeats the same task and visible constraints.
 export type TrainDifficulty = 'beginner' | 'intermediate' | 'advanced'
 const trainLevelChallenges: Record<string, [string, string, string]> = {
+  presentation:[
+    'Speak to a friendly group for about a minute. Open with a hook, give one example, close with a request and take one question.',
+    'Give your team a 90-second proposal. Support it with evidence, acknowledge a trade-off and answer a sceptical question.',
+    'Pitch a decision to a panel in two minutes. Tell a brief story, justify your recommendation and answer two objections before restating the ask.'
+  ],
   'tongue-twisters': ["Start slowly and separate R from L.","Accelerate each repetition without blending sounds.","Return to a conversational pace and keep the contrast in a new sentence."],
   'crisp-consonants': ["Release the final consonant of each word.","Keep each stop distinct at conversational speed.","Use the phrase in a natural anecdote without exaggeration."],
   'pace-control': ["Leave a beat between complete thoughts.","Speed through routine details and slow down on the key moment.","Use changes of tempo to signal a surprise without sacrificing clarity."],

@@ -33,7 +33,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
   const {update,workspace}=useStudio()
   const kind=title.startsWith("Remix")?"remix":"solo"
   const level=taskLevel(workspace.sessions,kind,title)
-  const constraint=level==='beginner'?'':kind==='remix'
+  const constraint=title.startsWith("Replay · ")||level==='beginner'?'':kind==='remix'
     ?level==='intermediate'?'Use a change of pace to highlight what matters to your listener.':'Keep the same meaning even when the listener disagrees.'
     :level==='intermediate'?'Slow down on the key point and make one clear request.':'Respond to a sceptical listener in one sentence. Hold your position without dismissing their concern.'
 
@@ -108,7 +108,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
     <summary className="cursor-pointer font-medium">{label}</summary>
     <p className="mt-3 text-sm font-medium">{title}</p>
     <p className="my-2 text-sm">{prompt}</p>
-    {constraint&&<p className="text-sm">{constraint}</p>}<Goals id={kind} level={level} round={kind==="remix"?title.split(" · ")[1]:undefined}/>
+    {constraint&&<p className="text-sm">{constraint}</p>}{!title.startsWith("Replay · ")&&<Goals id={kind} level={level} round={kind==="remix"?title.split(" · ")[1]:undefined}/> }
     <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
       {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}

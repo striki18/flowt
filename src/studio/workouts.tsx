@@ -1,3 +1,4 @@
+import {retryMoment} from './transfer'
 import {Goals,nextPractice} from './learning'
 import {scope} from './account-session'
 import {recommend} from './recommend'
@@ -59,17 +60,15 @@ function evidenceIndex(result:Result,skill:Result['score']['skills'][number]){
 export function Replay({result}:{result:Result}){
   const [retry,setRetry]=useState(false)
   if(!validScoredAttempt(result))return null
-  const skill=[...result.score.skills].filter(s=>s.value<7&&s.correction&&evidenceIndex(result,s)>=0).sort((a,b)=>a.value-b.value)[0]
-  if(!skill)return null
-  const index=evidenceIndex(result,skill)
-  const prompt=result.transcript.slice(0,index).reverse().find(t=>t.speaker==='coach')?.text||result.config.prompts[0]
-  if(!prompt)return null
+  const moment=retryMoment(result)
+  if(!moment)return null
+  const {index,prompt,name,correction}=moment
   return <details className="mt-4 rounded-xl border border-border p-3 text-sm">
     <summary className="cursor-pointer font-medium">Replay · Retry this moment</summary>
     <p className="mt-3 font-medium">{prompt}</p>
     <blockquote className="my-3 border-l-2 border-primary pl-3">“{result.transcript[index].text}”</blockquote>
-    <p>{skill.issue||skill.name} · {skill.correction}</p>
-    <SoloPractice label="Record a revised answer" prompt={prompt} title={'Replay · '+skill.name} onSaved={()=>setRetry(true)}/>
+    <p>{name} · {correction}</p>
+    <SoloPractice label="Record a revised answer" prompt={moment.practice} title={'Replay · '+name} onSaved={()=>setRetry(true)}/>
     {retry&&<p className="mt-2">Compare the recording with your original words above. What changed? A retry does not replace your assessment.</p>}
   </details>
 }

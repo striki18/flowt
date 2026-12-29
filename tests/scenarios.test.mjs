@@ -94,3 +94,31 @@ test('every drill, sales mode and practice task has a short worked example',asyn
  }
  assert.equal(new Set(examples.slice(-6)).size,6)
 })
+
+test('every progressive lesson changes its model twice',async()=>{
+ const {drills,presentationDrill,trainLevelChallenge}=await load('../src/studio/catalog.ts')
+ const {lessonFor}=await load('../src/studio/lessons.ts')
+ const {goalsFor}=await load('../supabase/functions/flowt-api/goals.ts')
+ const ids=drills.filter(d=>d.id!=='benchmark-speaking').map(d=>d.id).concat(presentationDrill.id,'custom-conversation','interview','solo','remix','opener','call','objection','Make the case','Compress it','Drop the jargon','Win trust','Recover','Tell a story')
+ const levels=['beginner','intermediate','advanced']
+ for(const id of ids)assert.equal(new Set(levels.map(level=>lessonFor(id,undefined,undefined,level)[2])).size,3,id)
+ for(const level of levels){
+   assert.equal(goalsFor('presentation',level).length,3)
+   assert.ok(trainLevelChallenge('presentation',level))
+ }
+})
+test('a failed exchange can be retried despite high scores, and transfers only on supported evidence',async()=>{
+ const {transferFor,retryMoment,transferCue}=await load('../src/studio/transfer.ts')
+ const b={id:'assertiveness',turn:3,status:'developing',quote:'I agree',note:'Hold your limit.'}
+ const row={finishedAt:1,config:{itemId:'negotiation-concessions',title:'Trade concessions'},transcript:[{speaker:'coach',text:'Ready?'},{speaker:'user',text:'I agree'},{speaker:'coach',text:'Drop the price?'},{speaker:'user',text:'I agree'}],score:{skills:[{name:'Clarity',value:9}],behaviours:[b]}}
+ assert.equal(retryMoment(row).prompt,'Drop the price?')
+ const target=transferFor([row])
+ assert.equal(target.id,'business-disagree')
+ assert.match(transferCue(target.id,target.key),/limit/)
+ const pass={...row,finishedAt:2,config:{...row.config,itemId:target.id},score:{...row.score,behaviours:[{...b,status:'achieved'}]}}
+ assert.equal(transferFor([row,pass]),undefined)
+ assert.ok(transferFor([row,{...pass,config:row.config}]))
+ row.score.behaviours=[]
+ row.score.goals=[{label:'Price',status:'developing',quote:'I agree',note:'Name the condition.'}]
+ assert.match(retryMoment(row).practice,/Name the condition/)
+})

@@ -323,3 +323,22 @@ test('behaviour practice reaches live instructions and assessment without new sc
   assert.match(request.contents[0].parts[0].text,/truthful reason/)
   assert.doesNotMatch(JSON.stringify(request.generationConfig.responseJsonSchema),/personality|confidence level/i)
 })
+
+test('Presentation waits for a talk and asks level-specific questions',async()=>{
+ for(const [level,expected] of [['beginner','Friendly listener'],['intermediate','Team lead'],['advanced','Decision panel']]){
+  reset()
+  const response=await invoke({action:'start',config:{...config,itemId:'presentation',title:'Presentation',level},accent:'uk'})
+  assert.equal(response.status,200)
+  const instruction=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert.ok(instruction.includes(expected))
+  assert.match(instruction,/without interruption/)
+ }
+})
+test('six checks survive save, require learner evidence and reject invented cues',async()=>{
+ reset()
+ const base={turn:0,quote:'I walk each morning',note:'State your point.',status:'achieved'}
+ modelResponse={...goodResponse(),behaviours:[{...base,id:'confidence'},{...base,id:'empathy',cue:'my concern'},{...base,id:'influence',quote:'not present'}]}
+ const {result}=await (await finish()).json()
+ assert.equal(result.score.behaviours.length,6)
+ assert.deepEqual(result.score.behaviours.filter(b=>b.status==='achieved').map(b=>b.id),['confidence'])
+})

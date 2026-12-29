@@ -63,6 +63,7 @@ const catalogue:Record<string,string[]> = {
   'business-results': ["Compare order volumes","Explain the return trend","Use accurate figures","Compare return rates","Avoid unsupported causal claims"],
   'business-recap':['Match each person to their task','Separate decisions from open questions','Repeat the stated deadlines','Use the corrected deadline','Clarify conflicting instructions before closing'],
   'custom-conversation': ["State your intended outcome","Respond to the other person","Make one clear request","Adapt to resistance","Negotiate a specific next step"],
+  presentation:['Open with an audience hook','Support a clear recommendation','Close with a request and answer one question','Address a trade-off in your answer','Answer two objections and restate the decision'],
   'interview': ["Answer the question directly","Give specific evidence","Describe your contribution","Connect the result to the role","Defend a decision under scrutiny"],
   'remix': ["Keep the central idea","Adapt to the audience","Follow the round constraint","Vary your delivery","Keep the meaning under pressure"],
   'solo': ["State one main idea","Use a relevant detail","End with a clear point","Connect ideas smoothly","Vary tempo deliberately"],

@@ -1,3 +1,5 @@
+import {presentationDrill} from './catalog'
+import {transferCue} from './transfer'
 import {Goals,Suggested} from './learning'
 import {ScoreGauge,Signal} from './visuals'
 import {saveSkillInsight} from './nexus-store'
@@ -136,7 +138,8 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
       {score.quote && !ordered.some(s=>s.evidence?.includes(score.quote!)) && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
       <p><strong>Repeated words:</strong> {score.repeated?.join(', ') || 'None identified.'}</p>
       {score.alternatives?.length ? <p><strong>Alternatives:</strong> {score.alternatives.join('; ')}</p> : null}
-      <p><strong>Practise this:</strong> {score.exercise}</p>
+      {score.behaviours?.filter(b=>b.status!=='unobserved').map(b=><p key={b.id}><strong className="capitalize">{b.id}</strong> · {b.status==='achieved'?'Achieved':'Practise'} · “{b.quote}” {b.note}</p>)}
+        <p><strong>Practise this:</strong> {score.exercise}</p>
     </div></details>}
     {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link><Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
@@ -509,7 +512,8 @@ function requestedPrompt(past:Result[],level:string|null){
 export function PracticePage({ track:route }: { track: Track }) {
   const [search, setSearch] = useSearchParams()
   const negotiation=search.get('drill')?.startsWith('negotiation-')&&drills.some(d=>d.id===search.get('drill'))
-  const track=negotiation?'train':route
+  const presentation=search.get('drill')==='presentation'
+  const track=negotiation||presentation?'train':route
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured } = useStudio()
   const isFlow = track === 'flow'
@@ -542,7 +546,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     })
     return ()=>panels.forEach(el=>{el.ontoggle=null})
   },[shortcut,active,search,studio])
-  const original = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
+  const original = presentation?presentationDrill:drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const past=workspace.sessions.filter(s=>s.config.itemId===original.id&&s.config.track==='train')
   const repeatId=useLocation().state?.repeatId
   useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
@@ -555,7 +559,9 @@ export function PracticePage({ track:route }: { track: Track }) {
   const requestedLevel=rawLevel==='beginner'||rawLevel==='intermediate'||rawLevel==='advanced'?rawLevel:undefined
   const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
   const level=requestedLevel&&(isFlow||drill.id!=='benchmark-speaking')?requestedLevel:adaptiveLevel
-  drill.prompt=priorPrompt||promptFor(original,past.length,level)
+  drill.prompt=priorPrompt||(presentation?presentationDrill.prompt:promptFor(original,past.length,level))
+  const application=transferCue(drill.id,search.get('apply'))
+  if(application&&!priorPrompt)drill.prompt+=' '+application
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
@@ -574,7 +580,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     const challenge = !isFlow && drill.id!=='benchmark-speaking' ? trainLevelChallenge(drill.id, level) : undefined
     const trainPrompt = challenge ? drill.prompt + ' Level challenge: ' + challenge : drill.prompt
     const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id]?.priority||'A relevant business outcome') : {
-      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
+      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
     void practice.start(config)
@@ -582,7 +588,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : negotiation?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title="Negotiation"/></>: <>{shortcut<0?<div className="train-heading">
+    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
@@ -608,7 +614,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&!negotiation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
+      {!active&&!isFlow&&!negotiation&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
@@ -617,9 +623,16 @@ export function PracticePage({ track:route }: { track: Track }) {
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
         <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
+        <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
       </div>}
       {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
-      {!active && ((!isFlow&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
+      {!active&&presentation&&<section className={panel+' drill-sheet'}>
+        <p className={eyebrow}>{level}</p>
+        <blockquote aria-label="Your prompt">{drill.prompt} {trainLevelChallenge(drill.id,level)}</blockquote>
+        <Goals id={drill.id} level={level}/>
+        {startButton}
+      </section>}
+      {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>

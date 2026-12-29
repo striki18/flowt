@@ -1,9 +1,10 @@
+import {transferFor} from './transfer'
 import {lessonFor} from './lessons'
 import {useState} from 'react'
 import {Link,useNavigate} from 'react-router'
 import {goalsFor} from '../../supabase/functions/flowt-api/goals'
 import {scope} from './account-session'
-import {drills} from './catalog'
+import {drills,presentationDrill} from './catalog'
 import type {Result} from './services'
 import {validScoredAttempt} from './comparison'
 import {goalReviews,repeatPracticePath} from './retention'
@@ -30,13 +31,19 @@ function remember(names:string[]){
 }
 export function nextPractice(sessions:Result[],names=chosen()){
   const tracks=names.flatMap(name=>priorities.filter(p=>p.name===name))
-  if(!tracks.length)return
   const scored=sessions.filter(validScoredAttempt)
   const total=(id:string)=>scored.filter(s=>s.config.itemId===id).length
   const now=Date.now()
   const plans=goalReviews(sessions,now)
   const due=plans.find(p=>p.dueAt!==null&&p.dueAt<=now&&tracks.some(t=>t.path.includes(p.baseline.config.itemId)))
   if(due)return {id:due.baseline.config.itemId,url:repeatPracticePath(due.baseline.config),reason:due.misses>1?'Recurring goal':'Due goal',label:due.label,repeatId:due.baseline.id}
+  const application=transferFor(scored,tracks.flatMap(t=>t.path))
+  if(application){
+    const {id,key}=application
+    const label=id==='presentation'?presentationDrill.name:drills.find(d=>d.id===id)!.name
+    return {id,label,reason:'Apply · '+key,url:(id==='presentation'||id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id+'&apply='+encodeURIComponent(key)}
+  }
+  if(!tracks.length)return
   const count=(t:typeof tracks[number])=>t.path.reduce((n,id)=>n+total(id),0)
   const track=tracks.sort((a,b)=>count(a)-count(b))[0]
   const path=track.path
@@ -102,7 +109,7 @@ function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string
 }
 
 export function Goals({id,level,mode,round}:{id:string;level?:string;mode?:string;round?:string}){
- const lesson=lessonFor(id,mode,round)
+ const lesson=lessonFor(id,mode,round,level)
  const key=JSON.stringify(['flowt.example',scope,id,mode,round,level])
  const items=goalsFor(id,level,mode)
  return <>{lesson&&<Example key={key} lesson={lesson} storageKey={key}/>}{items.length>0&&<section aria-label="Your goals" className="my-3 text-sm"><strong>Goals</strong><ul className="mt-1 list-disc pl-4 leading-snug">{items.map(label=><li key={label}>{label}</li>)}</ul></section>}</>
