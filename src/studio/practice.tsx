@@ -604,7 +604,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     <div id="training-options" ref={shortcutPanel} className="training-options">
       {!active&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
       {!active&&<Remix onRecording={setSoloBusy}/>}
-      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title="Solo" prompt="Explain an idea in your own words. Pause before your main point."/>}
+      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title="Solo" prompt="State your point, pause and give a reason. If you lose your place, finish the thought in simpler words."/>}
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">

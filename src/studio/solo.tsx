@@ -33,7 +33,9 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
   const {update,workspace}=useStudio()
   const kind=title.startsWith("Remix")?"remix":"solo"
   const level=taskLevel(workspace.sessions,kind,title)
-  const constraint=level==='beginner'?'':level==='intermediate'?'Change your pace to bring out one key idea.':'Restate the same point for a sceptical listener in one sentence.'
+  const constraint=level==='beginner'?'':kind==='remix'
+    ?level==='intermediate'?'Use a change of pace to highlight what matters to your listener.':'Keep the same meaning even when the listener disagrees.'
+    :level==='intermediate'?'Slow down on the key point and make one clear request.':'Respond to a sceptical listener in one sentence. Hold your position without dismissing their concern.'
 
   const [scored,score]=useState<Result>()
   async function assessClip(row:Solo){

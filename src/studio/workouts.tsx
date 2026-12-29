@@ -11,12 +11,12 @@ import type {Result,SessionConfig} from './services'
 import {samePracticeConditions,validScoredAttempt} from './comparison'
 
 const rounds=[
-  ['Make the case','State your idea, a reason and a concrete example. Stress the claim.',60],
-  ['Compress it','Keep the central claim and the most useful detail. Pause before the key fact.',15],
-  ['Drop the jargon','Explain it using everyday language and a familiar analogy.',30],
-  ['Win trust','Your listener doubts the benefit. Acknowledge the doubt and explain the trade-off in a warm tone.',45],
-  ['Recover','You get interrupted with “Why should I care?” Pause, then respond calmly.',20],
-  ['Tell a story','Show the problem, the turning point and what changed. Shift tempo at the turn.',60],
+  ['Make the case','State your idea directly. Give one reason your listener cares about and a concrete example.',60],
+  ['Compress it','Keep your point and one fact your listener needs. Pause before the fact.',15],
+  ['Drop the jargon','Explain it to a newcomer using an analogy from their daily life.',30],
+  ['Win trust','Acknowledge the listener’s concern. Explain one honest trade-off and leave the choice to them.',45],
+  ['Recover','“Why should I care?” Pause, acknowledge the question and return to your point in one sentence.',20],
+  ['Tell a story','Show who was affected, what changed and how you know. Shift tempo at the turning point.',60],
 ] as const
 
 export function Remix({onRecording}:{onRecording:(value:boolean)=>void}){

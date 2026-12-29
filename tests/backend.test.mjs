@@ -8,7 +8,7 @@ const geminiKey='test-only-gemini-key-01234567890123456789'
 const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const combined=readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals).ts'.*$/gm,'')
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
 const js=ts.transpileModule(combined,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {handle}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
@@ -307,4 +307,19 @@ test('meeting recaps need evidence from both sides of the exchange',async()=>{
   const response=await finish([{speaker:'coach',text:'Tom sends the report by noon.'},validTurn])
   const {result}=await response.json()
   assert.equal(result.score.goals[0].status,'developing')
+})
+
+test('behaviour practice reaches live instructions and assessment without new scores',async()=>{
+  reset()
+  const response=await invoke({action:'start',config:{...config,itemId:'business-feedback',level:'intermediate'},accent:'uk'})
+  assert.equal(response.status,200)
+  const system=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert.match(system,/concrete frustration/)
+  assert.match(system,/one relevant follow-up/)
+  reset()
+  await finish()
+  const request=geminiCalls()[0].body
+  assert.match(request.contents[0].parts[0].text,/Never infer feelings/)
+  assert.match(request.contents[0].parts[0].text,/truthful reason/)
+  assert.doesNotMatch(JSON.stringify(request.generationConfig.responseJsonSchema),/personality|confidence level/i)
 })

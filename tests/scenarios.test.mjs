@@ -54,3 +54,26 @@ test('the original 61 drills retain distinct progressive tasks, the benchmark st
    }
  }
 })
+
+test('behaviour coaching covers the existing catalogue and respects the benchmark and interview role',async()=>{
+ const {drills}=await load('../src/studio/catalog.ts')
+ const {coachingFor}=await load('../supabase/functions/flowt-api/behaviour.ts')
+ for(const drill of drills){
+   for(const phase of ['live','assessment']){
+     const text=coachingFor({itemId:drill.id},phase)
+     if(drill.id==='benchmark-speaking')assert.equal(text,'')
+     else assert.match(text,/observable behaviour/,drill.id)
+   }
+ }
+ for(const itemId of ['custom-conversation','solo','remix','interview']){
+   assert.match(coachingFor({itemId},'assessment'),/existing goals/)
+ }
+ for(const mode of ['call','opener','objection']){
+   const c={itemId:'skeptic',mode}
+   assert.match(coachingFor(c,'live'),/buyer|caller/)
+   assert.match(coachingFor(c,'assessment'),/observable behaviour/)
+ }
+ assert.match(coachingFor({itemId:'interview',mode:'call'},'live'),/role-relevant/)
+ assert.match(coachingFor({itemId:'negotiation-boundaries',level:'advanced'},'live'),/realistic constraint/)
+ assert.match(coachingFor({itemId:'negotiation-boundaries',level:'beginner'},'live'),/supportive/)
+})
