@@ -84,7 +84,7 @@ export function StudioLayout() {
   const [workspace, setWorkspace] = useState(emptyWorkspace)
   const [connected, setConnected] = useState(false)
   const [connecting, setConnecting] = useState(false)
-  const [geminiConfigured, setGeminiConfigured] = useState(false)
+  const [geminiConfigured, setGeminiConfigured] = useState(() => !!getGeminiKey())
   const [error, setError] = useState('')
   const { pathname } = useLocation()
   const last = useRef({ settings: '', used: '' })
@@ -92,7 +92,7 @@ export function StudioLayout() {
   const generation = useRef(0)
   async function connect() {
     const id = ++generation.current
-    setConnecting(true); setError('')
+    setConnecting(true); setError(''); setGeminiConfigured(!!getGeminiKey())
     try {
       const offline=readSessions().catch(()=>[])
       const data = await cloud.load()
@@ -105,7 +105,7 @@ export function StudioLayout() {
       const local=await readSessions().catch(()=>[])
       if(id!==generation.current)return
       setWorkspace(old=>({...old,sessions:combineSessions(old.sessions,local)}))
-      setConnected(false); setGeminiConfigured(false)
+      setConnected(false); setGeminiConfigured(!!getGeminiKey())
       setError(e instanceof Error ? e.message : 'Could not connect to Flowt.')
     } finally { if (id === generation.current) setConnecting(false) }
   }

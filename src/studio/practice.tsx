@@ -569,7 +569,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const presentation=search.get('drill')==='presentation'
   const track=negotiation||presentation?'train':route
   const practice = usePractice(track)
-  const { workspace, connected, connecting, geminiConfigured } = useStudio()
+  const { workspace, connected, connecting, geminiConfigured, connect } = useStudio()
   const isFlow = track === 'flow'
   const interview=isFlow&&search.has('interview')
   const sales=isFlow&&!interview&&(search.has('sales')||search.has('mode')||search.has('buyer')||search.has('scenario'))
@@ -667,7 +667,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       {!active&&<Remix key={(repeatConfig?.itemId||'')+(repeatId||'')} previous={repeatConfig?.itemId==='remix'?repeatConfig:undefined} onRecording={setSoloBusy}/>}
       {!active&&<SoloPractice freestyle previous={repeatConfig?.itemId==='solo'?repeatConfig:undefined} onRecording={setSoloBusy} key={(repeatConfig?.itemId||'')+(repeatId||'')||'freestyle'} title="Freestyle" prompt=""/>}
     </div></>}
-    {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Freestyle is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
+    {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&!negotiation&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />

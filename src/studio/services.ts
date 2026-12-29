@@ -30,7 +30,7 @@ async function call<T>(data: Record<string, unknown>, options: { references?:{au
   if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');for(const clip of options.references||[])form.append('comparison',clip.audio,'take');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
   let res:Response
-  try { res=await fetch(endpoint,{method:'POST',headers,body,signal:options.signal,cache:'no-store',credentials:'omit'}) }
+  try { res=await fetch(endpoint,{method:'POST',headers,body,signal:options.signal??(data.action==='workspace'?AbortSignal.timeout(12000):data.action==='start'?AbortSignal.timeout(30000):undefined),cache:'no-store',credentials:'omit'}) }
   catch(e) { if(options.signal?.aborted)throw e;throw new Error('Cannot reach Flowt backend. Check your connection and try again.') }
   const value=await res.json().catch(()=>({error:'Flowt backend did not return a valid response.'}))
   if(!res.ok)throw new Error(displayCopy(String(value.error || 'Flowt backend request failed.')))
