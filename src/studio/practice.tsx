@@ -578,6 +578,8 @@ export function PracticePage({ track:route }: { track: Track }) {
       sheet.focus({preventScroll:true})
     })
   }
+  const repeatId=useLocation().state?.repeatId
+  const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
   const studio=(isFlow&&!interview&&!sales)||!!custom
   const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)
@@ -597,7 +599,6 @@ export function PracticePage({ track:route }: { track: Track }) {
   },[shortcut,active,search,studio])
   const original = presentation?presentationDrill:drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const past=workspace.sessions.filter(s=>s.config.itemId===original.id&&s.config.track==='train')
-  const repeatId=useLocation().state?.repeatId
   useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
   const priorPrompt=requestedPrompt(repeatId?past.filter(s=>s.id===repeatId):past.filter(s=>s.score.goals?.length),search.get('level'))
   const drill={...original}
@@ -645,23 +646,23 @@ export function PracticePage({ track:route }: { track: Track }) {
     </>}
     {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
     {studio&&<>
-    <h2 className="mb-3 text-lg font-semibold">Confidence Booster</h2>
+    <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
-      {[1,0,2].map(i=>{const label=['Rehearse','Remix','Solo'][i];return <button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
+      {[1,0,2].map(i=>{const label=['Rehearse','Remix','Freestyle'][i];return <button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
         onClick={()=>setShortcut(shortcut===i?-1:i)}
         className="flex h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-[13px] font-semibold shadow-xs aria-expanded:border-primary aria-expanded:bg-accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-primary" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={['M4 4h16v12H10l-6 4Z M8 9h8 M8 12h5','M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3','M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3'][i]}/></svg>
         <span>{label}</span>
-        <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Prepare a talk","Vary delivery","Record yourself"][i]}</span>
+        <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Talk it through","Vary delivery","Speak freely"][i]}</span>
       </button>})}
     </div>
     <div id="training-options" ref={shortcutPanel} className="training-options">
       {!active&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
-      {!active&&<Remix onRecording={setSoloBusy}/>}
-      {!active&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title="Solo" prompt="State your point, pause and give a reason. If you lose your place, finish the thought in simpler words."/>}
+      {!active&&<Remix key={(repeatConfig?.itemId||'')+(repeatId||'')} previous={repeatConfig?.itemId==='remix'?repeatConfig:undefined} onRecording={setSoloBusy}/>}
+      {!active&&<SoloPractice freestyle previous={repeatConfig?.itemId==='solo'?repeatConfig:undefined} onRecording={setSoloBusy} key={(repeatConfig?.itemId||'')+(repeatId||'')||'freestyle'} title="Freestyle" prompt=""/>}
     </div></>}
-    {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Solo is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
+    {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Offline · Freestyle is available.':'Save your API key in Settings to practise.'}</p><Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link></div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&!negotiation&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />

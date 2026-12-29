@@ -398,3 +398,39 @@ test('all three presentation modes retain the entire source at start, storage, r
  reset()
  assert.equal((await invoke({action:'start',config:{...config,context:'a'.repeat(4001)},accent:'uk'})).status,400)
 })
+
+test('Experiment checks common dimensions and compares submitted Remix audio only',async()=>{
+ for(const remix of [true,false]){
+  reset()
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'recordedPractice',title:remix?'Remix · Compress it':'Freestyle · Personal story',prompt:'Practice',duration:10,level:'beginner',styles:remix?['Persuasive']:[]}))
+  form.set('audio',new Blob(['new audio'],{type:'audio/webm'}),'current')
+  if(remix)form.append('comparison',new Blob(['prior audio'],{type:'audio/webm'}),'prior')
+  const response=await handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey},body:form}))
+  assert.equal(response.status,200)
+  const {result}=await response.json()
+  assert.equal(result.score.goals[0].label,remix?'Keep the central idea':'Set the scene')
+  const calls=geminiCalls()
+  assert.equal(calls[0].body.contents[0].parts.filter(p=>p.inlineData).length,1)
+  const parts=calls[1].body.contents[0].parts
+  assert.equal(parts.filter(p=>p.inlineData).length,remix?2:1)
+  if(remix)assert.ok(parts.some(p=>p.text==='Earlier delivery: Persuasive'))
+  const dimensions=calls[1].body.generationConfig.responseJsonSchema.properties.skills.items.properties.name.enum
+  for(const key of ['Structure','Clarity','Vocabulary','Delivery','Articulation','Pace','Pauses','Fluency','Effectiveness'])assert.ok(dimensions.includes(key),key)
+  assert.equal(dimensions.includes('Meaning preserved'),remix)
+ }
+})
+test('Rehearse pressure changes the exchange and checks the outcome without invented agreement',async()=>{
+ for(const [level,cue] of [['beginner','cooperative'],['intermediate','skeptical'],['advanced','Resist the initial request']]){
+   reset()
+   const c={...config,itemId:'custom-conversation',level,context:'Ask a manager to extend my deadline.'}
+   assert.equal((await invoke({action:'start',config:c,accent:'uk'})).status,200)
+   const text=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+   assert.ok(text.includes(cue))
+   assert.match(text,/follow-up/)
+   await finish([validTurn,{speaker:'coach',text:'How long do you need?'},validTurn])
+   const prompt=geminiCalls()[1].body.contents[0].parts[0].text
+   assert.match(prompt,/Never invent agreement/)
+   assert.match(prompt,/Effectiveness/)
+ }
+})

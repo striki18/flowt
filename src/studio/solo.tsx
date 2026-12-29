@@ -1,3 +1,5 @@
+import {topic,variations} from './experiment'
+import type {SessionConfig} from './services'
 import {Goals,taskLevel} from './learning'
 import {displayCopy} from './display-copy'
 import {useLocation} from 'react-router'
@@ -18,32 +20,47 @@ function Clip({row}:{row:Solo}){
   },[row.audio])
   if(!row.audio)return <p>Audio expired</p>
   return <div className="space-y-2">
-    <audio className="w-full" aria-label="Solo playback" controls src={url||undefined}/>
+    <audio className="w-full" aria-label="Freestyle playback" controls src={url||undefined}/>
     <a className="underline" download={'practice-'+row.createdAt+(row.audio.type.includes('mp4')?'.m4a':row.audio.type.includes('ogg')?'.ogg':'.webm')} href={url}>Download recording</a>
     <p className="text-xs text-muted">Expires {new Date(row.createdAt+expiry).toLocaleString()}</p>
   </div>
 }
 let activeCapture=false
-export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,seconds=180,label="Solo practice · offline"}:{seconds?:number;label?:string;onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void}){
+export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,onSaved,onRecording,seconds=180,label="Freestyle practice · offline",freestyle,initial,initialScore,previous,references=[],onScored}:{
+ seconds?:number;label?:string;onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void
+ freestyle?:boolean;initial?:Solo;initialScore?:Result;previous?:SessionConfig;references?:{id:string;style:string}[];onScored?:(r:Result)=>void
+}){
+  const [variant,choose]=useState(()=>Math.max(0,variations.findIndex(([name])=>previous?.title==='Freestyle · '+name)))
+  const [review,setReview]=useState(previous)
+  const [subject,setSubject]=useState(()=>topic())
+  const [name,task]=variations[variant]
+  const impromptu=freestyle&&name==='No preparation'&&!review
+  const title=review?.title||(freestyle?'Freestyle · '+name:baseTitle)
+  const prompt=review?.context||(freestyle?((variant===0||impromptu)?subject+'. ':'')+task:basePrompt)
   const [recording,setRecording]=useState(false)
   const [elapsed,setElapsed]=useState(0)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [latest,setLatest]=useState<Solo>()
+  const [latest,setLatest]=useState<Solo|undefined>(initial)
   const {update,workspace}=useStudio()
   const kind=title.startsWith("Remix")?"remix":"solo"
-  const level=taskLevel(workspace.sessions,kind,title)
-  const constraint=title.startsWith("Replay · ")||level==='beginner'?'':kind==='remix'
+  const level=review?.level||taskLevel(workspace.sessions,kind,title)
+  const constraint=review||title.startsWith("Replay · ")||level==='beginner'?'':kind==='remix'
     ?level==='intermediate'?'Use a change of pace to highlight what matters to your listener.':'Keep the same meaning even when the listener disagrees.'
-    :level==='intermediate'?'Slow down on the key point and make one clear request.':'Respond to a sceptical listener in one sentence. Hold your position without dismissing their concern.'
+    :level==='intermediate'?'Connect your details and slow down on the main point.':'Use deliberate emphasis and finish with a memorable takeaway.'
 
-  const [scored,score]=useState<Result>()
+  const [scored,score]=useState<Result|undefined>(initialScore)
   async function assessClip(row:Solo){
     if(!row.audio)return
     setBusy(true);setError('')
     try{
-      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level)
-      score(result)
+      const stored=references.length?await readSolo():[]
+      const comparisons=references.flatMap(ref=>{
+        const audio=stored.find(s=>s.id===ref.id)?.audio
+        return audio?[{audio,style:ref.style}]:[]
+      })
+      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level,comparisons)
+      score(result);onScored?.(result)
       update(old=>({...old,sessions:[result,...old.sessions.filter(s=>s.id!==result.id)]}))
     }catch(e){setError(e instanceof Error?e.message:'Assessment unavailable.')}
     finally{setBusy(false)}
@@ -69,7 +86,10 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
     try{
       stream=await navigator.mediaDevices.getUserMedia({audio:true})
       if(!alive.current){activeCapture=false;stream.getTracks().forEach(t=>t.stop());return}
-      const mic=stream, rec=new MediaRecorder(mic)
+      const mic=stream, rec=new MediaRecorder(mic,{audioBitsPerSecond:48000})
+      const fresh=impromptu?topic(subject):subject
+      if(impromptu)setSubject(fresh)
+      const recordedPrompt=impromptu?fresh+'. '+task:prompt
       const parts:Blob[]=[]
       recorder.current=rec
       rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
@@ -84,7 +104,8 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
         setRecording(false)
         const audio=new Blob(parts,{type:rec.mimeType})
         if(!audio.size){setError('No audio captured. Check your microphone.');return}
-        const row={id:crypto.randomUUID(),title,prompt:[prompt,constraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
+        if(kind==="remix"&&Date.now()-createdAt<2000){setError("Record at least two seconds before continuing.");return}
+        const row={id:crypto.randomUUID(),title,prompt:[recordedPrompt,constraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
         setBusy(true)
         try{
           await saveSolo(row)
@@ -106,17 +127,19 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
   }
   return <details className={panel}>
     <summary className="cursor-pointer font-medium">{label}</summary>
-    <p className="mt-3 text-sm font-medium">{title}</p>
-    <p className="my-2 text-sm">{prompt}</p>
-    {constraint&&<p className="text-sm">{constraint}</p>}{!title.startsWith("Replay · ")&&<Goals id={kind} level={level} round={kind==="remix"?title.split(" · ")[1]:undefined}/> }
+    {freestyle?<select aria-label="Freestyle exercise" disabled={recording||busy} className="mt-3 w-full rounded-xl border border-border bg-background p-2" value={variant} onChange={e=>{
+      choose(Number(e.target.value));setReview(undefined);setSubject(topic(subject));setLatest(undefined);score(undefined);setError('')
+    }}>{variations.map(([label],i)=><option key={label} value={i}>{label}</option>)}</select>:<p className="mt-3 text-sm font-medium">{title}</p>}
+    <p className="my-2 text-sm">{impromptu&&!recording&&!latest?'Your topic appears when recording starts.':prompt}</p>
+    {constraint&&<p className="text-sm">{constraint}</p>}{!title.startsWith("Replay · ")&&<Goals id={kind} level={level} round={kind==="remix"||freestyle?title.split(" · ")[1]:undefined}/> }
     <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
-      {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
-      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop solo · '+elapsed+'s':'Record solo'}</button>
+      {!impromptu&&'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
+      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop recording · '+elapsed+'s':'Record answer'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>
-      {scored?<div className="mt-3 text-sm"><p>{scored.score.feedback}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>Send for scoring &amp; save to Track</button>}
+      {scored?<div className="mt-3 text-sm"><p>{scored.score.feedback}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
     </div>}
   </details>
 }
@@ -175,8 +198,8 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     }catch{setError('Could not export local practice.')}
   }
   return <details open className={panel}>
-    <summary className="cursor-pointer font-medium">Solo recordings and data downloads</summary>
-    <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Solo attempts do not affect scores.</p>
+    <summary className="cursor-pointer font-medium">Freestyle recordings and data downloads</summary>
+    <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Only submitted recordings are scored.</p>
     <div className="flex flex-wrap gap-2">
       <button className={secondary} disabled={!sessions.length} onClick={()=>void keepHistory()}>Keep loaded sessions offline</button>
       <button className={secondary} disabled={!sessions.length} onClick={report}>Download feedback report</button>
@@ -187,11 +210,11 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     {error&&<p role="alert">{error}</p>}
     {saved&&<p role="status">{saved}</p>}
     {rows.map(row=><article key={row.id} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
-      <h3 className="font-medium">{row.title} · {Math.round(row.duration/1000)}s</h3>
+      <h3 className="font-medium">{row.title==="Solo"?"Freestyle":row.title} · {Math.round(row.duration/1000)}s</h3>
       <p className="text-xs text-muted">{new Date(row.createdAt).toLocaleString()}</p>
       <p className="break-words">{row.prompt}</p>
       <Clip row={row}/>
-      <button className={secondary} onClick={()=>{if(confirm('Permanently delete this solo attempt and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete solo attempt</button>
+      <button className={secondary} onClick={()=>{if(confirm('Permanently delete this recording and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete recording</button>
     </article>)}
   </details>
 }

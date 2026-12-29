@@ -19,6 +19,7 @@ try{
 const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['microphone']});
 const id='22222222-2222-4222-8222-222222222222';let brief,config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
 await context.addInitScript(()=>localStorage.setItem('flowt.gemini-key.v1','fake-local-test-key-no-real-api'));
+let submissions=[]
 await context.route('**/*',async route=>{
  const req=route.request(),url=new URL(req.url());if(url.origin===origin)return route.continue();
  if(url.hostname.endsWith('supabase.co')){
@@ -26,6 +27,10 @@ await context.route('**/*',async route=>{
   if((req.headers()['content-type']||'').startsWith('multipart/form-data')){
     const r=new Request('https://mock.invalid',{method:'POST',headers:{'content-type':req.headers()['content-type']},body:req.postDataBuffer()});
     const form=await r.formData();data=JSON.parse(form.get('payload'));blob=form.get('audio');
+    if(data.action==='recordedPractice'){
+      submissions.push({data,clips:form.getAll('comparison').length})
+      return route.fulfill({json:{result:{id:'take'+submissions.length,config:{track:'train',itemId:'remix',title:data.title,context:data.prompt},duration:3,finishedAt:Date.now(),score:{status:'scored',overall:8,skills:[],feedback:'Strong opening.'}}},headers:{'access-control-allow-origin':'*'}})
+    }
   }else data=req.postDataJSON();
   const fulfill=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}});
   if(data.action==='workspace')return fulfill({workspace,geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
@@ -148,10 +153,10 @@ await page.goto(origin+'/studio/track?section=history')
 await page.getByRole('button',{name:/5.0 \/ 10/}).first().click()
 await page.getByText('Replay · Retry this moment').click()
 await page.getByText('Record a revised answer').click()
-await page.getByRole('button',{name:'Record solo',exact:true}).click()
-await page.getByRole('button',{name:/Stop solo/}).waitFor()
+await page.getByRole('button',{name:'Record answer',exact:true}).click()
+await page.getByRole('button',{name:/Stop recording/}).waitFor()
 await page.waitForTimeout(1200)
-await page.getByRole('button',{name:/Stop solo/}).click()
+await page.getByRole('button',{name:/Stop recording/}).click()
 await page.getByText(/Compare the recording with your original/).waitFor()
 console.log('Replay records a revised answer without a new Gemini call')
 await page.goto(origin+'/studio/track?section=retention')
@@ -238,5 +243,42 @@ await act('End drill & score')
 await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
 assert.deepEqual(errors,[])
 console.log('Presentation rehearsal, section advance, pause, resume and finish passed')
+await page.goto(origin+'/studio/flow')
+await act('Remix')
+const studio=page.locator('#training-options > details[open]')
+const forward=studio.getByRole('button',{name:'Next round'})
+assert(await forward.isDisabled())
+for(const [i,style] of ['Persuasive','Confident','Conversational','Diplomatic','Assertive','Enthusiastic'].entries()){
+ await studio.locator('h3').filter({hasText:style}).waitFor()
+ await studio.getByText('Record this round',{exact:true}).click()
+ await studio.getByRole('button',{name:'Record answer'}).click()
+ const stop=studio.getByRole('button',{name:/Stop recording/})
+ await stop.waitFor()
+ await page.waitForTimeout(2100)
+ await stop.click()
+ await studio.getByRole('button',{name:/Send for scoring|Compare with scored/}).click()
+ await studio.getByText('Strong opening.').waitFor()
+ assert.equal(submissions[i].clips,i)
+ assert.ok(submissions[i].data.prompt.includes(style))
+ if(i<5)await forward.click()
+}
+await studio.getByRole('button',{name:'Previous round'}).click()
+assert(await forward.isEnabled())
+await page.getByLabel('Your message or scenario').fill('We should launch on Monday.')
+await studio.locator('h3').filter({hasText:'Persuasive'}).waitFor()
+assert(await forward.isDisabled())
+await act('Freestyle')
+const select=page.getByLabel('Freestyle exercise')
+assert.equal(await select.locator('option').count(),6)
+await select.selectOption('5')
+await page.getByText('Your topic appears when recording starts.').waitFor()
+await studio.getByRole('button',{name:'Record answer'}).click()
+await studio.getByRole('button',{name:/Stop recording/}).waitFor()
+assert.equal(await page.getByText('Your topic appears when recording starts.').count(),0)
+await page.waitForTimeout(2200)
+await studio.getByRole('button',{name:/Stop recording/}).click()
+await studio.getByText('Download recording').waitFor()
+assert.deepEqual(errors,[])
+console.log('Experiment: six gated Remix recordings with submitted comparisons, Freestyle surprise prompt passed')
 }finally{await browser?.close() ;server?.kill()}
 })().catch(e=>{console.error(e);process.exit(1)})

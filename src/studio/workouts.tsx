@@ -1,3 +1,5 @@
+import {rounds,remixPrompt,restoreRound} from './experiment'
+import type {Solo} from './practice-local'
 import {retryMoment} from './transfer'
 import {Goals,nextPractice} from './learning'
 import {scope} from './account-session'
@@ -11,43 +13,43 @@ import { Icon,panel,secondary} from './layout'
 import type {Result,SessionConfig} from './services'
 import {samePracticeConditions,validScoredAttempt} from './comparison'
 
-const rounds=[
-  ['Make the case','State your idea directly. Give one reason your listener cares about and a concrete example.',60],
-  ['Compress it','Keep your point and one fact your listener needs. Pause before the fact.',15],
-  ['Drop the jargon','Explain it to a newcomer using an analogy from their daily life.',30],
-  ['Win trust','Acknowledge the listener’s concern. Explain one honest trade-off and leave the choice to them.',45],
-  ['Recover','“Why should I care?” Pause, acknowledge the question and return to your point in one sentence.',20],
-  ['Tell a story','Show who was affected, what changed and how you know. Shift tempo at the turning point.',60],
-] as const
-
-export function Remix({onRecording}:{onRecording:(value:boolean)=>void}){
-  const [message,setMessage]=useState('Explain a change that would make your day easier.')
-  const [audience,setAudience]=useState('a complete stranger')
-  const [round,setRound]=useState(0)
+export function Remix({onRecording,previous}:{onRecording:(value:boolean)=>void;previous?:SessionConfig}){
+  const saved=previous&&restoreRound(previous.title,previous.context)
+  const [message,setMessage]=useState(saved?.message||'Let’s replace our daily status meeting with a written update.')
+  const [audience,setAudience]=useState(saved?.audience||'a complete stranger')
+  const [round,setRound]=useState(saved?.index??0)
   const [busy,setBusy]=useState(false)
   const recording=useCallback((value:boolean)=>{setBusy(value);onRecording(value)},[onRecording])
-  const [recorded,setRecorded]=useState(false)
-  const [name,prompt,seconds]=rounds[round]
-  function change(index:number){setRound(index);setRecorded(false)}
+  const [takes,setTakes]=useState<Record<number,Solo>>({})
+  const [scores,setScores]=useState<Record<number,Result>>({})
+  const [generation,reset]=useState(0)
+  const [name,style,prompt,seconds]=rounds[round]
+  const recorded=!!takes[round]
+  function restart(){setRound(0);setTakes({});setScores({});reset(n=>n+1)}
+  const reviewing=generation===0&&round===saved?.index
+  const references=Object.keys(scores).map(Number).filter(i=>i!==round&&scores[i].score.status==='scored'&&takes[i]).map(i=>({id:takes[i].id,style:rounds[i][1]}))
   return <details className={panel}>
     <summary className="cursor-pointer font-medium">Remix · One message, six deliveries</summary>
     <div className="mt-4 space-y-3 text-sm">
       <label className="block">Your message or scenario
-        <textarea disabled={busy} className="mt-1 w-full rounded-xl border border-border bg-background p-3" value={message} onChange={e=>{setMessage(e.target.value);change(0)}}/>
+        <textarea maxLength={3000} disabled={busy} className="mt-1 w-full rounded-xl border border-border bg-background p-3" value={message} onChange={e=>{setMessage(e.target.value);restart()}}/>
       </label>
       <label className="block">Audience
-        <select disabled={busy} className="ml-2 max-w-full rounded-xl border border-border bg-background p-2" value={audience} onChange={e=>{setAudience(e.target.value);setRecorded(false)}}>
+        <select disabled={busy} className="ml-2 max-w-full rounded-xl border border-border bg-background p-2" value={audience} onChange={e=>{setAudience(e.target.value);restart()}}>
           {['a complete stranger','a ten-year-old','a CEO','a sceptical customer','a technical expert'].map(a=><option key={a}>{a}</option>)}
         </select>
       </label>
-      <h3 className="font-semibold">Round {round+1} of 6 · {name}</h3>
+      <h3 className="font-semibold">Round {round+1} of 6 · {name} · {style}</h3>
       <p>{prompt} · {seconds}s</p>
-      <SoloPractice key={round} label="Record this round" title={'Remix · '+name} seconds={seconds} disabled={!message.trim()}
-        prompt={message+' Speak to '+audience+'. '+prompt} onRecording={recording} onSaved={()=>setRecorded(true)}/>
+      <SoloPractice key={generation+'-'+round} initial={takes[round]} initialScore={scores[round]} references={references} previous={reviewing?previous:undefined} onScored={result=>setScores(old=>({...old,[round]:result}))} label="Record this round" title={'Remix · '+name} seconds={seconds} disabled={!message.trim()}
+        prompt={remixPrompt(message,audience,round)} onRecording={recording} onSaved={take=>{
+          setTakes(old=>({...old,[round]:take}))
+          setScores(old=>{const copy={...old};delete copy[round];return copy})
+        }}/>
       {recorded&&<p>Listen back. Did you preserve the key fact and avoid adding unsupported claims?</p>}
       <div className="flex gap-2">
-        <button className={secondary} disabled={busy||round===0} onClick={()=>change(round-1)}>Previous round</button>
-        <button className={secondary} disabled={busy||!message.trim()} onClick={()=>change((round+1)%6)}>{round===5?'Start again':'Next round'}</button>
+        <button className={secondary} disabled={busy||round===0} onClick={()=>setRound(round-1)}>Previous round</button>
+        <button className={secondary} disabled={busy||!recorded} onClick={()=>round===5?restart():setRound(round+1)}>{round===5?'Start again':'Next round'}</button>
       </div>
     </div>
   </details>
@@ -166,7 +168,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
         <Link className={secondary} to={drillLink('benchmark-speaking')}>{milestone?'Take a closing benchmark':'Repeat benchmark'}</Link>
       </details>}
       <p className="text-xs text-muted">Suggested time per exercise. Due reviews take priority. Changing goals starts a new count and keeps your history.</p>
-      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={i===2&&personal?{repeatId:personal.repeatId}:step.url.includes("custom=1")?{customConfig:review?.baseline.config}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
+      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={i===2&&personal?{repeatId:personal.repeatId}:review&&step.url===repeatPracticePath(review.baseline.config)?{repeatId:review.baseline.id,customConfig:review.baseline.config.itemId==="custom-conversation"?review.baseline.config:undefined}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
     </div>
   </details>
 }

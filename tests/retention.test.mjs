@@ -128,3 +128,16 @@ test('goal-specific practice requires matching evidence, difficulty and due date
   assert.equal(repeat.misses,2)
   assert.equal(repeat.dueAt,start+day+7000)
 })
+
+test('Experiment reviews stay with the recorded message, variation and scenario',()=>{
+ for(const itemId of ['remix','solo','custom-conversation']){
+   const config={itemId,track:'train',mode:undefined,scenarioVersion:undefined,scenarioId:undefined,title:'Same challenge',context:'Request a later deadline'}
+   const make=(n,context,value)=>attempt(itemId+n,start+n*day,value,{config:{...config,context},score:{goals:[{label:'State a point',status:value<7?'developing':'achieved',quote:'We can solve',note:'Make the request.'}]}})
+   const rows=[make(0,config.context,5),make(1,'Different message',5),make(2,config.context,8)]
+   for(const plans of [buildReviewPlans(rows,start+3*day),goalReviews(rows,start+3*day)]){
+     assert.equal(plans.length,2)
+     assert.equal(plans.find(p=>p.baseline.config.context===config.context).passes,1)
+     assert.equal(plans.find(p=>p.baseline.config.context==='Different message').passes,0)
+   }
+ }
+})

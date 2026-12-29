@@ -23,11 +23,11 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
 const geminiStorage = 'flowt.gemini-key.v1'+scope
 export function getGeminiKey() { try { return localStorage.getItem(geminiStorage) || '' } catch { return '' } }
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
-async function call<T>(data: Record<string, unknown>, options: { audio?: Blob; demo?:string; signal?: AbortSignal } = {}): Promise<T> {
+async function call<T>(data: Record<string, unknown>, options: { references?:{audio:Blob;style:string}[]; audio?: Blob; demo?:string; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(options.demo?{'x-flowt-demo':options.demo}:await identity()), ...(publishableKey ? { apikey:publishableKey } : {}) }
   if (['companyResearch','start','reconnect','finish','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
-  if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');body=form }
+  if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');for(const clip of options.references||[])form.append('comparison',clip.audio,'take');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
   let res:Response
   try { res=await fetch(endpoint,{method:'POST',headers,body,signal:options.signal,cache:'no-store',credentials:'omit'}) }
@@ -60,7 +60,7 @@ export const cloud = {
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
   removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
-  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number,level:string)=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration,level},{audio}),
+  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number,level:string,references:{audio:Blob;style:string}[]=[])=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration,level,styles:references.map(c=>c.style)},{audio,references}),
   transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
 

@@ -153,11 +153,9 @@ export function TrackPage() {
   const section=query.get('section')
   const session=section==='history'?workspace.sessions.find(item=>item.id===query.get('session')):undefined
   useEffect(()=>{window.scrollTo(0,0)},[section,session?.id])
-  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Flow → Train check"]],[["reading","Reading aloud"],["archive","Solo recordings and data downloads"]]]
+  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Flow → Train check"]],[["reading","Reading aloud"],["archive","Freestyle recordings and data downloads"]]]
   const today = new Date()
   const sessions = workspace.sessions
-  const latest = sessions.find(item => !item.config.benchmark && validScoredAttempt(item))
-  const { drill, weakest } = recommend(latest)
   const spoken = sessions.filter(row=>row.duration>0 && row.transcript.some(turn=>turn.speaker==='user' && turn.text.trim()))
   const streak = streaks(spoken, today)
   const sevenDays = periods(spoken, 'day', today)
@@ -231,15 +229,7 @@ export function TrackPage() {
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       </>}
-      {section==='workout'&&<>
-      <section className={panel+" next-practice"}>
-        <p className={eyebrow}>Recommended next practice</p>
-        <h2 className="mt-2 font-display text-2xl font-semibold">{latest ? `Flow: ${drill.name}` : 'Start with a Train call'}</h2>
-        <p className="mt-2 text-sm text-muted">{weakest ? `Your last scored attempt put ${weakest.name.toLowerCase()} at ${weakest.value.toFixed(1)}/10. Try this drill to practise that skill.` : 'Your first session starts your practice history.'}</p>
-        <div className="mt-4 flex flex-wrap gap-2">{!latest && <Link to="/studio/flow" className={button}>Start a Train call</Link>}<Link to={`/studio/train?drill=${drill.id}`} className={latest ? button : secondary}>{latest ? 'Start recommended drill' : 'Start a Flow drill'}</Link></div>
-      </section>
-      <DailyWorkout standalone sessions={sessions}/>
-      </>}
+      {section==='workout'&&<DailyWorkout standalone sessions={sessions}/>}
       {section==='retention'&&<>
       <ReviewPanel sessions={sessions} now={today.getTime()} />
       </>}

@@ -39,7 +39,7 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
     if(seen.has(r.id))continue
     seen.add(r.id)
     for(const skill of r.score.skills.filter(s=>evidenceSkill(r,s))){
-      const key=r.config.track+':'+skill.name+(r.config.itemId==='presentation'?':'+r.config.context:'')
+      const key=r.config.track+':'+skill.name+(['presentation','custom-conversation','remix','solo'].includes(r.config.itemId)?JSON.stringify([r.config.title,r.config.context]):'')
       let p=plans.get(key)
       if((!p||p.dueAt===null)&&skill.value<target){
         // A new observed weakness starts a new review cycle, including after a completed cycle.
@@ -194,7 +194,7 @@ export function goalReviews(sessions:Result[],now=Date.now()){
     for(const goal of row.score.goals||[]){
       if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3)continue
       if(!row.transcript.some(t=>t.speaker==='user'&&normalize(t.text).includes(normalize(goal.quote!))))continue
-      const key=JSON.stringify([c.track,c.itemId,c.level,c.mode,c.scenarioId,c.scenarioVersion,c.itemId==="presentation"?c.context:c.itemId==="remix"?c.title:"",goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
+      const key=JSON.stringify([c.track,c.itemId,c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
       const plan=plans.get(key)
       if(goal.status==='developing'){
         const misses=(plan?.misses||0)+1

@@ -34,7 +34,7 @@ export function DeviceBackup() {
       <summary className="font-medium"><RowIcon name="backup" size={19}/>Backup and restore</summary>
       <p className="my-3 text-sm text-muted">
         Private, unencrypted JSON · 100 MB maximum. Includes Notes, books and bookmarks, loaded
-        practice history, Solo entries and reviews. Excludes API keys, settings, drafts, original
+        practice history, Freestyle entries and reviews. Excludes API keys, settings, drafts, original
         files and server audio.
       </p>
       <label className="flex items-start gap-2 text-sm">
@@ -44,7 +44,7 @@ export function DeviceBackup() {
           checked={audio}
           onChange={(e) => include(e.target.checked)}
         />
-        Include local Solo and Notes audio. Downloaded copies do not expire. Restore respects the
+        Include local Freestyle and Notes audio. Downloaded copies do not expire. Restore respects the
         original 14-day limit.
       </label>
       <div className="my-3 flex flex-wrap gap-2">

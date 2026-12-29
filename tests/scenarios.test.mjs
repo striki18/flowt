@@ -149,3 +149,23 @@ test('presentation sections, single retries, config bounds and legacy DOC pieces
  word.write('Hello',600);word.write(' café',700,'utf16le')
  assert.equal(wordStory(word,table),'Hello café')
 })
+
+test('Experiment preserves six challenges, distinct tones, replay context and progressive outcomes',async()=>{
+ const {rounds,variations,remixPrompt,restoreRound}=await load('../src/studio/experiment.ts')
+ const {goalsFor}=await load('../supabase/functions/flowt-api/goals.ts')
+ assert.equal(new Set(rounds.map(r=>r[1])).size,6)
+ assert.equal(variations.length,6)
+ for(const [i,[name,style]] of rounds.entries()){
+   const message='A revised plan.\nLaunch on Monday.'
+   const prompt=remixPrompt(message,'a CEO',i)
+   assert.ok(prompt.includes(style))
+   assert.deepEqual(restoreRound('Remix · '+name,prompt),{index:i,message,audience:'a CEO'})
+ }
+ for(const [id,items] of [['remix',rounds],['solo',variations]]){
+   for(const [name] of items){
+     const rows=['beginner','intermediate','advanced'].map(level=>goalsFor(id,level,undefined,name))
+     assert.ok(rows.every(r=>r.length===3))
+     assert.equal(new Set(rows.map(r=>r[2])).size,3)
+   }
+ }
+})

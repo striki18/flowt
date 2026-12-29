@@ -111,7 +111,7 @@ function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string
 export function Goals({id,level,mode,round}:{id:string;level?:string;mode?:string;round?:string}){
  const lesson=lessonFor(id,id==='presentation'?undefined:mode,round,level)
  const key=JSON.stringify(['flowt.example',scope,id,mode,round,level])
- const items=goalsFor(id,level,mode)
+ const items=goalsFor(id,level,mode,round)
  return <>{lesson&&<Example key={key} lesson={lesson} storageKey={key}/>}{items.length>0&&<section aria-label="Your goals" className="my-3 text-sm"><strong>Goals</strong><ul className="mt-1 list-disc pl-4 leading-snug">{items.map(label=><li key={label}>{label}</li>)}</ul></section>}</>
 }
 

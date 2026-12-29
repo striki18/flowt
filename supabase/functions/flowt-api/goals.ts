@@ -67,14 +67,26 @@ const catalogue:Record<string,string[]> = {
   Rehearsal:['Open with a relevant hook','Support your main point','Close with a clear takeaway','Use a logical transition','Connect the closing request to your opening'],
   presentation:['Open with an audience hook','Support a clear recommendation','Close with a request and answer one question','Address a trade-off in your answer','Answer two objections and restate the decision'],
   'interview': ["Answer the question directly","Give specific evidence","Describe your contribution","Connect the result to the role","Defend a decision under scrutiny"],
+  'Make the case':['Keep the central idea','Show a benefit for the listener','Give a concrete example','Connect evidence to the benefit','Address a likely doubt without changing the claim'],
+  'Compress it':['Keep the central idea','Retain one essential detail','State your point directly','Pause before the key fact','Sound decisive without overstating certainty'],
+  'Drop the jargon':['Keep the central idea','Use conversational language','Give a familiar analogy','Explain a term simply','Keep the analogy accurate for this listener'],
+  'Win trust':['Keep the central idea','Acknowledge a concern','Name an honest trade-off','Leave the decision open','Respect disagreement while protecting your point'],
+  'Recover':['Keep the central idea','Respond to the challenge','Restate the request clearly','Pause before responding','Hold your boundary without escalating'],
+  'Tell a story':['Keep the central idea','Show a turning point','Describe the outcome','Change tempo at the turning point','Use vocal emphasis without exaggerating the facts'],
+  'Random topic':['State one main idea','Use a relevant detail','End with a clear point','Connect your example to the point','Address a contrasting view'],
+  'Explain something':['Explain the idea plainly','Use a familiar analogy','Give a clear takeaway','Connect the analogy to the idea','Explain where the analogy breaks down'],
+  'Personal story':['Set the scene','Describe the turning point','Share a lesson','Show a consequence','Return to the opening with a fresh insight'],
+  'Describe an experience':['Use two sensory details','Explain the impact','Connect details in order','Contrast two moments','End with the strongest image'],
+  'Defend an opinion':['State a position','Give a supporting reason','Address an objection','Support your reply with evidence','Acknowledge a fair limitation'],
+  'No preparation':['Complete one thought','Give a relevant detail','End clearly','Recover or maintain a smooth flow','Vary tempo while staying concise'],
   'remix': ["Keep the central idea","Adapt to the audience","Follow the round constraint","Vary your delivery","Keep the meaning under pressure"],
   'solo': ["State one main idea","Use a relevant detail","End with a clear point","Connect ideas smoothly","Vary tempo deliberately"],
   'opener': ["Give a reason for calling","Explain why it matters","Ask one clear question","Adjust to the buyer’s response","Earn permission to continue"],
   'objection': ["Acknowledge the concern","Offer a relevant response","Ask a useful question","Explore the underlying concern","Check whether the issue is resolved"],
   'call': ["Explain the reason for calling","Discover the buyer’s priority","Suggest a next step","Answer an objection with evidence","Secure a specific follow-up"],
 }
-export function goalsFor(id:string,level='beginner',mode?:string){
-  const key=id==='interview'?id:mode||id
+export function goalsFor(id:string,level='beginner',mode?:string,round?:string){
+  const key=round&&['solo','remix'].includes(id)&&Object.hasOwn(catalogue,round)?round:id==='interview'?id:mode||id
   const row=Object.hasOwn(catalogue,key)?catalogue[key]:undefined
   if(!row)return []
   return [row[0],row[1],row[level==='advanced'?4:level==='intermediate'?3:2]]
