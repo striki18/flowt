@@ -108,7 +108,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
     <summary className="cursor-pointer font-medium">{label}</summary>
     <p className="mt-3 text-sm font-medium">{title}</p>
     <p className="my-2 text-sm">{prompt}</p>
-    {constraint&&<p className="text-sm">{constraint}</p>}<Goals id={kind} level={level}/>
+    {constraint&&<p className="text-sm">{constraint}</p>}<Goals id={kind} level={level} round={kind==="remix"?title.split(" · ")[1]:undefined}/>
     <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
       {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}

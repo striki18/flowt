@@ -77,3 +77,20 @@ test('behaviour coaching covers the existing catalogue and respects the benchmar
  assert.match(coachingFor({itemId:'negotiation-boundaries',level:'advanced'},'live'),/realistic constraint/)
  assert.match(coachingFor({itemId:'negotiation-boundaries',level:'beginner'},'live'),/supportive/)
 })
+
+test('every drill, sales mode and practice task has a short worked example',async()=>{
+ const {drills}=await load('../src/studio/catalog.ts')
+ const {lessonFor}=await load('../src/studio/lessons.ts')
+ const examples=[
+   ...drills.map(d=>lessonFor(d.id)),
+   ...buyers.flatMap(b=>modes.map(m=>lessonFor(b.id,m.id))),
+   ...['interview','custom-conversation','solo'].map(id=>lessonFor(id)),
+   ...['Make the case','Compress it','Drop the jargon','Win trust','Recover','Tell a story'].map(round=>lessonFor('remix',undefined,round))
+ ]
+ for(const example of examples){
+   assert.equal(example.length,3)
+   assert.ok(example.every(line=>line.trim()&&line.length<=100))
+   assert.notEqual(example[1],example[2])
+ }
+ assert.equal(new Set(examples.slice(-6)).size,6)
+})
