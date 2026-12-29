@@ -38,3 +38,19 @@ test('all 120 scenario-mode combinations produce a bounded versioned conversatio
     assert.equal(c.prompts[0],mode.id==='objection'?p.objections[0]:p.opening)
   }
 })
+
+test('the original 61 drills retain distinct progressive tasks, the benchmark stays fixed',async()=>{
+ const {drills,trainLevelChallenge}=await load('../src/studio/catalog.ts')
+ const {goalsFor}=await load('../supabase/functions/flowt-api/goals.ts')
+ assert.equal(drills.length,62)
+ for(const d of drills){
+   const levels=['beginner','intermediate','advanced']
+   const lists=levels.map(level=>goalsFor(d.id,level))
+   for(const goals of lists)assert.equal(new Set(goals).size,3,d.id)
+   if(d.id==='benchmark-speaking')assert.deepEqual(lists[0],lists[2])
+   else{
+     assert.equal(new Set(lists.map(g=>g[2])).size,3,d.id)
+     assert.equal(new Set(levels.map(level=>trainLevelChallenge(d.id,level))).size,3,d.id)
+   }
+ }
+})

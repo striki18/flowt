@@ -38,7 +38,7 @@ if(route==='train'){
  await page.locator('#train-exercise option[value="business-recap"]').waitFor({state:'attached'})
  if(await page.locator('#train-exercise option').count()!==12)throw Error('Missing business tasks')
  await page.locator('#train-exercise').selectOption('business-recap')
- await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Marketing agreed to draft/}).waitFor()
+ await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Listen to the meeting update/}).waitFor()
 }
 if(route==='flow'){
 const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))

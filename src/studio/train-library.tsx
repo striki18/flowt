@@ -1,3 +1,4 @@
+import {Goals} from './learning'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import { categories, drills, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { Icon } from './layout'
@@ -78,7 +79,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
 
       <section tabIndex={-1} aria-label="Selected exercise" className="drill-sheet">
         {isBenchmark ? <p className="drill-label">Benchmark · Up to 2 minutes</p> :
-          <details key={drill.id} open={repeat || undefined}>
+          <details key={drill.id}>
             <summary className="drill-label">{skill.name} · {level}</summary>
             <div className="level-panel">
             <p className="mb-3 text-sm text-muted">{skill.id === "negotiation" && drill.id !== "negotiation-preparation" ? "Practise with a negotiating counterpart, then get spoken feedback before a retry." : "Your coach gives spoken feedback between attempts."}</p>
@@ -92,15 +93,16 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
                 </button>
               })}
             </div>
-            <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How levels unlock</summary><p className="mt-1 leading-relaxed">Two comparable Beginner attempts scoring at least 5/10 unlock Intermediate. Two comparable Intermediate attempts scoring at least 7/10 unlock Advanced. Earlier levels remain available.</p></details>
+            <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How levels unlock</summary><p className="mt-1 leading-relaxed">Meet all three goals twice at the same level. Score at least 5/10 both times for Intermediate or 7/10 for Advanced. Earlier levels remain available.</p></details>
           </div>}
 
             </div>
           </details>}
         <h2 className="font-display">{drill.name}</h2>
-        <p className="drill-tag">{drill.tagline}</p>
+
         <blockquote aria-label="Your prompt">{drill.prompt}</blockquote>
-        {challenge && !isBenchmark && <p className="mb-4 text-sm"><strong>Level challenge:</strong> {challenge}</p>}
+        <Goals id={drill.id} level={level}/>
+        {challenge&&!isBenchmark&&<details className="mb-3 text-sm"><summary className="cursor-pointer py-1">Level challenge</summary>{challenge}</details>}
         {startAction}
       </section>
     </div>

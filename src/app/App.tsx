@@ -1,3 +1,5 @@
+import {useState} from 'react'
+import {Welcome,firstVisit} from '../studio/learning'
 import {Reader} from '../studio/reader'
 import { createBrowserRouter, type RouteObject, Link, Navigate, RouterProvider } from 'react-router'
 import Marketing from '../App'
@@ -7,6 +9,8 @@ import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
 function Home() {
+  const [intro,show]=useState(firstVisit)
+  if(intro)return <Welcome done={()=>show(false)}/>
   return <>
     <main className="mobile-launcher md:hidden"><title>Flowt</title>
       <header className="flex items-center justify-between"><h1 className="font-display text-4xl font-semibold">Flowt</h1>

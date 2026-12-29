@@ -1,3 +1,4 @@
+import {Goals,nextPractice} from './learning'
 import {scope} from './account-session'
 import {recommend} from './recommend'
 import {Link} from 'react-router'
@@ -120,7 +121,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const thinking=['thinking-out-loud','impromptu-talk','handle-the-derail'].sort((a,b)=>practiced(a)-practiced(b))[0]
   const warmup=Math.max(1,Math.floor(minutes/5))
   const middle=Math.floor((minutes-2*warmup)/2)
-  const drillLink=(id:string)=>'/studio/train?drill='+id
+  const drillLink=(id:string)=>(id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id
   const drillName=(id:string)=>drills.find(d=>d.id===id)?.name||'Speaking exercise'
   const baseline=sessions.find(s=>s.config.benchmark&&validScoredAttempt(s))
   const basis=recommend(baseline)
@@ -128,6 +129,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const dayIndex=Math.min(daysPractised,days-1)
   const stage=dayIndex<Math.ceil(days/3)?0:dayIndex<Math.ceil(days*2/3)?1:2
   const focus=stage===0&&basis.weakest?basis:recent.weakest?recent:basis
+  const personal=nextPractice(sessions)
   const target=focus.weakest?focus.drill.id:goalDrill
   const apply=goalDrill===target?'adapt-to-listener':goalDrill
   const stretch=stage===2?'handle-the-derail':apply
@@ -136,7 +138,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const steps=[
     {minutes:warmup,title:'Warm up · '+drillName('crisp-consonants'),url:drillLink('crisp-consonants')},
     {minutes:warmup,title:'Think aloud · '+drillName(thinking),url:drillLink(thinking)},
-    {minutes:middle,title:review?'Due review · '+review.skill.name:'Focus · '+drillName(target),url:review?repeatPracticePath(review.baseline.config):drillLink(target)},
+    {minutes:middle,title:personal?personal.reason+' · '+personal.label:review?'Due review · '+review.skill.name:'Focus · '+drillName(target),url:personal?personal.url:review?repeatPracticePath(review.baseline.config):drillLink(target)},
     {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Apply · Buyer conversation':'Apply · '+drillName(stretch),url:goalTask}
   ]
   function save(){
@@ -165,7 +167,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
         <Link className={secondary} to={drillLink('benchmark-speaking')}>{milestone?'Take a closing benchmark':'Repeat benchmark'}</Link>
       </details>}
       <p className="text-xs text-muted">Suggested time per exercise. Due reviews take priority. Changing goals starts a new count and keeps your history.</p>
-      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={step.url.includes("custom=1")?{customConfig:review?.baseline.config}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
+      <ol className="divide-y divide-border">{steps.map((step,i)=><li key={i}><Link state={i===2&&personal?{repeatId:personal.repeatId}:step.url.includes("custom=1")?{customConfig:review?.baseline.config}:undefined} className="flex min-h-12 items-center justify-between gap-2" to={step.url}><span>{step.title}</span><span className="shrink-0 text-xs text-muted">{step.minutes} min →</span></Link></li>)}</ol>
     </div>
   </details>
 }
@@ -183,6 +185,7 @@ export function CustomConversation({previous,disabled,start}:{previous?:SessionC
       <select className="rounded-xl border border-border bg-background p-2" aria-label="Conversation pressure" value={level} onChange={e=>setLevel(e.target.value as typeof level)}>
         <option value="beginner">Supportive</option><option value="intermediate">Sceptical</option><option value="advanced">Under pressure</option>
       </select>
+      <Goals id="custom-conversation" level={level}/>
       <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Allow online AI processing. Others in this workspace can see the saved scenario and transcript.</label><p className="text-sm text-muted">Use fictional names and omit sensitive details.</p>
       <button className={secondary} disabled={!consent||situation.trim().length<10||disabled} onClick={()=>start({
         track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',level,other:'Counterpart',context:situation.trim(),prompts:['Open the exchange in character.']

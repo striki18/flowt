@@ -13,8 +13,9 @@ const fs=require('node:fs')
  const sessions=[1,3,9,19,81].map((d,i)=>({
   id:'demo'+i,finishedAt:Date.now()-d*86400000,duration:70,turns:2,transcript:[{speaker:'user',text:'We improved the customer experience.'}],
   config:{title:'One-minute talk',itemId:'one-minute-talk',level:'beginner',track:'train',prompts:['Discuss your work'],context:'Test',other:'Coach',subtitle:'Public speaking'},
-  score:{status:'scored',overall:8-i*.55,rubricVersion:'flowt-v2',feedback:'Lead with the result.',skills:[{name:'Structure',value:7,evidence:['customer experience']}]}
+  score:{model:'fixture',status:'scored',overall:8-i*.55,rubricVersion:'flowt-v2',feedback:'Lead with the result.',skills:[{name:'Structure',value:7,evidence:['customer experience']}]}
  }))
+ sessions[0].score.goals=[{label:'Open with a hook',status:'achieved',quote:'We improve',note:'Effective opening.'},{label:'Develop two distinct points',status:'developing',quote:sessions[0].transcript[0].text,note:'Separate the second idea.'},{label:'Emphasise the main claim',status:'unobserved'}]
  await p.route('**/*',r=>{
    const u=new URL(r.request().url())
    if(u.origin===origin)return r.continue()
@@ -27,6 +28,15 @@ const fs=require('node:fs')
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow')
    if(process.env.FLOWT_CAPTURE)await p.screenshot({path:'../new-'+name+'.png'})
  }
+ await p.goto(origin+'/')
+ await p.getByText('Speaking is a skill you can learn.').waitFor()
+ await click('Next')
+ await click('Next')
+ await p.getByRole('button',{name:/Everyday phrases/}).click()
+ await click('Get started')
+ await p.locator('.drill-sheet h2').filter({hasText:'Natural grammar and phrasing'}).waitFor()
+ await p.locator('blockquote').filter({hasText:'Confirming a request'}).waitFor()
+ assert.equal(await p.locator('.drill-sheet section[aria-label="Your goals"] li').count(),3)
  await go('train')
  await click('Show all')
  await p.getByRole('group',{name:'Choose a skill'}).getByRole('button',{name:/Business Communication/}).click()
@@ -61,9 +71,13 @@ const fs=require('node:fs')
  await click('90D');assert.equal(await chart.count(),5)
  await p.getByRole('link',{name:'Skill retention'}).click()
  await p.getByRole('heading',{name:'Skill retention'}).waitFor()
+ await p.getByText('Goal reviews',{exact:true}).waitFor()
+ await p.getByText(/Develop two distinct points/).first().click()
+ await p.getByRole('link',{name:'Review goal'}).waitFor()
  await p.locator('.return-link').click()
  await p.getByRole('link',{name:'Session history'}).click()
  await p.getByRole('button',{name:/8.0 \/ 10/}).first().click()
+ await p.getByText('Not observed',{exact:true}).waitFor()
  await p.getByText('Lead with the result.',{exact:true}).first().waitFor()
  await go('read')
  for(const title of ['The Quiet Hour','The River Path','Map of Elsewhere']){

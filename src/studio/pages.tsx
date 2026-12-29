@@ -1,3 +1,4 @@
+import {FocusSettings} from './learning'
 import {Account} from './account'
 import {ProgressView} from './visuals'
 import {DeviceBackup} from './device-backup-panel'
@@ -298,7 +299,8 @@ export function SettingsPage() {
     <div className="settings-page max-w-2xl space-y-5">
       <Account/>
       <div className="settings-group">
-        <details name="preferences"><summary><Icon name="theme" size={19}/>Appearance</summary><Themes/></details>
+        <FocusSettings/>
+          <details name="preferences"><summary><Icon name="theme" size={19}/>Appearance</summary><Themes/></details>
         <details name="preferences"><summary><Icon name="audio" size={19}/>Voice accent</summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>

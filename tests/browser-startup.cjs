@@ -20,6 +20,7 @@ const server=http.createServer((req,res)=>{
  let tries=0
  await p.route('**/assets/index-*.js',r=>++tries===1?r.abort():r.continue())
  await p.goto(origin,{waitUntil:'commit'})
+ await p.getByRole('button',{name:'Skip'}).click({timeout:8000})
  await p.getByRole('link',{name:'Flow Speaking drills'}).waitFor({timeout:8000})
  assert.equal(tries,2)
  await p.unrouteAll()
@@ -32,6 +33,7 @@ const server=http.createServer((req,res)=>{
  console.log('Automatic recovery and manual retry passed')
  dir=process.env.PREVIOUS_BUILD||'dist';const q=await browser.newPage(devices['Pixel 5'])
  await q.goto(origin)
+ if(!process.env.PREVIOUS_BUILD)await q.getByRole('button',{name:'Skip'}).click()
  await q.evaluate(async()=>{localStorage.setItem('nexus.capture.draft','saved');await navigator.serviceWorker.ready})
  const old=await q.evaluate(()=>caches.keys())
  if(process.env.PREVIOUS_BUILD){

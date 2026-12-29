@@ -8,7 +8,8 @@ export type VoiceActivity = { speakingMs: number; listeningMs: number; pausesMs:
 export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' }
-export type Assessment = { breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
+export type GoalCheck={label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
+export type Assessment = { goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
 export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
@@ -59,7 +60,7 @@ export const cloud = {
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
   removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
-  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number)=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration},{audio}),
+  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number,level:string)=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration,level},{audio}),
   transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
 

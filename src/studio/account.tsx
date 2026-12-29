@@ -1,3 +1,4 @@
+import {Welcome,focusKey} from './learning'
 import {useEffect,useState} from 'react'
 import {useLocation} from 'react-router'
 import {auth,profile} from './account-session'
@@ -31,6 +32,7 @@ export function useAccountSync(){
   return ready
 }
 export function Account(){
+  const [intro,showIntro]=useState(()=>!!profile&&profile!=='shared'&&!localStorage.getItem(focusKey))
   const [mode,choose]=useState('')
   const [login,user]=useState('')
   const [password,pass]=useState('')
@@ -71,6 +73,7 @@ export function Account(){
     }catch(e){show(e instanceof Error?e.message:'Please try again.')}
     finally{lock(false)}
   }
+  if(intro)return <div className="fixed inset-0 z-50 overflow-auto bg-background"><Welcome done={()=>showIntro(false)}/></div>
   const actions=profile?['Sync now','Sign out']:['Sign in','Join']
   return <section className="rounded-2xl border border-border bg-card p-3">
     {profile&&<p className="mb-2 text-sm">{profile==='shared'?'v · Shared workspace · Anyone with this login can read and change synced data.':'Signed in · Sync enabled'}</p>}

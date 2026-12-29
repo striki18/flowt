@@ -51,3 +51,10 @@ test('difficulty requires both attempts to pass the threshold, not an inflated a
   const weak=result({id:'weak',finishedAt:2},{},{overall:3})
   assert.equal(nextDifficulty([base,weak],base.config),'beginner')
 })
+
+test('high totals alone cannot advance a drill with missing or developing goals',()=>{
+ const row=(id,status)=>result({id,finishedAt:id},{},{goals:['One','Two','Three'].map((label,i)=>({label,quote:'Learner evidence',status:i===2?status:'achieved'}))})
+ assert.equal(nextDifficulty([row(1,'achieved'),row(2,'developing')],base.config),'beginner')
+ assert.equal(nextDifficulty([row(1,'achieved'),row(2,'unobserved')],base.config),'beginner')
+ assert.equal(nextDifficulty([row(1,'achieved'),row(2,'achieved')],base.config),'intermediate')
+})

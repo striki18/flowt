@@ -8,7 +8,7 @@ const geminiKey='test-only-gemini-key-01234567890123456789'
 const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const combined=readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*assessment.ts'.*$/m,'')
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals).ts'.*$/gm,'')
 const js=ts.transpileModule(combined,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {handle}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
@@ -285,4 +285,26 @@ test('workspace requests require a verified account or a device identity', async
   const response=await handle(new Request('https://example.invalid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'workspace'})}))
   assert.equal(response.status,401)
   assert.equal(requests.length,0)
+})
+
+test('goal checks filter invented quotations and require audio for timing',async()=>{
+  reset()
+  modelResponse={...goodResponse(),goals:[
+    {index:0,status:'achieved',quote:'I walk each morning',note:'Clear opening.'},
+    {index:1,status:'achieved',quote:'An invented quote',note:'Two points.'},
+    {index:2,status:'developing',quote:'I walk each morning',note:'Emphasise the claim.'}
+  ]}
+  const {result}=await (await finish()).json()
+  assert.equal(result.score.goals.length,3)
+  assert.equal(result.score.goals[0].status,'achieved')
+  assert.equal(result.score.goals[1].status,'unobserved')
+  assert.equal(result.score.goals[2].status,'unobserved')
+})
+test('meeting recaps need evidence from both sides of the exchange',async()=>{
+  reset()
+  storedConfig={...config,itemId:'business-recap'}
+  modelResponse={...goodResponse(),goals:[{index:0,status:'developing',quote:'I walk each morning',coachQuote:'Tom sends the report',note:'Confirm the owner.'}]}
+  const response=await finish([{speaker:'coach',text:'Tom sends the report by noon.'},validTurn])
+  const {result}=await response.json()
+  assert.equal(result.score.goals[0].status,'developing')
 })

@@ -42,6 +42,7 @@ async function run() {
     await context.route('**/*', route => new URL(route.request().url()).origin === url ? route.continue() : route.abort())
     let page = await context.newPage()
     await page.goto(url)
+    await page.getByRole('button',{name:'Skip',exact:true}).click()
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout:45000})
     for (const section of ['train','flow','read','notes']) {
       const target = page.locator('main:visible a[href="/studio/'+section+'"]:visible')

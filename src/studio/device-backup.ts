@@ -63,6 +63,7 @@ const session = z.object({
     source: z.literal("gemini"),
     status: z.enum(["failed", "scored", "insufficient_evidence"]),
     overall: num.nullable(),
+    goals:z.object({label:str,status:z.enum(["achieved","developing","unobserved"]),quote:optional,note:optional}).array().optional(),
     breakdown:z.object({task:strings,exercise:num,communication:num.nullable(),weight:num}).optional(),
     skills: skill.array(),
     notAssessed: strings.optional(),

@@ -1,3 +1,4 @@
+import {Goals,taskLevel} from './learning'
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {button,secondary,panel,h2,useStudio} from './layout'
@@ -19,7 +20,8 @@ async function resumeText(file:File){
 }
 
 export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)=>void;disabled:boolean}){
-  const {connected,geminiConfigured}=useStudio()
+  const {connected,geminiConfigured,workspace}=useStudio()
+  const level=taskLevel(workspace.sessions,"interview","Interview Preparation")
   const [step,go]=useState(0)
   const [answers,setAnswers]=useState(questions.map(()=>''))
   const [manual,setManual]=useState(false)
@@ -120,9 +122,10 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
     </>}
     {step>0&&<div className="mt-5 flex justify-between gap-2">
       <button className={secondary} onClick={()=>go(step===5&&!manual?0:step-1)}>Back</button>
+      {step===7&&<Goals id="interview" level={level}/>}
       {step<7?<button className={button} disabled={!valid} onClick={next}>Continue</button>:
       <button className={button} disabled={(!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
-        track:'flow',mode:'call',itemId:'interview',title:'Interview Preparation',subtitle:'Mock interview · '+role,other:role,
+        track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+role,other:role,
         scenarioId:'interview-'+roles.indexOf(role),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
       },JSON.stringify({position,company,companyFacts:skip?undefined:research?.facts.map(f=>f.text),job,profile}))}>Start interview</button>}
     </div>}

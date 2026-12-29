@@ -181,3 +181,30 @@ export function independentPractice(plan:ReviewPlan,sessions:Result[],now:number
   const span=days.length?Math.floor((days[days.length-1]-days[0])/day):0
   return {count:days.length,span,ready:plan.passes>=retentionIntervals.length&&days.length>=3&&span>=14}
 }
+
+// Goal evidence stays categorical. Never convert a checklist result into a skill score.
+export type GoalPlan={key:string;label:string;baseline:Result;latest:Result;note:string;passes:number;misses:number;dueAt:number|null}
+export function goalReviews(sessions:Result[],now=Date.now()){
+  const plans=new Map<string,GoalPlan>()
+  const seen=new Set<string>()
+  for(const row of [...sessions].sort((a,b)=>a.finishedAt-b.finishedAt)){
+    if(!validScoredAttempt(row)||row.finishedAt>now||!row.score.model||seen.has(row.id))continue
+    seen.add(row.id)
+    const c=row.config
+    for(const goal of row.score.goals||[]){
+      if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3)continue
+      if(!row.transcript.some(t=>t.speaker==='user'&&normalize(t.text).includes(normalize(goal.quote!))))continue
+      const key=JSON.stringify([c.track,c.itemId,c.level,c.mode,c.scenarioId,c.scenarioVersion,c.itemId==="remix"?c.title:"",goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
+      const plan=plans.get(key)
+      if(goal.status==='developing'){
+        const misses=(plan?.misses||0)+1
+        plans.set(key,{key,label:goal.label,baseline:row,latest:row,note:goal.note,misses,passes:0,dueAt:row.finishedAt+(plan?.dueAt!=null?day:0)})
+      }else if(plan&&plan.dueAt!==null&&row.finishedAt>plan.latest.finishedAt&&row.finishedAt>=plan.dueAt){
+        plan.latest=row
+        plan.passes++
+        plan.dueAt=plan.passes>=retentionIntervals.length?null:row.finishedAt+retentionIntervals[plan.passes]*day
+      }
+    }
+  }
+  return [...plans.values()].sort((a,b)=>Number(b.dueAt!==null&&b.dueAt<=now)-Number(a.dueAt!==null&&a.dueAt<=now)||b.misses-a.misses||(a.dueAt??Infinity)-(b.dueAt??Infinity))
+}

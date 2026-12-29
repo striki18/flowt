@@ -1,3 +1,4 @@
+import {Goals,Suggested} from './learning'
 import {ScoreGauge,Signal} from './visuals'
 import {saveSkillInsight} from './nexus-store'
 import {Interview} from './interview'
@@ -95,6 +96,8 @@ export function Scorecard({ result, previous }: { result: Result; previous?: Res
       <p className="mt-2 text-sm text-white/90">{score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):score.feedback}</p>
     </div>
     {score.breakdown&&<div className="my-3 grid grid-cols-2 gap-3">{[["Exercise",score.breakdown.exercise],["Communication",score.breakdown.communication]].map(([label,value])=><div key={label} className="rounded-xl bg-accent p-3 text-sm">{label}<strong className="block text-xl">{typeof value==="number"?value.toFixed(1):"—"}</strong></div>)}</div>}
+    {score.goals?.length&&previous?.score.goals?.length&&sameCoverage?<p className="mt-3 text-sm">{score.goals.filter(g=>g.status==='achieved'&&previous.score.goals?.some(old=>old.label===g.label&&old.status==='developing')).map(g=>'Improved · '+g.label).join(' · ')}</p>:null}
+    {score.goals?.length?<section className="mt-4 mb-3"><h3 className="font-semibold mb-2">Your goals</h3>{score.goals.map(g=><details key={g.label} className="border-b border-border text-sm"><summary className="flex justify-between items-center gap-2 cursor-pointer py-3"><span>{g.label}</span><strong className="shrink-0 text-xs">{g.status==='achieved'?'✓ Achieved':g.status==='developing'?'Practise':'Not observed'}</strong></summary>{g.quote?<blockquote className="text-muted">“{g.quote}”</blockquote>:null}<p className="py-2">{g.note||'More evidence is needed.'}</p></details>)}{score.goals.some(g=>g.status==='developing')&&<Link className="mt-2 inline-flex min-h-11 items-center font-medium text-primary" to="/studio/track?section=retention">Review goals ›</Link>}</section>:null}
     {score.breakdown&&<p className="my-3 text-sm">{score.feedback}</p>}
     {ordered.length>0&&!score.breakdown&&<details open><summary className="cursor-pointer py-3">Skill scores</summary><div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div></details>}
     <Replay key={result.id} result={result}/>
@@ -541,8 +544,10 @@ export function PracticePage({ track:route }: { track: Track }) {
   },[shortcut,active,search,studio])
   const original = drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const past=workspace.sessions.filter(s=>s.config.itemId===original.id&&s.config.track==='train')
-  const priorPrompt=requestedPrompt(past,search.get('level'))
-  const drill={...original,prompt:priorPrompt||promptFor(original,past.length)}
+  const repeatId=useLocation().state?.repeatId
+  useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
+  const priorPrompt=requestedPrompt(repeatId?past.filter(s=>s.id===repeatId):past.filter(s=>s.score.goals?.length),search.get('level'))
+  const drill={...original}
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
@@ -550,6 +555,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const requestedLevel=rawLevel==='beginner'||rawLevel==='intermediate'||rawLevel==='advanced'?rawLevel:undefined
   const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
   const level=requestedLevel&&(isFlow||drill.id!=='benchmark-speaking')?requestedLevel:adaptiveLevel
+  drill.prompt=priorPrompt||promptFor(original,past.length,level)
   function choose(key: string, value: string) {
     const next = new URLSearchParams(search)
     next.set(key, value)
@@ -582,6 +588,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
     </div>:<button className="return-link" disabled={soloBusy} onClick={()=>setShortcut(-1)}>‹ Flow</button>}
     </>}
+    {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
     {studio&&<>
     <h2 className="mb-3 text-lg font-semibold">Confidence Booster</h2>
 
@@ -638,6 +645,7 @@ export function PracticePage({ track:route }: { track: Track }) {
             <h2 className={`${h2} mt-4`}>Ready to practise</h2>
             <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name} · {scenario.title}</p>
             <p className="mt-1 text-xs text-muted">Difficulty: {level}{requestedLevel?' (comparable repeat)':''}</p>
+            <Goals id={buyer.id} level={level} mode={mode.id}/>
             <div className="mt-4 max-w-xs">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}

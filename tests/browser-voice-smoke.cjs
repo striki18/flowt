@@ -156,6 +156,7 @@ await page.getByText(/Compare the recording with your original/).waitFor()
 console.log('Replay records a revised answer without a new Gemini call')
 await page.goto(origin+'/studio/track?section=retention')
 await reviewLink.click();
+await page.locator('.drill-label').click()
 await page.getByText('Fixed difficulty practice',{exact:true}).waitFor();
 await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{name:/beginner/i,pressed:true}).waitFor();
 console.log('Evidence-backed review appears after assessment and preserves the original drill and difficulty');

@@ -7,7 +7,7 @@ const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('ba
 const comparison=asModule(transpile('../src/studio/comparison.ts'))
 const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
 const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
-const {freshObservations,usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const {goalReviews,freshObservations,usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
 const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
@@ -114,4 +114,17 @@ test('independent evidence persists across scheduled passes, excludes cues and r
  assert.equal(evaluate([...rows,attempt('miss',start+59*day,4),attempt('retry',start+61*day,9)]).count,0)
  const helped={...fresh(17),transcript:[{speaker:'coach',text:'Coach feedback: ask first'},transcript[1]]}
  assert.equal(evaluate([...rows.slice(0,-1),helped]).ready,false)
+})
+
+test('goal-specific practice requires matching evidence, difficulty and due dates',()=>{
+  const task=(n,status,level='beginner',quote='We can solve')=>attempt('id'+n,start+n*1000,8,{config:{level},score:{goals:[{label:'Confirm the request',quote,status,note:'Repeat the detail.'}]}})
+  const rows=[task(1,'developing'),task(2,'achieved','advanced'),task(3,'achieved','beginner','made up'),task(4,'unobserved')]
+  assert.equal(goalReviews(rows,start+day)[0].passes,0)
+  rows.push(task(5,'achieved'),task(6,'achieved'))
+  assert.equal(goalReviews(rows,start+day)[0].passes,1)
+  rows.push(task(7,'developing'))
+  const [repeat]=goalReviews(rows,start+day)
+  assert.equal(repeat.passes,0)
+  assert.equal(repeat.misses,2)
+  assert.equal(repeat.dueAt,start+day+7000)
 })

@@ -1,3 +1,4 @@
+import {Goals,taskLevel} from './learning'
 import {displayCopy} from './display-copy'
 import {useLocation} from 'react-router'
 import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
@@ -29,13 +30,17 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [latest,setLatest]=useState<Solo>()
-  const {update}=useStudio()
+  const {update,workspace}=useStudio()
+  const kind=title.startsWith("Remix")?"remix":"solo"
+  const level=taskLevel(workspace.sessions,kind,title)
+  const constraint=level==='beginner'?'':level==='intermediate'?'Change your pace to bring out one key idea.':'Restate the same point for a sceptical listener in one sentence.'
+
   const [scored,score]=useState<Result>()
   async function assessClip(row:Solo){
     if(!row.audio)return
     setBusy(true);setError('')
     try{
-      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)))
+      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level)
       score(result)
       update(old=>({...old,sessions:[result,...old.sessions.filter(s=>s.id!==result.id)]}))
     }catch(e){setError(e instanceof Error?e.message:'Assessment unavailable.')}
@@ -77,7 +82,7 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
         setRecording(false)
         const audio=new Blob(parts,{type:rec.mimeType})
         if(!audio.size){setError('No audio captured. Check your microphone.');return}
-        const row={id:crypto.randomUUID(),title,prompt,createdAt,duration:Date.now()-createdAt,audio}
+        const row={id:crypto.randomUUID(),title,prompt:[prompt,constraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
         setBusy(true)
         try{
           await saveSolo(row)
@@ -101,7 +106,8 @@ export function SoloPractice({title,prompt,disabled=false,onSaved,onRecording,se
     <summary className="cursor-pointer font-medium">{label}</summary>
     <p className="mt-3 text-sm font-medium">{title}</p>
     <p className="my-2 text-sm">{prompt}</p>
-    <p className="mb-3 text-xs text-muted">Speak for up to {seconds} seconds. Saved on this device in Track for self-review. No AI score.</p>
+    {constraint&&<p className="text-sm">{constraint}</p>}<Goals id={kind} level={level}/>
+    <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
       {'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
       <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop solo · '+elapsed+'s':'Record solo'}</button>

@@ -1,3 +1,4 @@
+import {goalReviews} from './retention'
 import {openNexus,makeMemory,insertTranscript} from './nexus-store'
 import {useEffect,useState} from 'react'
 import {SoloPractice} from './solo'
@@ -95,6 +96,7 @@ function ReviewCard({plan,now,sessions}:{plan:ReviewPlan;now:number;sessions:Res
 }
 export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
   const plans=buildReviewPlans(sessions,now)
+  const objectives=goalReviews(sessions,now)
   const checks=plans.filter(p=>p.passes>0&&p.baseline.config.track==='flow'&&p.baseline.config.mode==='call')
   const unseen=buyers.flatMap(b=>b.scenarios.map(s=>({buyer:b.id,scenario:s.id})))
     .find(pair=>!sessions.some(row=>row.config.track==='flow'&&row.config.itemId===pair.buyer&&row.config.scenarioId===pair.scenario))
@@ -104,6 +106,11 @@ export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
   const due=plans.filter(p=>p.dueAt!==null&&p.dueAt<=now).length
   return <section className={panel}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={h2}>Skill retention</h2>{plans.length>0&&<span className="text-sm text-muted">{due} due</span>}</div>
+    {objectives.length>0&&<div className="mt-4"><h3 className="font-medium">Goal reviews</h3>{objectives.map(p=><details key={p.key} className="border-b border-border text-sm">
+      <summary className="py-3 cursor-pointer">{p.label}<span className="block mt-1 text-xs text-muted">{p.baseline.config.title} · {p.baseline.config.level} · {p.dueAt===null?'Completed':p.dueAt<=now?'Due now':new Date(p.dueAt).toLocaleDateString()} · {p.passes}/{retentionIntervals.length} checks</span></summary>
+      <p>{p.note}</p>{p.misses>1&&<p className="my-2">Needs practice in {p.misses} attempts</p>}
+      <Link className={secondary+' my-2'} state={{customConfig:p.baseline.config.itemId==='custom-conversation'?p.baseline.config:undefined,repeatId:p.baseline.id}} to={repeatPracticePath(p.baseline.config)}>Review goal</Link>
+    </details>)}</div>}
     {challenge&&<div className="my-3 space-y-2 rounded-xl border border-border p-3 text-sm">
       <h3 className="font-medium">Unfamiliar buyer challenge</h3>
       <p className="text-xs text-muted">Try a full call without a coaching prompt. Scenarios already in your loaded history are excluded.</p>
@@ -115,7 +122,7 @@ export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
         <p className="mt-2 text-xs text-muted">These are separate observations. A new case alone cannot prove long-term mastery.</p>
       </details>}
     </div>}
-    {!plans.length?<p className="mt-1 text-sm text-muted">Evidence-backed weaknesses will appear here for spaced practice after your first scored sessions.</p>:<><p className="mt-1 text-sm text-muted">Repeat under comparable conditions. A score of 7/10 or higher advances the schedule; reviewing early does not replace a scheduled check.</p><div className="mt-3 space-y-2">{plans.slice(0,3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div>{plans.length>3&&<details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Show {plans.length-3} more skills</summary><div className="mt-3 space-y-2">{plans.slice(3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div></details>}</>}
+    {!plans.length?objectives.length?null:<p className="mt-1 text-sm text-muted">Evidence-backed weaknesses will appear here for spaced practice after your first scored sessions.</p>:<><p className="mt-1 text-sm text-muted">Repeat under comparable conditions. A score of 7/10 or higher advances the schedule; reviewing early does not replace a scheduled check.</p><div className="mt-3 space-y-2">{plans.slice(0,3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div>{plans.length>3&&<details className="mt-3"><summary className="cursor-pointer text-sm font-medium">Show {plans.length-3} more skills</summary><div className="mt-3 space-y-2">{plans.slice(3).map(p=><ReviewCard sessions={sessions} key={p.key} plan={p} now={now}/>)}</div></details>}</>}
   </section>
 }
 
@@ -161,7 +168,7 @@ export function VocabularyPractice({sessions}:{sessions:Result[]}){
         return <article key={word.id} className="space-y-2 border-t border-border pt-3">
           <h3 className="break-words font-medium">{word.phrase}</h3>
           <p>{word.due<=Date.now()?'Ready to practise':'Next review '+new Date(word.due).toLocaleDateString()}</p>
-          <SoloPractice label="Practise a sentence" title="Vocabulary" prompt={'Use “'+word.phrase+'” naturally in a short story.'} onSaved={()=>setAttempt(word.id)}/>
+          <SoloPractice label="Practise a sentence" title="Vocabulary" prompt={'Use “'+word.phrase+'” in an everyday situation. Say the same thing again in simpler words. Which version fits the listener?'} onSaved={()=>setAttempt(word.id)}/>
           {attempt===word.id&&<div className="flex flex-wrap gap-2">
             <button className={secondary} disabled={word.due>Date.now()} onClick={()=>void save(nextWordCheck(word,true,Date.now()))}>I used it naturally</button>
             <button className={secondary} onClick={()=>void save(nextWordCheck(word,false,Date.now()))}>Try tomorrow</button>
