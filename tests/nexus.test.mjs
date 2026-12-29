@@ -161,3 +161,12 @@ test('concept links explain two independent matches without linking generic one-
  const b=makeMemory('note','Compensation bargaining')
  assert.deepEqual(conceptLinks(a,[a,b,makeMemory('note','Pay wages paycheck')]).map(x=>x.links),[['salary ↔ compensation','negotiation ↔ bargaining']])
 })
+
+test('five-letter project names connect notes in either order, four letters alone do not',()=>{
+  const hub=makeMemory('note','Orvio and Lumera are current projects')
+  const previous=makeMemory('note','Trill evolved into orvio')
+  const aliases=makeMemory('note','Lumera also known as Cedar or Pollen')
+  assert.deepEqual(new Set(related(hub,[previous,aliases]).map(r=>r.item.id)),new Set([previous.id,aliases.id]))
+  assert.deepEqual(related(previous,[aliases,hub]).map(r=>r.item.id),[hub.id])
+  assert.equal(related(makeMemory('note','Luma draft'),[makeMemory('note','Luma launch')]).length,0)
+})

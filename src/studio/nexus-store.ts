@@ -34,7 +34,7 @@ export function normalizeUrl(input: string): string | null {
 }
 export function related(item: MemoryItem, others: MemoryItem[], max = 6): { item: MemoryItem; shared: string[] }[] {
   const a = new Set(item.topics)
-  const titles = new Set(textTokens(item.title).filter(t=>/^[a-z]{6,}$/.test(t) && !['untitled','reading','bookmark','meeting','update','project','practice','important','reminder'].includes(t)))
+  const titles = new Set(textTokens(item.title).filter(t=>/^[a-z]{5,}$/.test(t) && !['untitled','reading','bookmark','meeting','update','project','practice','important','reminder'].includes(t)))
   return others.filter(other => other.id !== item.id).map(other => {
     const shared = other.topics.filter(word => a.has(word))
     return { item: other, shared }
