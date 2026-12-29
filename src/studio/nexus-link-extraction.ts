@@ -8,7 +8,7 @@ function cleanText(text: string) {
   return text.replace(/[^\S\n]+/g, ' ').replace(/ *\n+ */g, '\n').trim()
 }
 
-function extractPage(html: string): PageSnapshot {
+function extractPage(html: string, full=false): PageSnapshot {
   // Template contents stay detached. Only extracted strings leave this function.
   const template = document.createElement('template')
   template.innerHTML = html
@@ -37,7 +37,7 @@ function extractPage(html: string): PageSnapshot {
   if (articleText.length < 60) articleText = ''
   if (!articleText && hasPassword) throw new Error('This page requires access before its text can be saved.')
   if (!title && !description && !articleText) throw new Error('This page has no readable text or page details.')
-  return { title, description, articleText: articleText.slice(0, PAGE_ARTICLE_LIMIT), fetchedAt: Date.now() }
+  return { title, description, articleText: full ? articleText : articleText.slice(0, PAGE_ARTICLE_LIMIT), fetchedAt: Date.now() }
 }
 
 async function readHtml(response: Response) {
@@ -63,7 +63,7 @@ async function readHtml(response: Response) {
   }
 }
 
-export async function fetchPageSnapshot(input: string, signal: AbortSignal): Promise<PageSnapshot> {
+export async function fetchPageSnapshot(input: string, signal: AbortSignal, purpose?:'presentation'): Promise<PageSnapshot> {
   const url = new URL(input)
   if (url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('Page text can only be saved from HTTPS links without embedded credentials.')
@@ -89,7 +89,7 @@ export async function fetchPageSnapshot(input: string, signal: AbortSignal): Pro
     }
     const html = await readHtml(response)
     request.signal.throwIfAborted()
-    return extractPage(html)
+    return extractPage(html,purpose==='presentation')
   } catch (error) {
     request.signal.throwIfAborted()
     throw error

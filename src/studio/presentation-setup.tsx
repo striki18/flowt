@@ -1,11 +1,11 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {button,secondary,panel,eyebrow} from './layout'
 import {scope} from './account-session'
 import {Goals} from './learning'
 import {resumeText} from './interview'
 import {fetchPageSnapshot} from './nexus-link-extraction'
-import {legacyWord,planOf,sectionsFor,setupPlan,onePart,type Plan} from './presentation'
+import {legacyWord,planOf,fromSection,sourceSections,sectionsFor,setupPlan,onePart,type Plan} from './presentation'
 import type {SessionConfig,Result} from './services'
 import {nextDifficulty} from './comparison'
 
@@ -29,27 +29,30 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue}:{sessio
  const fromHistory=repeat&&planOf(repeat.config)
  const [p,set]=useState<Plan>(()=>fromHistory&&retryIndex!==null&&fromHistory.sections[Number(retryIndex)]?onePart(fromHistory,Number(retryIndex)):fromHistory||{...defaults})
  const [step,go]=useState(repeat?6:0)
- const [text,write]=useState(p.material?p.sections.join('\n\n'):'')
+ const [text,write]=useState(p.material?sourceSections(p).join('\n\n'):'')
  const [url,link]=useState('')
  const [busy,wait]=useState(false)
  const [error,warn]=useState('')
  const [index,select]=useState(0)
+ useEffect(()=>{
+   if(step>=2&&p.material&&p.sections.length&&Number.isInteger(p.minutes)&&p.minutes>=1&&p.minutes<=20)checkpoint(p,index)
+ },[p,index,step])
  const draft=readDraft()
  const update=(changes:Partial<Plan>)=>set(old=>({...old,...changes}))
  const level=index?'beginner':repeat&&repeat.config.context===JSON.stringify(p)&&repeat.config.level||nextDifficulty(sessions.filter(s=>s.config.context===JSON.stringify(p)),{track:'train',itemId:'presentation'})
- const load=(v:Plan,i=0)=>{set(v);select(i);write(v.material?v.sections.join('\n\n'):'');go(6);warn('')}
+ const load=(v:Plan,i=0)=>{set(v);select(i);write(v.material?sourceSections(v).join('\n\n'):'');go(6);warn('')}
  async function importText(file?:File){
    wait(true);warn('')
    try{
-     const page=file?undefined:await fetchPageSnapshot(url.trim(),AbortSignal.timeout(12000))
+     const page=file?undefined:await fetchPageSnapshot(url.trim(),AbortSignal.timeout(12000),'presentation')
      const content=file?await (/\.doc$/i.test(file.name)?legacyWord(file):resumeText(file)):page?.articleText
-     if(!content?.trim())throw Error('No readable text. Paste an excerpt instead.')
+     if(!content?.trim())throw Error('No readable text. Paste the material instead.')
      write(content.trim());update({topic:(file?.name.replace(/\.[^.]+$/,'')||page?.title||'My presentation').slice(0,140)})
    }catch{warn('Could not read this source. Try a text document or paste the relevant passage.')}
    finally{wait(false)}
  }
  function launch(){
-   const plan=index?{...p,sections:p.sections.slice(index),part:index}:p
+   const plan=index?fromSection(p,index):p
    try{
     const config=setupPlan(plan,level)
     checkpoint(plan,0);start(config)
@@ -71,12 +74,13 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue}:{sessio
  <div className="flex gap-2"><input className={field+' min-w-0'} type="url" placeholder="Article URL" value={url} onChange={e=>link(e.target.value)}/><button disabled={!url.trim()||busy} className={secondary} onClick={()=>void importText()}>Import</button></div>
  {busy&&<p role="status">Reading…</p>}
  <textarea className={field} rows={6} placeholder="Paste or edit your material" value={text} onChange={e=>write(e.target.value)}/>
- <p className="text-xs text-muted">{text.length} / 3,000 characters · Separate sections with blank lines.</p>
- {text.length>3000&&<button className={secondary} onClick={()=>write(text.slice(0,3000))}>Use first 3,000 characters</button>}
+ <p className="text-xs text-muted">Separate sections with blank lines.</p>
  </>}
  <input className={field} placeholder="Presentation topic" maxLength={140} value={p.topic} onChange={e=>update({topic:e.target.value})}/>
  {!p.material&&<button className={secondary} onClick={()=>{const list=suggestions.filter(v=>v!==p.topic);update({topic:list[Math.floor(Math.random()*list.length)]})}}>Surprise me</button>}
- <button className={button+' w-full'} disabled={busy||!p.topic.trim()||(p.material&&(!text.trim()||text.length>3000))} onClick={()=>{update({topic:p.topic.trim(),sections:p.material?sectionsFor(text):defaults.sections,part:undefined});select(0);go(2);warn('')}}>Next</button>
+ <button className={button+' w-full'} disabled={busy||!p.topic.trim()||(p.material&&!text.trim())} onClick={()=>{const next={...p,topic:p.topic.trim(),sections:p.material?sectionsFor(text):defaults.sections,part:undefined,before:undefined,after:undefined}
+   try{setupPlan(next,'beginner')}catch(e){warn((e as Error).message);return}
+   set(next);select(0);go(2);warn('')}}>Next</button>
  </>}
  {step===2&&choices(['Clients','Investors','Colleagues','Students','Management','General audience'],audience=>{update({audience});go(3)})}
  {step===3&&choices(['Inform','Persuade','Educate','Inspire','Pitch'],objective=>{update({objective});go(4)})}
@@ -94,7 +98,7 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue}:{sessio
  <details><summary className="py-2 cursor-pointer">{p.sections.length} {p.sections.length===1?'section':'sections'} · Start at {index+1}</summary>
  {p.sections.map((s,i)=><button key={i} aria-pressed={index===i} className="block text-left text-sm w-full py-2 px-2 aria-pressed:bg-accent" onClick={()=>select(i)}>{i+1}. {s}</button>)}</details>
  <Goals id="presentation" level={level} mode={p.style==='Realistic'?undefined:p.style}/>
- {p.material&&<p className="text-xs text-muted">Starting sends the selected text for coaching and saves it with your session.</p>}
+ {p.material&&<p className="text-xs text-muted">Starting sends the full text for coaching and saves it with your session.</p>}
  <button disabled={disabled} className={button+' w-full'} onClick={launch}>Start drill</button>
  </>}
  {error&&<p role="alert">{error}</p>}

@@ -3,18 +3,22 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 function samplePdf(sentence='Synthetic mountain lesson'){
   let pdf='%PDF-1.4\n'
-  const stream='BT /F1 12 Tf 30 180 Td ('+sentence+') Tj ET'
-  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream']
+  const pages=Array.isArray(sentence)?sentence:[[sentence]]
+  const kids=pages.map((_,i)=>(4+2*i)+' 0 R').join(' ')
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  pages.forEach((lines,i)=>{
+    const stream='BT /F1 10 Tf 12 TL 20 780 Td '+lines.map(t=>'('+t+') Tj T*').join(' ')+' ET'
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R >> >> /Contents '+(5+2*i)+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream')
+  })
   const offsets=[]
   for(const [index,object] of objects.entries()){
     offsets.push(pdf.length)
     pdf+=(index+1)+' 0 obj\n'+object+'\nendobj\n'
   }
   const xref=pdf.length
-  pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')
-  return Buffer.from(pdf+'trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n'+xref+'\n%%EOF\n')
+  pdf+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')
+  return Buffer.from(pdf+'trailer\n<< /Root 1 0 R /Size '+(objects.length+1)+' >>\nstartxref\n'+xref+'\n%%EOF\n')
 }
 ;(async()=>{
  const server=process.env.FLOWT_ORIGIN?null:await (await import('vite')).preview({preview:{host:'127.0.0.1',port:5326,strictPort:true}})
@@ -109,6 +113,31 @@ function samplePdf(sentence='Synthetic mountain lesson'){
    await p.getByLabel('Upload material').setInputFiles({name,mimeType:'application/octet-stream',buffer})
    await p.waitForFunction(v=>document.querySelector('textarea')?.value.includes(v),value)
  }
+ const pages=Array.from({length:10},(_,i)=>Array.from({length:50},(_,j)=>'Evidence on page '+(i+1)+' line '+(j+1)+' explains the project decision and delivery plan.'))
+ await p.getByLabel('Upload material').setInputFiles({name:'Ten pages.pdf',mimeType:'application/pdf',buffer:samplePdf(pages)})
+ await p.waitForFunction(()=>document.querySelector('textarea')?.value.includes('page 10 line 50'))
+ await click('Next')
+ await click('Investors')
+ await click('Pitch')
+ await click('15 min')
+ await p.getByRole('button',{name:/Guided/}).click()
+ await p.locator('summary').filter({hasText:'Start at'}).click()
+ const checkPages=async()=>{
+  const all=await p.locator('.drill-sheet details button[aria-pressed]').allTextContents()
+  const source=all.map(x=>x.replace(/^\d+\. /,'')).join(' ').replace(/\s+/g,' ')
+  assert.ok(source.length>30000)
+  for(const line of pages.flat())assert(source.includes(line),line)
+ }
+ await checkPages()
+ await p.reload()
+ await p.getByRole('button',{name:/Continue · Ten pages/}).click()
+ await p.getByText('Investors · Pitch · 15 min',{exact:true}).waitFor()
+ await p.getByText(/beginner · Guided/i).first().waitFor()
+ await p.locator('summary').filter({hasText:'Start at'}).click()
+ await checkPages()
+ console.log('10-page PDF, all 500 lines present before and after reload')
+ await go('flow?drill=presentation')
+ await click('Present from material')
  await p.route('https://example.test/brief',r=>r.fulfill({contentType:'text/html',headers:{'Access-Control-Allow-Origin':'*'},body:'<title>Article</title><article>Source brief for our presentation. Explain what this trial showed to a new audience in plain language.</article>'}))
  await p.getByPlaceholder('Article URL').fill('https://example.test/brief')
  await click('Import')

@@ -374,3 +374,27 @@ test('realistic presentation still needs Q&A and the live coach receives the sel
  const {result}=await (await finish([validTurn,validTurn])).json()
  assert.equal(result.score.status,'insufficient_evidence')
 })
+
+test('all three presentation modes retain the entire source at start, storage, reconnect and assessment',async()=>{
+ const pages=Array.from({length:10},(_,i)=>('Evidence for '+i+' ').repeat(260)+'unique-page-'+(i+1)+'-end')
+ for(const style of ['Guided','Rehearsal','Realistic']){
+  reset()
+  const c=talk(style)
+  c.context=JSON.stringify({...JSON.parse(c.context),minutes:15,sections:[pages.slice(0,5).join(' '),pages.slice(5).join(' ')]})
+  const started=await invoke({action:'start',config:c,accent:'uk'})
+  assert.equal(started.status,200)
+  assert.equal(inserted.config.context,c.context)
+  const turns=[{...validTurn,text:validTurn.text+' My daily walk also gives me time to plan the rest of my day.'},{speaker:'coach',text:'How long?'},validTurn]
+  assert.equal((await invoke({action:'reconnect',id,accent:'uk',turns})).status,200)
+  const {result}=await (await finish(turns,900)).json()
+  assert.equal(result.config.context,c.context)
+  const calls=geminiCalls()
+  assert.equal(calls.length,3)
+  for(const request of calls){
+   const text=request.body.bidiGenerateContentSetup?.systemInstruction.parts[0].text??request.body.contents[0].parts[0].text
+   for(const page of pages)assert.ok(text.includes(page),style)
+  }
+ }
+ reset()
+ assert.equal((await invoke({action:'start',config:{...config,context:'a'.repeat(4001)},accent:'uk'})).status,400)
+})

@@ -132,7 +132,16 @@ test('presentation sections, single retries, config bounds and legacy DOC pieces
  assert.deepEqual(planOf(setupPlan(p,'advanced')),p)
  assert.deepEqual(onePart(p,1).sections,['Evidence'])
  assert.equal(onePart(p,1).style,'Guided')
- assert.throws(()=>setupPlan({...p,sections:['x'.repeat(4010)]},'beginner'))
+ const long=Array.from({length:10},(_,i)=>'Page '+(i+1)+' '+('supporting evidence '.repeat(240))+'end'+i).join('\n\n')
+ const full=sectionsFor(long)
+ assert.ok(full.length<=8)
+ assert.equal(full.join(' ').replace(/\s+/g,' '),long.replace(/\s+/g,' '))
+ const {sourceSections,fromSection}=await load('../src/studio/presentation.ts')
+ for(const style of ['Guided','Realistic','Rehearsal']){
+   const saved=planOf(setupPlan({...p,sections:full,style},'beginner'))
+   assert.deepEqual(saved.sections,full)
+   assert.deepEqual(sourceSections(onePart(fromSection(saved,2),1)),full)
+ }
  const word=Buffer.alloc(1024),table=Buffer.alloc(64)
  word.writeUInt16LE(0xa5ec);word.writeUInt32LE(10,76)
  table[0]=2;table.writeUInt32LE(28,1);table.writeUInt32LE(5,9);table.writeUInt32LE(10,13)

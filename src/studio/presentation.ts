@@ -1,35 +1,55 @@
 import type {SessionConfig} from './services'
-export type Plan={v:1;topic:string;audience:string;objective:string;minutes:number;style:'Guided'|'Rehearsal'|'Realistic';sections:string[];material:boolean;part?:number}
+export type Plan={v:1;topic:string;audience:string;objective:string;minutes:number;style:'Guided'|'Rehearsal'|'Realistic';sections:string[];material:boolean;part?:number;before?:string[];after?:string[]}
 export function planOf(config:SessionConfig):Plan|undefined{
  if(config.itemId!=='presentation')return
  try{const p=JSON.parse(config.context);if(p.v===1&&Array.isArray(p.sections)&&p.sections.length)return p}catch{}
 }
+// Keep every paragraph. Balance long sources into at most eight review ranges
+// without repeatedly merging thousands of tiny paragraphs.
 export function sectionsFor(text:string){
- const paragraphs=text.trim().split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean)
- const result:string[]=[]
- for(let p of paragraphs){
-   while(p.length>800){
-     const pos=Math.max(p.lastIndexOf(' ',800),p.lastIndexOf('\n',800))
-     const cut=pos>350?pos:800
-     result.push(p.slice(0,cut));p=p.slice(cut).trim()
+ const parts=text.trim().split(/\n\s*\n/u).map(s=>s.trim()).filter(Boolean)
+ const sections:string[]=[]
+ const size=Math.max(800,Math.ceil(text.length/8))
+ for(const paragraph of parts){
+   let pos=0
+   while(paragraph.length-pos>size){
+     const end=pos+size
+     const space=Math.max(paragraph.lastIndexOf(' ',end),paragraph.lastIndexOf('\n',end))
+     const cut=space>pos+size/2?space:end+(/[\uD800-\uDBFF]/.test(paragraph[end-1])?1:0)
+     sections.push(paragraph.slice(pos,cut))
+     pos=cut
    }
-   if(p)result.push(p)
+   if(pos<paragraph.length)sections.push(paragraph.slice(pos))
  }
- while(result.length>8){
-   let i=0
-   for(let j=1;j+1<result.length;j++)if(result[j].length+result[j+1].length<result[i].length+result[i+1].length)i=j
-   result.splice(i,2,result[i]+'\n'+result[i+1])
+ if(sections.length<=8)return sections
+ const groups:string[][]=[]
+ let used=0
+ for(const section of sections){
+   if(!groups.length||(groups.length<8&&used>=groups.length*text.length/8))groups.push([])
+   groups[groups.length-1].push(section)
+   used+=section.length+2
  }
- return result
+ return groups.map(group=>group.join('\n\n'))
+}
+export function sourceSections(p:Plan){
+ return [...p.before||[],...p.sections,...p.after||[]]
+}
+export function fromSection(p:Plan,index:number,only=false):Plan{
+ const end=only?index+1:p.sections.length
+ return {...p,part:(p.part??0)+index,sections:p.sections.slice(index,end),
+   before:[...p.before||[],...p.sections.slice(0,index)],
+   after:[...p.sections.slice(end),...p.after||[]]}
 }
 export function setupPlan(p:Plan,level:SessionConfig['level']):SessionConfig{
  const context=JSON.stringify(p)
- if(context.length>4000)throw Error('Shorten your excerpt to fit this session.')
- return {track:'train',itemId:'presentation',title:p.topic,subtitle:[p.style,p.audience,p.objective,p.minutes+' min'].join(' · '),other:'Audience',context,level,
+ // Match the API request envelope. Never silently shorten the source.
+ const config:SessionConfig={track:'train',itemId:'presentation',title:p.topic,subtitle:[p.style,p.audience,p.objective,p.minutes+' min'].join(' · '),other:'Audience',context,level,
  prompts:p.sections.map((s,i)=>('Section '+(i+1)+' · '+s).slice(0,990))}
+ if(JSON.stringify({action:'start',config,accent:'uk'}).length>500000)throw Error('This document exceeds the session request size. No text was shortened.')
+ return config
 }
 export function onePart(p:Plan,index:number):Plan{
- return {...p,part:(p.part??0)+index,style:'Guided',sections:[p.sections[index]],minutes:Math.max(1,Math.round(p.minutes/p.sections.length))}
+ return {...fromSection(p,index,true),style:'Guided',minutes:Math.max(1,Math.round(p.minutes/p.sections.length))}
 }
 
 // Word 97–2003 main story, using the document's piece table. Ignore macros and embedded objects.
