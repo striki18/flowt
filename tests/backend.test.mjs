@@ -412,10 +412,10 @@ test('Experiment checks common dimensions and compares submitted Remix audio onl
   assert.equal(result.score.goals[0].label,remix?'Keep the central idea':'Set the scene')
   const calls=geminiCalls()
   assert.equal(calls[0].body.contents[0].parts.filter(p=>p.inlineData).length,1)
-  const parts=calls[1].body.contents[0].parts
+  const parts=calls[2].body.contents[0].parts
   assert.equal(parts.filter(p=>p.inlineData).length,remix?2:1)
   if(remix)assert.ok(parts.some(p=>p.text==='Earlier delivery: Persuasive'))
-  const dimensions=calls[1].body.generationConfig.responseJsonSchema.properties.skills.items.properties.name.enum
+  const dimensions=calls[2].body.generationConfig.responseJsonSchema.properties.skills.items.properties.name.enum
   for(const key of ['Structure','Clarity','Vocabulary','Delivery','Articulation','Pace','Pauses','Fluency','Effectiveness'])assert.ok(dimensions.includes(key),key)
   assert.equal(dimensions.includes('Meaning preserved'),remix)
  }
@@ -440,7 +440,7 @@ test('audio audit repairs learner captions, verifies fillers and retries missing
   storedConfig={...config,itemId:'state-point-first'}
   const turns=[{speaker:'coach',text:'I haven’t imported'}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.'}]
   let calls=0
-  modelResponse=()=>++calls===1?{
+  modelResponse=body=>++calls===1?{fillerEvents:[{second:3,word:'mm',anchor:'I walk each morning'}]}:calls===2?{
     ...goodResponse([goodSkill,{...goodSkill,name:'Control',issue:'Required repetition due to missed audio cues.'}]),
     captionRepairs:[0,1].map(turn=>({turn,original:'I haven’t imported',heard:'I have an important meeting'})),
     fillerEvents:[{second:2,word:'um',anchor:'I walk each morning'},{second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
@@ -450,7 +450,9 @@ test('audio audit repairs learner captions, verifies fillers and retries missing
   form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
   const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
   const {result}=await res.json()
-  assert.equal(calls,2)
+  assert.equal(calls,3)
+  assert.equal(result.score.coverage.events[0].word,'mm')
+  assert.ok(!JSON.stringify(geminiCalls()[0].body).includes('I walk each morning'))
   assert.equal(result.transcript[0].text,turns[0].text)
   assert.match(result.transcript[1].text,/important meeting/)
   assert.equal(result.score.analytics.fillers,1)
