@@ -122,3 +122,21 @@ test('a failed exchange can be retried despite high scores, and transfers only o
  row.score.goals=[{label:'Price',status:'developing',quote:'I agree',note:'Name the condition.'}]
  assert.match(retryMoment(row).practice,/Name the condition/)
 })
+
+test('presentation sections, single retries, config bounds and legacy DOC pieces',async()=>{
+ const {sectionsFor,onePart,planOf,setupPlan,wordStory}=await load('../src/studio/presentation.ts')
+ const sections=sectionsFor('Opening\n\nEvidence\n\nClose')
+ assert.deepEqual(sections,['Opening','Evidence','Close'])
+ assert.equal(sectionsFor('Example\n\n'.repeat(20)).length,8)
+ const p={v:1,sections,minutes:15,topic:'Pitch',material:true,style:'Realistic'}
+ assert.deepEqual(planOf(setupPlan(p,'advanced')),p)
+ assert.deepEqual(onePart(p,1).sections,['Evidence'])
+ assert.equal(onePart(p,1).style,'Guided')
+ assert.throws(()=>setupPlan({...p,sections:['x'.repeat(4010)]},'beginner'))
+ const word=Buffer.alloc(1024),table=Buffer.alloc(64)
+ word.writeUInt16LE(0xa5ec);word.writeUInt32LE(10,76)
+ table[0]=2;table.writeUInt32LE(28,1);table.writeUInt32LE(5,9);table.writeUInt32LE(10,13)
+ table.writeUInt32LE(0x40000000+1200,19);table.writeUInt32LE(700,27)
+ word.write('Hello',600);word.write(' café',700,'utf16le')
+ assert.equal(wordStory(word,table),'Hello café')
+})

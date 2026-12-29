@@ -3,12 +3,12 @@ import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 // The caller owns the microphone, recording and active clock. A socket can
 // be replaced without destroying that capture or creating a new assessment.
 type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
-type Options = { muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
+type Options = { quiet?:boolean; muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
 export type VoiceConnection = {
   begin:(continuation?:boolean)=>void
   pause:()=>void
   resume:()=>void
-  prompt:()=>void
+  prompt:(text?:string)=>void
   snapshot:()=>VoiceSnapshot
   finish:()=>Promise<VoiceSnapshot>
   close:()=>void
@@ -111,7 +111,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
           if(sc&&(begun||ending)){
             if(sc.interrupted)stopAudio()
             if(sc.inputTranscription?.text)caption('user',sc.inputTranscription.text)
-            if(sc.outputTranscription?.text)caption('coach',sc.outputTranscription.text)
+            if(!options.quiet&&sc.outputTranscription?.text)caption('coach',sc.outputTranscription.text)
             for(const p of sc.modelTurn?.parts||[]){
               if(!p.inlineData?.data||!p.inlineData.mimeType?.startsWith('audio/'))continue
               // This is an estimate from microphone activity to the first
@@ -121,7 +121,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
                 if(delay>=0&&delay<=30000&&responseLatenciesMs.length<200)responseLatenciesMs.push(delay)
                 awaitingResponse=false;lastLatencySpeech=lastSpeech
               }
-              if(!readAloud||paused||ending)continue
+              if(options.quiet||!readAloud||paused||ending)continue
               const rate=Number(p.inlineData.mimeType.match(/rate=(\d+)/)?.[1]||24000)
               if(!Number.isFinite(rate)||rate<8000||rate>96000)continue
               const buffer=playbackBuffer(context,p.inlineData.data,rate),node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination)
@@ -169,11 +169,11 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
         if(!ready||closed)throw new Error('Live practice disconnected before practice began.')
         begun=true;paused=false;resetSpeech()
         stream.getAudioTracks().forEach(t=>t.enabled=!options.muted?.())
-        send({realtimeInput:{text:continuation?'Continue the existing practice from the supplied conversation history; do not restart.':'Begin the practice now with your opening line.'}})
+        if(!options.quiet)send({realtimeInput:{text:continuation?'Continue the existing practice from the supplied conversation history; do not restart.':'Begin the practice now with your opening line.'}})
       },
       pause(){paused=true;stream.getAudioTracks().forEach(t=>t.enabled=false);send({realtimeInput:{audioStreamEnd:true}});stopAudio();resetSpeech()},
       resume(){if(!ready||closed)throw new Error('Reconnect to resume practice.');current=undefined;resetSpeech();paused=false;stream.getAudioTracks().forEach(t=>t.enabled=!options.muted?.())},
-      prompt(){if(!paused&&ready)send({realtimeInput:{text:options.interview?'Continue with the next relevant interview question based on the job responsibilities and previous answer.':'Continue with the next appropriate coaching prompt or buyer objection.'}})},
+      prompt(text){if(text){current=undefined;utteranceStart=options.now()}if(!options.quiet&&!paused&&ready)send({realtimeInput:{text:text||(options.interview?'Continue with the next relevant interview question based on the job responsibilities and previous answer.':'Continue with the next appropriate coaching prompt or buyer objection.')}})},
       snapshot,
       async finish(){
         ending=true;paused=true;stopAudio()

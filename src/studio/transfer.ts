@@ -28,7 +28,13 @@ export function retryMoment(row:Result){
 const targets:Record<string,string[]>={
  Structure:['presentation','organize-thoughts'],
  Opener:['hook-practice','presentation'],
- Close:['one-minute-talk','presentation'],
+ Close:['persuade-me','one-minute-talk','presentation'],
+ Explanation:['explain-simply','state-point-first'],
+ 'Content understanding':['explain-simply','support-opinion'],
+ 'Audience engagement':['hook-practice','adapt-to-listener'],
+ 'Question handling':['handle-the-derail','answer-directly'],
+ 'Time management':['one-minute-talk','pace-control'],
+ Transitions:['organize-thoughts','story-arc'],
  Persuasion:['persuade-me','presentation'],
  'Audience adaptation':['adapt-to-listener','presentation'],
  'Boundary setting':['business-disagree','negotiation-boundaries'],
@@ -44,7 +50,7 @@ const targets:Record<string,string[]>={
  Fluency:['no-fillers','negotiation-close','impromptu-talk'],
  Pace:['pace-control','business-results','negotiation-package'],
  Pauses:['pause-practice','negotiation-anchor','one-minute-talk'],
- 'Vocal variety':['story-arc','negotiation-pressure','toast-and-thanks'],
+ 'Vocal variety':['pace-control','story-arc','negotiation-pressure','toast-and-thanks'],
  Vocabulary:['better-verbs','negotiation-protect-value','business-feedback'],
  Control:['reset-mid-sentence','negotiation-pressure','business-disagree'],
  Clarity:['be-precise','negotiation-close','business-delegate'],
@@ -52,6 +58,12 @@ const targets:Record<string,string[]>={
 export function transferCue(id:string,key:string|null){
  if(!key||!Object.hasOwn(targets,key)||!targets[key].includes(id))return ''
  const actions:Record<string,string>={
+   Explanation:'Explain the point in your own words.',
+   'Content understanding':'Use one accurate example.',
+   'Audience engagement':'Connect your point to a listener’s need.',
+   'Question handling':'Answer the concern before returning to your point.',
+   'Time management':'Keep one example and leave time to close.',
+   Transitions:'Link each idea to the one before it.',
    Structure:'Use a clear opening, example and conclusion.',
    Opener:'Start with a question your audience cares about.',
    Close:'End with one specific request.',

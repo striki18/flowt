@@ -8,7 +8,7 @@ import {cloud,type CompanyResearch,type SessionConfig} from './services'
 const questions=['What role are you in or working towards?','What experience or projects have you worked on?','What did you study or train in?','What achievement are you proud of?']
 const roles=['HR','Hiring manager','CEO','Owner']
 const field='mt-3 w-full rounded-xl border border-border bg-background p-3 text-base'
-async function resumeText(file:File){
+export async function resumeText(file:File){
   if(!/\.docx$/i.test(file.name))return extractReading(file)
   if(file.size>10000000)throw Error('Choose a smaller document.')
   const {unzipSync,strFromU8}=await import('fflate')

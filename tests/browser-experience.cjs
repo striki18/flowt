@@ -1,6 +1,21 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
+function samplePdf(sentence='Synthetic mountain lesson'){
+  let pdf='%PDF-1.4\n'
+  const stream='BT /F1 12 Tf 30 180 Td ('+sentence+') Tj ET'
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream']
+  const offsets=[]
+  for(const [index,object] of objects.entries()){
+    offsets.push(pdf.length)
+    pdf+=(index+1)+' 0 obj\n'+object+'\nendobj\n'
+  }
+  const xref=pdf.length
+  pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')
+  return Buffer.from(pdf+'trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n'+xref+'\n%%EOF\n')
+}
 ;(async()=>{
  const server=process.env.FLOWT_ORIGIN?null:await (await import('vite')).preview({preview:{host:'127.0.0.1',port:5326,strictPort:true}})
  const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5326'
@@ -16,6 +31,10 @@ const fs=require('node:fs')
   score:{model:'fixture',status:'scored',overall:8-i*.55,rubricVersion:'flowt-v2',feedback:'Lead with the result.',skills:[{name:'Structure',value:7,evidence:['customer experience']}]}
  }))
  sessions[0].score.goals=[{label:'Open with a hook',status:'achieved',quote:'We improve',note:'Effective opening.'},{label:'Develop two distinct points',status:'developing',quote:sessions[0].transcript[0].text,note:'Separate the second idea.'},{label:'Emphasise the main claim',status:'unobserved'}]
+ const talk={v:1,style:'Rehearsal',audience:'Clients',objective:'Pitch',minutes:5,material:true,topic:'Follow-ups',sections:['Meetings','Follow-up']}
+ const example=sessions[4]
+ example.config={...example.config,itemId:'presentation',title:talk.topic,context:JSON.stringify(talk),subtitle:'Rehearsal · Clients'}
+ example.score.sections=[{index:1,at:1,first:0,last:0,value:7,seconds:4,note:'Strong ending',correction:'Name the next step.'}]
  await p.route('**/*',r=>{
    const u=new URL(r.request().url())
    if(u.origin===origin)return r.continue()
@@ -61,10 +80,55 @@ const fs=require('node:fs')
  assert.equal(await p.getByText('What are we practising?').count(),0)
  await snap('sales')
  await p.getByRole('link',{name:/Presentation/}).click()
- await p.getByText(/Speak to a friendly group/).waitFor()
+ await click('Present a topic')
+ await click('Surprise me')
+ await p.getByPlaceholder('Presentation topic').fill('A shorter meeting')
+ await click('Next')
+ await click('Investors')
+ await click('Pitch')
+ await click('5 min')
+ await p.getByText('Realistic',{exact:false}).first().click()
+ await p.getByText(/Investors · Pitch/).waitFor()
  assert.equal(await p.locator('.drill-sheet [aria-label="Your goals"] li').count(),3)
  await p.getByRole('button',{name:'Start drill'}).waitFor()
  await snap('presentation')
+ await go('flow?drill=presentation')
+ await click('Present from material')
+ const doc=require('cfb'), fixture=doc.utils.cfb_new()
+ const word=Buffer.alloc(1024),table=Buffer.alloc(32)
+ word.writeUInt16LE(0xa5ec);word.writeUInt32LE(11,76)
+ table[0]=2;table.writeUInt32LE(16,1);table.writeUInt32LE(11,9)
+ table.writeUInt32LE(0x40000000+1200,15);word.write('Legacy talk',600)
+ doc.utils.cfb_add(fixture,'WordDocument',word)
+ doc.utils.cfb_add(fixture,'0Table',table)
+ for(const [name,buffer,value] of [
+  ['Example.doc',doc.write(fixture,{type:'buffer'}),'Legacy talk'],
+  ['Example.docx',Buffer.from(require('fflate').zipSync({'word/document.xml':Buffer.from('<doc><p>Word talk</p></doc>')})),'Word talk'],
+  ['Example.pdf',samplePdf('Text talk'),'Text talk']
+ ]){
+   await p.getByLabel('Upload material').setInputFiles({name,mimeType:'application/octet-stream',buffer})
+   await p.waitForFunction(v=>document.querySelector('textarea')?.value.includes(v),value)
+ }
+ await p.route('https://example.test/brief',r=>r.fulfill({contentType:'text/html',headers:{'Access-Control-Allow-Origin':'*'},body:'<title>Article</title><article>Source brief for our presentation. Explain what this trial showed to a new audience in plain language.</article>'}))
+ await p.getByPlaceholder('Article URL').fill('https://example.test/brief')
+ await click('Import')
+ await p.waitForFunction(()=>document.querySelector('textarea')?.value.includes('Source brief'))
+ await p.getByLabel('Upload material').setInputFiles({name:'Example.txt',mimeType:'text/plain',buffer:Buffer.from('First section\n\nSecond section')})
+ await p.waitForFunction(()=>document.querySelector('textarea')?.value.includes('Second section'))
+ await click('Next')
+ await click('Students')
+ await click('Educate')
+ await click('2 min')
+ await p.getByRole('button',{name:/Guided/}).click()
+ await p.getByText(/2 sections/).waitFor()
+ await go('flow?drill=presentation')
+ await p.getByText('Previous presentations',{exact:true}).click()
+ await p.getByRole('link',{name:/Review ·/}).first().click()
+ await p.getByText(/Section 2 · 4s/).click()
+ await p.getByText('Name the next step.',{exact:true}).waitFor()
+ await p.getByRole('link',{name:'Retry section'}).click()
+ await p.getByText(/Guided ·|· Guided/i).first().waitFor()
+ await p.getByText(/1 section/).waitFor()
  await p.locator('.return-link').click()
  await p.getByRole('link',{name:'Sales calls'}).click()
  await p.getByText('What are we practising?').waitFor()

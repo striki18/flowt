@@ -342,3 +342,35 @@ test('six checks survive save, require learner evidence and reject invented cues
  assert.equal(result.score.behaviours.length,6)
  assert.deepEqual(result.score.behaviours.filter(b=>b.status==='achieved').map(b=>b.id),['confidence'])
 })
+
+const talk=(style)=>({...config,itemId:'presentation',title:'Morning walks',context:JSON.stringify({v:1,style,topic:'Morning walks',minutes:5,audience:'Colleagues',objective:'Inform',material:true,sections:['Why walk?','A routine']})})
+test('guided and uninterrupted talks score without questions, with supported section feedback only',async()=>{
+ for(const mode of ['Guided','Rehearsal']){
+  reset()
+  storedConfig=talk(mode)
+  const first={index:0,first:0,last:0,value:8,quote:'I walk each morning',note:'Good hook',correction:'Show the effect'}
+  modelResponse={...goodResponse(),sections:[first,{...first,index:1,first:1,last:1,quote:'invented detail'}]}
+  const {result}=await (await finish([{...validTurn,startMs:1000,endMs:6000},{speaker:'user',text:'I try to take the long route to the office every Friday.',startMs:7000,endMs:13000}],15,{activity:{markers:[6500]}})).json()
+  assert.equal(result.score.status,'scored')
+  assert.equal(result.score.sections.length,1)
+  assert.equal(result.score.sections[0].seconds,5)
+  assert.equal(result.score.sections[0].at,1)
+  assert.equal(result.score.goals.length,3)
+  const request=geminiCalls()[0].body
+  assert.ok(request.generationConfig.responseJsonSchema.required.includes('sections'))
+  assert.match(request.contents[0].parts[0].text,/Colleagues/)
+ }
+})
+test('realistic presentation still needs Q&A and the live coach receives the selected mode',async()=>{
+ for(const mode of ['Guided','Realistic','Rehearsal']){
+  reset()
+  assert.equal((await invoke({action:'start',config:talk(mode),accent:'us'})).status,200)
+  const instruction=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+  assert.ok(instruction.includes(mode))
+  assert.ok(instruction.includes('Colleagues'))
+ }
+ reset()
+ storedConfig=talk('Realistic')
+ const {result}=await (await finish([validTurn,validTurn])).json()
+ assert.equal(result.score.status,'insufficient_evidence')
+})
