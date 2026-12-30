@@ -225,6 +225,12 @@ await page.getByRole('button',{name:'End drill & score'}).click()
 await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
 console.log('Business Vocabulary: 8 exercises, advanced workplace session and scorecard passed')
 await page.goto(origin+'/studio/flow')
+if(!process.env.FLOWT_PREVIEW){
+ assert.equal(await page.getByRole('link',{name:'Conversations'}).count(),0)
+ await page.goto(origin+'/studio/flow?conversations=1')
+ await page.getByRole('link',{name:'Interview Preparation'}).waitFor()
+ assert.equal(await page.getByText('AI conversation partners').count(),0)
+}else{
 await page.getByRole('link',{name:'Conversations'}).tap()
 await page.getByText('AI conversation partners').waitFor()
 const initialFinishes=finishes.length
@@ -275,6 +281,7 @@ assert.equal(config.subtitle,'Guided practice')
 await page.getByRole('button',{name:'End conversation & score'}).click()
 await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
 console.log('Guest selection, topic, guided session, end and scorecard passed')
+}
 await page.goto(origin+'/studio/flow')
 await page.getByRole('link',{name:'Interview Preparation'}).tap()
 const act=async name=>page.getByRole('button',{name,exact:true}).click()

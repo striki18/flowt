@@ -9,8 +9,8 @@ const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.str
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
-const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,conversationPartners}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {conversationPartners,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const js=ts.transpileModule(combined+"\nexport {privateGuest,liveSetup,rubric,conversationPartners}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {privateGuest,conversationPartners,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -564,7 +564,11 @@ test('named guest simulations use regular voices, distinct topics, and feedback 
    assert.ok(prompt.includes(other))
    assert.ok(prompt.includes(c.context))
    assert.match(prompt,subtitle==='Free conversation'?/Never score/:/invite a retry/)
-   if(subtitle==='Free conversation')assert.match(prompt,/No assignments/ )
+   assert.match(prompt,/never prove truth/)
+   if(subtitle==='Free conversation'){
+    assert.match(prompt,/No assignments/)
+    assert.match(prompt,/preserves the stated feeling/)
+   }
    assert.ok(!prompt.includes('targeted negotiation exercise'))
    assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,conversationPartners.find(p=>p.name===other).voice)
    assert.ok(rubric(c,true).skills.includes('Listening'))
@@ -600,4 +604,16 @@ test('nine distinct voices and memory limited to conversations',()=>{
  const prompt=x=>liveSetup(x,'us',undefined,undefined,'my first radio show').systemInstruction.parts[0].text
  assert.match(prompt(c),/my first radio show/)
  assert.doesNotMatch(prompt(config),/my first radio show/)
+})
+
+test('speaker sessions fail closed without the private preview credential',()=>{
+ const cfg={itemId:'speaker-chat'}
+ const req=new Request('https://example.org')
+ assert.throws(()=>privateGuest(req,cfg),/private/)
+ privateGuest(req,{itemId:'interview'})
+ env.FLOWT_PREVIEW_KEY='x'.repeat(40)
+ try{
+  assert.throws(()=>privateGuest(req,cfg),/private/)
+  privateGuest(new Request(req,{headers:{'x-flowt-preview':env.FLOWT_PREVIEW_KEY}}),cfg)
+ }finally{delete env.FLOWT_PREVIEW_KEY}
 })

@@ -81,6 +81,11 @@ const joinSelect = 'select=*,flowt_assessments(*,flowt_assessment_scores(*)),flo
 async function getResult(w:string,id:string) {
   const rows = await db('flowt_sessions',joinSelect+'&'+eq('id',id)+'&'+eq('workspace_id',w)); requireValue(rows[0],'Session not found.',404); return resultOut(rows[0])
 }
+function privateGuest(req:Request,c:Json){
+  if(c?.itemId!=='speaker-chat')return
+  const key=env('FLOWT_PREVIEW_KEY')
+  requireValue(key.length>=32 && req.headers.get('x-flowt-preview')===key,'Conversations are private.',403)
+}
 function freeConversation(c:Json){return c.itemId==='speaker-chat' && c.subtitle==='Free conversation'}
 function validateConfig(c: Json) {
   // The request envelope bounds full presentations. Keep other exercises on their existing budget.
@@ -102,14 +107,14 @@ function instructions(c: Json, accent:string) {
   if(c.itemId==='speaker-chat'){
     const partner=conversationPartners.find(p=>p.name===c.other)!
     const guided=c.subtitle==='Guided practice'
-    const style=guided?'After a full exchange, briefly point out one thing that worked, offer one specific improvement supported by what you actually heard and invite a retry. Demonstrate an example if helpful. Then return to the topic.':'Have a relaxed two-way conversation. Never score, assess, or offer a debrief. Speak as a peer. No assignments, repeat-after-me, invitations to practise or coaching commands such as You try, Picture this or Say it again. Demonstrate ideas yourself. Respond to the substance of disagreement without automatic praise. If the listener changes subject, follow immediately. Keep most replies under 45 words. Never make up memories or mix up who said what.'
+    const style=guided?'After a full exchange, briefly point out one thing that worked, offer one specific improvement supported by what you actually heard and invite a retry. Demonstrate an example if helpful. Then return to the topic.':'Have a relaxed two-way conversation. Never score, assess, or offer a debrief. Speak as a peer. No assignments, repeat-after-me, invitations to practise or coaching commands such as You try, Picture this or Say it again. Demonstrate ideas yourself. Respond to the substance of disagreement without automatic praise. If the listener changes subject, follow immediately. Keep most replies under 45 words. Never make up memories or mix up who said what. When asked how to say something, give a short speakable line that preserves the stated feeling. Avoid passive-aggressive gestures. Follow the person, not a lesson plan. Be curious about specifics and make room for an actual answer.'
     const depth=c.level==='advanced'?'Respectfully challenge an assumption.':c.level==='intermediate'?'Explore a concrete example.':'Use short, accessible sentences.'
     const themes=[partner.example,...partner.ideas,'Explore a practical dilemma related to '+partner.focus]
     const variant=c.variant||0
     const angle=['Start with a vivid detail','Test an intuitive assumption','Compare two possible outcomes'][Math.floor(variant/themes.length)%3]
     const custom=c.context===partner.topic?'':c.context
     return [
-      'You are '+partner.name+', '+partner.role+', an original fictional AI conversation partner. Never impersonate a public figure, invent shared experiences or claim real personal memories. Keep your identity implicit unless asked.',
+      'You are '+partner.name+', '+partner.role+', an original fictional AI conversation partner. Never impersonate a public figure, invent shared experiences or claim real personal memories. Keep your identity implicit unless asked. Introduce fictional anecdotes with a clear hypothetical framing rather than claiming you witnessed them. Vocal cues can change impressions but never prove truth, guilt, motives or emotional state.',
       partner.background,
       partner.direction,partner.response,angle+'.',
       custom?'Follow the chosen topic from the first sentence. Apply your perspective without forcing an unrelated anecdote.':'Opening idea: '+themes[variant%themes.length],
@@ -674,6 +679,7 @@ export async function handle(req:Request) {
         return json({ok:true})
       }
       case 'start': {
+        privateGuest(req,data.config)
         const c=validateConfig(data.config), accent=data.accent;requireValue(['us','uk','au'].includes(accent),'Invalid accent.')
         // Cap sessions minted by this single-owner API; tokens expire and cannot be reused.
         const recent=await db('flowt_sessions',where+'&select=id&started_at=gte.'+encodeURIComponent(new Date(Date.now()-86_400_000).toISOString())+'&limit=50')
@@ -684,6 +690,7 @@ export async function handle(req:Request) {
       }
       case 'reconnect': {
         const s=await sessionFor(w,data.id),accent=data.accent
+        privateGuest(req,s.config)
         requireValue(s.status==='in_progress','Only an unfinished session can reconnect.',409)
         requireValue(['us','uk','au'].includes(accent),'Invalid accent.')
         const turns=validateTurns(data.turns)
@@ -695,6 +702,7 @@ export async function handle(req:Request) {
       }
       case 'finish': {
         const s=await sessionFor(w,data.id)
+        privateGuest(req,s.config)
         requireValue(!freeConversation(s.config),'Free conversations are unscored.',400)
         if(s.status==='completed')return json({result:await getResult(w,s.id)})
         requireValue(s.status==='in_progress','Session cannot be finished.',409)

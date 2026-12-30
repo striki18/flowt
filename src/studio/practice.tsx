@@ -595,7 +595,8 @@ export function PracticePage({ track:route }: { track: Track }) {
   const negotiation=search.get('drill')?.startsWith('negotiation-')&&drills.some(d=>d.id===search.get('drill'))
   const presentation=search.get('drill')==='presentation'
   const workplace=drills.some(d=>d.category==='workwords'&&d.id===search.get('drill'))
-  const conversation=route==='flow'&&search.has('conversations')
+  const preview=import.meta.env.VITE_PRIVATE_GUESTS==='yes'
+  const conversation=preview&&route==='flow'&&search.has('conversations')
   const track=negotiation||presentation||workplace||conversation?'train':route
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured, connect } = useStudio()
@@ -717,7 +718,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       {!active&&isFlow&&!interview&&!sales&&!studio&&shortcut<0&&<div className="train-menu">
 
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
-        <Link to="/studio/flow?conversations=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Conversations</span></Link>
+        {preview&&<Link to="/studio/flow?conversations=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Conversations</span></Link>}
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
         <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
         <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
