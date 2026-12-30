@@ -134,12 +134,17 @@ test('offline concepts and non-destructive duplicate suggestions',()=>{
 
 test('local reminder dates, calendar escaping and backup recovery',async()=>{
  const src=await fs.readFile(new URL('../src/studio/nexus-reminders.ts',import.meta.url),'utf8')
- const {reminderTime,calendarFile}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'))
+ const {reminderTime,reminderSuggestion,calendarFile}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'))
  const now=new Date(2026,11,28,16)
  assert.equal(reminderTime('Remind me tomorrow morning',now),+new Date(2026,11,29,9))
  assert.equal(reminderTime('Remind me about this article next Friday at 3 pm',now),+new Date(2027,0,1,15))
  assert.equal(reminderTime('Review this negotiation technique in three days',now),+new Date(2026,11,31,9))
  assert.equal(reminderTime('tomorrow at 27:00',now),undefined)
+ assert.equal(reminderSuggestion('Remind me to call John tomorrow at 5 pm',now),'2026-12-29T17:00')
+ assert.equal(reminderSuggestion('Call John tomorrow 17:30',now),'2026-12-29T17:30')
+ assert.equal(reminderSuggestion('Pay electricity bill on Friday',now),'2027-01-01T09:00')
+ assert.equal(reminderSuggestion('Remind me to call',now),'')
+ for(const text of ['I met John yesterday','I will see John tomorrow','https://example.org/tomorrow','Review of yesterday’s work'])assert.equal(reminderSuggestion(text,now),undefined)
  const item={...makeMemory('note','testing'),remindAt:+now}
  assert.equal(parseImport(exportNexus({items:[item],edges:[]})).items[0].remindAt,+now)
  assert(!calendarFile('Example\\nEND:VEVENT',+now).includes('Example\\nEND:VEVENT'))

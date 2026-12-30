@@ -6,7 +6,7 @@ import { MemoryMap } from "./memory-map";
 import { Study } from "./study";
 import { extractReading } from "./reading";
 import { DriveBackup } from "./nexus-drive";
-import { calendarFile, reminderTime } from "./nexus-reminders";
+import { calendarFile, reminderSuggestion, reminderTime } from "./nexus-reminders";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
 import { cloud, getGeminiKey } from "./services";
@@ -393,7 +393,15 @@ export function NotesPage() {
       if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
     });
   }
-  function addText(value: string) {
+  const reminderDialog=useRef<HTMLDialogElement>(null)
+  const [proposed,setProposed]=useState("")
+  function submitMessage(){
+    const suggestion=attachment?undefined:reminderSuggestion(capture)
+    if(suggestion===undefined)return addText(capture)
+    setProposed(suggestion)
+    reminderDialog.current?.showModal()
+  }
+  function addText(value: string, confirmedTime?:number) {
     const clean = value.trim();
     if ((!clean && !attachment) || recording || transcribing) return;
     void runAction(async () => {
@@ -406,7 +414,7 @@ export function NotesPage() {
         const item = url
           ? makeMemory("link", clean === link ? "" : clean, "", url)
           : makeMemory("note", clean);
-        if (!url && /^(remind me|review)\b/i.test(clean)) item.remindAt = reminderTime(clean);
+        if (confirmedTime) item.remindAt = confirmedTime;
         await saveItem(item);
         setStatus(
           item.remindAt
@@ -1044,6 +1052,9 @@ export function NotesPage() {
                         </button>
                       )}
 
+                      {item?.remindAt && <span className="mt-1 flex items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder">
+                        <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
+                      </span>}
                       {row && (
                         <div className="text-xs">
                           <AudioPlayer clip={row.audio} />{" "}
@@ -1412,10 +1423,29 @@ export function NotesPage() {
               </button>
             </p>
           )}
+          <dialog ref={reminderDialog} aria-label="Confirm reminder" className="fixed inset-0 m-auto w-[min(90vw,360px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/40">
+            <form className="space-y-3" onSubmit={e=>{
+              e.preventDefault()
+              const at=new Date(proposed).getTime()
+              if(!(at>Date.now()))return
+              reminderDialog.current?.close()
+              addText(capture,at)
+            }}>
+              <h2 className="flex items-center gap-2 font-semibold"><Icon name="bell" />Confirm reminder</h2>
+              <input required aria-label="Reminder date and time" type="datetime-local" value={proposed} onChange={e=>setProposed(e.currentTarget.value)}
+                className="block w-full min-w-0 rounded-xl border border-border bg-background p-3"/>
+              <p className="text-sm text-muted" aria-live="polite">{!proposed?'Choose a date and time':new Date(proposed).getTime()>Date.now()?new Date(proposed).toLocaleString(undefined,{dateStyle:'full',timeStyle:'short'}):'Choose a future time'}</p>
+              <button type="submit" className={action+" w-full"} disabled={disabled||!(new Date(proposed).getTime()>Date.now())}>Confirm reminder</button>
+              <div className="flex justify-between">
+                <button type="button" className={quiet} onClick={()=>{reminderDialog.current?.close();addText(capture)}}>Save as note</button>
+                <button type="button" className={quiet} onClick={()=>reminderDialog.current?.close()}>Cancel</button>
+              </div>
+            </form>
+          </dialog>
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              addText(capture);
+              submitMessage();
             }}
             className="library-compose"
           >

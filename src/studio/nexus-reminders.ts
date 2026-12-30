@@ -35,3 +35,19 @@ export function calendarFile(title:string, due:number){
     'DTEND:'+stamp(due+900000),'SUMMARY:'+summary,'BEGIN:VALARM','TRIGGER:PT0S',
     'ACTION:DISPLAY','DESCRIPTION:Notes reminder','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
 }
+
+// undefined = ordinary message, empty string = ask for a date and time.
+export function reminderSuggestion(input:string, now=new Date()):string|undefined {
+  const text=input.trim().toLowerCase().replace(/https?:\/\/\S+/g,'').trim()
+  const explicit=/^(?:please |can you |could you )?(?:remind me|set (?:a )?reminder|reminder(?=:|\s+to\b)|don['’]t let me forget)\b/.test(text)
+  const task=/^(?:(?:i need to|i have to|remember to|don't forget to|please) )?(?:pay|call|email|text|send|renew|submit|review|book|buy|meet|pick up|collect|finish|check|follow up|visit|attend|take|bring|return|cancel|schedule|order|water|deliver|prepare|update|contact)\b/.test(text)
+  const dated=/\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at \d{1,2}|in (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:minute|hour|day|week)s?)\b/.test(text)
+  if(!explicit&&!(task&&dated&&!/[?\n]|\byesterday\b/.test(text)))return
+  if(!dated||/\bat (?:noon|midnight)\b/.test(text))return ''
+  const t=text.replace(/\btonight\b/,'today evening').replace(/\b(today|tomorrow|day|sunday|monday|tuesday|wednesday|thursday|friday|saturday) (\d{1,2}(?::\d\d(?:\s*[ap]m)?|\s*[ap]m))\b/,'$1 at $2')
+  const withDay=/\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|in \w+ (?:minute|hour|day|week)s?)\b/.test(t)
+  const time=reminderTime(withDay?t:'today '+t,now)
+  if(!time)return ''
+  const date=new Date(Math.ceil(time/60000)*60000)
+  return new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
