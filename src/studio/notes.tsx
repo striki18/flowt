@@ -395,6 +395,10 @@ export function NotesPage() {
   }
   const reminderDialog=useRef<HTMLDialogElement>(null)
   const [proposed,setProposed]=useState("")
+  function saveWithoutReminder(){
+    reminderDialog.current?.close()
+    addText(capture)
+  }
   function submitMessage(){
     const suggestion=attachment?undefined:reminderSuggestion(capture)
     if(suggestion===undefined)return addText(capture)
@@ -1423,7 +1427,7 @@ export function NotesPage() {
               </button>
             </p>
           )}
-          <dialog ref={reminderDialog} aria-label="Confirm reminder" className="fixed inset-0 m-auto w-[min(90vw,360px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/40">
+          <dialog ref={reminderDialog} onCancel={e=>{e.preventDefault();saveWithoutReminder()}} aria-label="Confirm reminder" className="fixed inset-0 m-auto w-[min(90vw,360px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/40">
             <form className="space-y-3" onSubmit={e=>{
               e.preventDefault()
               const at=new Date(proposed).getTime()
@@ -1436,10 +1440,7 @@ export function NotesPage() {
                 className="block w-full min-w-0 rounded-xl border border-border bg-background p-3"/>
               <p className="text-sm text-muted" aria-live="polite">{!proposed?'Choose a date and time':new Date(proposed).getTime()>Date.now()?new Date(proposed).toLocaleString(undefined,{dateStyle:'full',timeStyle:'short'}):'Choose a future time'}</p>
               <button type="submit" className={action+" w-full"} disabled={disabled||!(new Date(proposed).getTime()>Date.now())}>Confirm reminder</button>
-              <div className="flex justify-between">
-                <button type="button" className={quiet} onClick={()=>{reminderDialog.current?.close();addText(capture)}}>Save as note</button>
-                <button type="button" className={quiet} onClick={()=>reminderDialog.current?.close()}>Cancel</button>
-              </div>
+              <button type="button" className={quiet+" w-full"} onClick={saveWithoutReminder}>Cancel reminder</button>
             </form>
           </dialog>
           <form
