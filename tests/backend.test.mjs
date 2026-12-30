@@ -564,6 +564,7 @@ test('named guest simulations use regular voices, distinct topics, and feedback 
    assert.ok(prompt.includes(other))
    assert.ok(prompt.includes(c.context))
    assert.match(prompt,subtitle==='Free conversation'?/Never score/:/invite a retry/)
+   if(subtitle==='Free conversation')assert.match(prompt,/No assignments/ )
    assert.ok(!prompt.includes('targeted negotiation exercise'))
    assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,conversationPartners.find(p=>p.name===other).voice)
    assert.ok(rubric(c,true).skills.includes('Listening'))
