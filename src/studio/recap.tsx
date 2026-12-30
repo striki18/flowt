@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {goalReviews} from './retention'
+import {languageReviews,goalReviews} from './retention'
 import type {Result} from './services'
 import {button,secondary} from './layout'
 
@@ -20,6 +20,15 @@ function deck(rows:Result[]){
  const now=new Date()
  const offset=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000)*3
  const cards:Card[]=[]
+ const due=languageReviews(rows,+now).filter(p=>p.due!==null&&p.due<=+now)
+ for(const kind of ['word','phrase','sentence']){
+   const pool=due.filter(p=>p.entry.kind===kind)
+   if(!pool.length)continue
+   const {entry}=pool[Math.floor(offset/3)%pool.length]
+   if(cards.some(c=>c.ask===entry.hint))continue
+   cards.push({ask:entry.hint,hint:'Recall a '+kind+' · Say it aloud',example:entry.target})
+ }
+ const initial=cards.length
  for(const p of goalReviews(rows,+now)){
    if(p.dueAt===null||p.dueAt>+now)continue
    const c=p.baseline.config
@@ -27,7 +36,7 @@ function deck(rows:Result[]){
    const ask=pair?'Which word means '+pair[2]+'?':c.itemId==='natural-phrasing'?c.context.split(' Exercise: ')[1]?.split(' · ')[0]:null
    if(!ask||cards.some(x=>x.ask===ask))continue
    cards.push({ask,hint:pair?'Say a word with this meaning':'Give a natural example',example:pair?pair[1]:p.note})
-   if(cards.length===2)break
+   if(cards.length===initial+2)break
  }
  for(let i=0;cards.length<5;i++)cards.push(bank[(offset+i)%bank.length])
  return cards

@@ -1,7 +1,7 @@
 const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
 import type {Result} from './services'
 export const expiry=14*86400000
-export type Solo={id:string;title:string;prompt:string;createdAt:number;duration:number;audio?:Blob}
+export type Solo={variation?:string;id:string;title:string;prompt:string;createdAt:number;duration:number;audio?:Blob}
 type Store='sessions'|'solo'|'reviews'
 async function transaction<T>(name:Store,action:(store:IDBObjectStore)=>IDBRequest<T>,mode:IDBTransactionMode='readwrite'){
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{

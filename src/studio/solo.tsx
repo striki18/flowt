@@ -1,4 +1,5 @@
 import {topic,variations} from './experiment'
+import {recordingVariation} from './retention'
 import type {SessionConfig} from './services'
 import {Goals,taskLevel} from './learning'
 import {displayCopy} from './display-copy'
@@ -45,10 +46,12 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
   const {update,workspace}=useStudio()
   const kind=title.startsWith("Remix")?"remix":"solo"
   const level=review?.level||taskLevel(workspace.sessions,kind,title)
-  const constraint=review||title.startsWith("Replay · ")||level==='beginner'?'':kind==='remix'
+  const baseConstraint=review||title.startsWith("Replay · ")||level==='beginner'?'':kind==='remix'
     ?level==='intermediate'?'Use a change of pace to highlight what matters to your listener.':'Keep the same meaning even when the listener disagrees.'
     :level==='intermediate'?'Connect your details and slow down on the main point.':'Use deliberate emphasis and finish with a memorable takeaway.'
 
+  const variation=review||title.startsWith('Replay · ')?'':recordingVariation(workspace.sessions,kind,title,level)
+  const constraint=[baseConstraint,variation].filter(Boolean).join(' ')
   const [scored,score]=useState<Result|undefined>(initialScore)
   async function assessClip(row:Solo){
     if(!row.audio)return
@@ -59,7 +62,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
         const audio=stored.find(s=>s.id===ref.id)?.audio
         return audio?[{audio,style:ref.style}]:[]
       })
-      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level,comparisons)
+      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level,comparisons,row.variation)
       score(result);onScored?.(result)
       update(old=>({...old,sessions:[result,...old.sessions.filter(s=>s.id!==result.id)]}))
     }catch(e){setError(e instanceof Error?e.message:'Assessment unavailable.')}
@@ -105,7 +108,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
         const audio=new Blob(parts,{type:rec.mimeType})
         if(!audio.size){setError('No audio captured. Check your microphone.');return}
         if(kind==="remix"&&Date.now()-createdAt<2000){setError("Record at least two seconds before continuing.");return}
-        const row={id:crypto.randomUUID(),title,prompt:[recordedPrompt,constraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
+        const row={id:crypto.randomUUID(),title,variation,prompt:[recordedPrompt,baseConstraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
         setBusy(true)
         try{
           await saveSolo(row)

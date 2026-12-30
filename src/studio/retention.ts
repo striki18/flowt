@@ -247,3 +247,80 @@ export function goalReviews(sessions:Result[],now=Date.now()){
   }
   return [...plans.values()].sort((a,b)=>Number(b.dueAt!==null&&b.dueAt<=now)-Number(a.dueAt!==null&&a.dueAt<=now)||b.misses-a.misses||(a.dueAt??Infinity)-(b.dueAt??Infinity))
 }
+
+type Expression=NonNullable<Result['score']['language']>[number]
+export type RecallPlan={entry:Expression;source:Result;due:number|null;passes:number;transferred:boolean;last:string}
+const tokens=(s:string)=>s.toLowerCase().replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)?.join(' ')||''
+const contains=(text:string,key:string)=>(' '+tokens(text)+' ').includes(' '+key+' ')
+const recallSteps=[1,3,7,14,30]
+export function languageReviews(rows:Result[],now=Date.now()){
+ const plans=new Map<string,RecallPlan>()
+ const seen=new Set<string>()
+ for(const r of [...rows].sort((a,b)=>a.finishedAt-b.finishedAt)){
+   if(!learnable(r)||r.config.benchmark||r.finishedAt>now||seen.has(r.id))continue
+   seen.add(r.id)
+   const task=[r.config.context,...r.config.prompts||[]].join(' ')
+   const heard=(r.score.language||[]).filter(x=>{
+     const t=r.transcript[x.turn]
+     return t?.speaker==='user'&&x.quote?.trim()&&t.text.includes(x.quote)&&tokens(x.target).length>=3&&x.hint?.trim()&&
+       contains(x.quote,tokens(x.target))===x.use
+   })
+   const observed=new Set<string>()
+   // A natural use needs a verified, appropriate learner quote. A model suggestion
+   // or reading the answer from the drill never counts as retrieval.
+   for(const e of heard){
+     const key=tokens(e.target)
+     if(observed.has(key))continue
+     observed.add(key)
+     const plan=plans.get(key)
+     if(!plan){
+       plans.set(key,{entry:e,source:r,due:r.finishedAt+recallSteps[0]*day,passes:0,transferred:false,last:r.id})
+       continue
+     }
+     if(!e.use){
+       plan.due=r.finishedAt+day;plan.passes=0;plan.entry=e;plan.last=r.id;plan.source=r;plan.transferred=false
+       continue
+     }
+     if(plan.due===null||r.finishedAt<plan.due||contains(task,key)||
+       r.transcript.slice(0,e.turn).some(t=>t.speaker==='coach'&&contains(t.text,key)))continue
+     const different=plan.source.config.itemId!==r.config.itemId||plan.source.config.scenarioId!==r.config.scenarioId
+     if(!different&&tokens(e.quote)===tokens(plan.entry.quote))continue
+     plan.transferred ||= different
+     plan.last=r.id
+     plan.passes=Math.min(recallSteps.length,plan.passes+1)
+     plan.due=plan.passes===recallSteps.length&&plan.transferred?null:r.finishedAt+day*recallSteps[Math.min(plan.passes,recallSteps.length-1)]
+   }
+ }
+ return [...plans.values()].sort((a,b)=>(a.due??Infinity)-(b.due??Infinity))
+}
+export function sessionVariation(rows:Result[],id:string,level:string|undefined,now=Date.now()){
+ const count=rows.filter(r=>r.config.itemId===id&&r.config.level===level&&r.turns>0).length
+ const due=languageReviews(rows,now).filter(p=>p.due!==null&&p.due<=now)
+ const preferred=due.filter(p=>p.source.config.itemId!==id)
+ const pool=preferred.length?preferred:due
+ const entry=pool[(rows.length+Math.floor(now/day))%(pool.length||1)]?.entry
+ return {variant:count%15,recall:entry?.intent,recallCue:entry?.hint}
+}
+
+// Only send targets already present in the current learner transcript for a
+// contextual check. Past quotes, notes and examples never enter a new call.
+export function spokenTargets(rows:Result[],turns:Result['transcript'],now=Date.now()){
+ const speech=turns.filter(t=>t.speaker==='user').map(t=>tokens(t.text))
+ return languageReviews(rows,now).filter(p=>p.due!==null&&p.due<=now&&speech.some(s=>contains(s,tokens(p.entry.target))))
+   .slice(0,3).map(p=>p.entry.target)
+}
+
+const soloSituations=[
+ 'a colleague hearing the idea for the first time','a manager with only a minute','a team worried about delays',
+ 'a friend who wants a concrete example','a listener unfamiliar with the terminology','someone who disagrees with the main point',
+ 'a client who needs a practical next step','a new teammate who missed the background','a group choosing between options',
+ 'a colleague who misunderstood you','someone asking why this matters','a team that needs encouragement',
+ 'a listener concerned about risk','a busy person asking for the short version','a newcomer who needs a clear takeaway'
+]
+export function recordingVariation(rows:Result[],id:string,title:string,level:string){
+ const count=rows.filter(r=>r.config.itemId===id&&r.config.title===title&&r.config.level===level&&r.turns>0).length
+ const {recall,recallCue}=sessionVariation(rows,id,level)
+ const request=recall?' If relevant: '+(recallCue||recall):''
+ const aim=level==='advanced'?'Anticipate an objection from':level==='intermediate'?'Adapt one detail for':'Address'
+ return aim+' '+soloSituations[count%soloSituations.length]+'.'+request
+}

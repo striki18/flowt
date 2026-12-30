@@ -10,7 +10,7 @@ globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
 const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {handle,reconcile,liveSetup,rubric}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const {handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -504,4 +504,52 @@ test('all 24 Business Vocabulary situations reach the live role and matching ass
    }
  }
  assert.equal(prompts.size,24)
+})
+
+test('a question does not end a take, an explicit retry does, and only grounded reusable language survives',()=>{
+ const turns=[
+   {speaker:'user',text:'I am not sure about it.'},
+   {speaker:'coach',text:'Can you explain what you mean?'},
+   {speaker:'user',text:'We have to check.'},
+   {speaker:'coach',text:'Try again. I would say verify.'},
+   {speaker:'user',text:'I will verify that and call back.'}
+ ]
+ const a={first:0,last:0,quote:turns[0].text,value:5,restart:'',note:'Offer a next step.'}
+ const attempts=[a,{...a,first:2,last:2,quote:turns[2].text,restart:turns[1].text},
+   {...a,first:4,last:4,quote:turns[4].text,restart:'Try again',value:8}]
+ const word={intent:'verify',turn:0,quote:turns[0].text,kind:'word',target:'confirm',hint:'Check a detail',use:false}
+ const language=[{...word,turn:1},{...word,target:'verify',turn:4,quote:turns[4].text,use:true},{...word,quote:'invented evidence'},word]
+ const result=performanceEvidence({attempts,language},turns,()=>true)
+ assert.deepEqual(result.attempts.map(a=>a.value),[5,8])
+ assert.deepEqual(result.language,[word])
+ assert.deepEqual(performanceEvidence({attempts,language},turns,()=>false),{attempts:[],language:[]})
+})
+test('15 changing applications at each level keep the benchmark fixed and omit answers',()=>{
+ for(const level of ['beginner','intermediate','advanced']){
+   const variants=Array.from({length:15},(_,variant)=>variation({variant,level,recall:'clarify'}))
+   assert.equal(new Set(variants).size,15)
+   assert.ok(variants.every(v=>v.includes('clarify')))
+ }
+ assert.equal(variation({variant:2,benchmark:true}),'')
+ assert.doesNotMatch(variation({variant:1,recall:'custom untrusted wording'}),/untrusted/)
+})
+test('retry comparisons and reusable language survive session finalisation and readback',async()=>{
+ reset()
+ const second={speaker:'user',text:'A morning walk helps me focus on one task.'}
+ const turns=[validTurn,{speaker:'coach',text:'Try again.'},second]
+ const language=[{turn:0,quote:'I walk each morning',kind:'phrase',target:'take a walk',hint:'Suggest going out on foot',use:false,intent:'describe'}]
+ let calls=0
+ modelResponse=()=>++calls===1?{fillerEvents:[],unclearAudio:false,verbatim:validTurn.text+' '+second.text}:{
+  ...goodResponse([goodSkill,{...goodSkill,name:'Presence'}]),fillerEvents:[],captionRepairs:[],language,
+  attempts:[{first:0,last:0,quote:validTurn.text,restart:'',value:6,note:'Open with the benefit.'},
+    {first:2,last:2,quote:second.text,restart:'Try again.',value:8,note:'Give a concrete example.'}]}
+ const form=new FormData()
+ form.set('payload',JSON.stringify({action:'finish',id,turns,duration:20,removalKey:crypto.randomUUID(),recordedAt:Date.now()-20000}))
+ form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
+ const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
+ const {result}=await res.json()
+ assert.equal(result.score.status,'scored')
+ assert.deepEqual(result.score.attempts.map(x=>x.value),[6,8])
+ assert.match(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
+ assert.deepEqual(result.score.language,language)
 })

@@ -218,6 +218,7 @@ await page.getByText(/It promises a response within four hours/).first().waitFor
 await page.getByRole('button',{name:'Start drill',exact:true}).click()
 await page.getByText(/· In practice/).waitFor({timeout:15000})
 assert.equal(config.itemId,'workwords-jargon')
+assert.equal(config.variant,0)
 assert.equal(config.level,'advanced')
 await page.getByRole('button',{name:'End drill & score'}).click()
 await page.getByRole('heading',{name:'Session scorecard'}).waitFor()

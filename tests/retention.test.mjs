@@ -7,7 +7,7 @@ const asModule=(js)=>'data:text/javascript;base64,'+Buffer.from(js).toString('ba
 const comparison=asModule(transpile('../src/studio/comparison.ts'))
 const scenario=asModule(transpile('../src/studio/scenario-depth.ts'))
 const code=transpile('../src/studio/retention.ts').replace("'./comparison'",JSON.stringify(comparison)).replace("'./scenario-depth'",JSON.stringify(scenario))
-const {goalReviews,freshObservations,usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
+const {languageReviews,sessionVariation,spokenTargets,recordingVariation,goalReviews,freshObservations,usageExamples,nextWordCheck,reviewCycle,reviewEvidence,buildReviewPlans,repeatPracticePath,retentionIntervals}=await import(asModule(code))
 const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
@@ -150,4 +150,38 @@ test('Business Vocabulary schedules only repeated evidence and links back to Tra
  assert.equal(plans.length,1)
  assert.equal(repeatPracticePath(plans[0].baseline.config),'/studio/flow?drill=workwords-terms&level=intermediate')
  assert.equal(buildReviewPlans([first,second,row(2,8)],start+2*day)[0].passes,1)
+})
+
+test('words, phrases and sentences require independent delayed use, with transfer and no duplicate credit',()=>{
+ const examples=[['word','verify'],['phrase','check with dispatch'],['sentence','I will call you back.']]
+ for(const [kind,target] of examples){
+   const entry={turn:1,quote:transcript[1].text,kind,target,hint:'Confirm the details',intent:'verify',use:false}
+   const first=attempt('teach',start,8,{score:{language:[entry]}})
+   const reuse=(i,days,coach='When will it arrive?')=>{
+     const quote=transcript[1].text+' '+target
+     return attempt('use'+i,start+days*day,8,{config:{itemId:'business-update',track:'train',context:'Give an update.',prompts:[]},transcript:[{speaker:'coach',text:coach},{speaker:'user',text:quote}],score:{language:[{...entry,quote,use:true}]}})
+   }
+   const now=start+100*day
+   const ignored=reuse(0,1);ignored.score.coverage.uncertain=true
+   const rows=[first,reuse(1,.5),reuse(2,1,target),ignored]
+   assert.equal(languageReviews(rows,now)[0].passes,0)
+   const valid=reuse(3,2)
+   assert.deepEqual(spokenTargets([first],valid.transcript,now),[target])
+   const next=sessionVariation([first],'business-update','beginner',now)
+   assert.equal(next.recall,'verify')
+   assert.equal(next.recallCue,entry.hint)
+   assert.equal(JSON.stringify(next).includes(entry.quote),false)
+   assert.equal(sessionVariation([first],'business-update','beginner',start).recallCue,undefined)
+   assert.equal(languageReviews([...rows,valid,valid],now)[0].passes,1)
+   const plan=languageReviews([...rows,valid,reuse(4,5),reuse(5,12),reuse(6,26),reuse(7,56)],now)[0]
+   assert.equal(plan.passes,5);assert.equal(plan.transferred,true);assert.equal(plan.due,null)
+ }
+})
+test('recorded speaking tasks vary the listener without changing the assigned script',()=>{
+ const rows=[],variants=new Set()
+ for(let i=0;i<15;i++){
+   variants.add(recordingVariation(rows,'solo','Opinion','intermediate'))
+   rows.push({...attempt(String(i),start),turns:1,config:{itemId:'solo',level:'intermediate',title:'Opinion'}})
+ }
+ assert.equal(variants.size,15)
 })

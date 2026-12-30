@@ -9,8 +9,11 @@ export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' }
 export type GoalCheck={turn?:number;label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
-export type Assessment = { sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{eligible?:boolean;uncertain?:boolean;needsRecording:string[];reviewTimes?:number[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
-export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
+export type Assessment = {
+  attempts?:{first:number;last:number;value:number;note:string;quote:string}[]
+  language?:{turn:number;kind:'word'|'phrase'|'sentence';intent:string;target:string;quote:string;hint:string;use:boolean}[]
+ sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{eligible?:boolean;uncertain?:boolean;needsRecording:string[];reviewTimes?:number[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
+export type SessionConfig = { variant?:number;recall?:string;recallCue?:string; track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
 export type Connection = { workspace: Workspace; geminiConfigured: boolean; liveModel: string; assessModel: string }
@@ -60,11 +63,11 @@ export const cloud = {
   tools: (used:Workspace['used']) => call({action:'tools',used}),
   start: (config:SessionConfig, accent:Accent, brief?:string) => call<LiveSetup>({action:'start',config,accent,brief}),
   reconnect: (id:string,accent:Accent,turns:Turn[],brief?:string) => call<LiveSetup>({action:'reconnect',id,accent,turns,brief}),
-  finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:VoiceActivity,recordedAt?:number) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity,recordedAt,removalKey:audio?.size?removalKey(true):undefined},{audio}),
+  finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:VoiceActivity,recordedAt?:number,recallChecks:string[]=[]) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity,recordedAt,recallChecks,removalKey:audio?.size?removalKey(true):undefined},{audio}),
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
   removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
-  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number,level:string,references:{audio:Blob;style:string}[]=[])=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration,level,styles:references.map(c=>c.style)},{audio,references}),
+  recordedPractice:(audio:Blob,title:string,prompt:string,duration:number,level:string,references:{audio:Blob;style:string}[]=[],variation?:string)=>call<{result:Result}>({action:'recordedPractice',title,prompt,duration,level,variation,styles:references.map(c=>c.style)},{audio,references}),
   transcribeNote: (audio:Blob) => call<{text:string}>({action:'transcribeNote'},{audio}),
 }
 

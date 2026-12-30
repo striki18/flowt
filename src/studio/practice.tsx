@@ -14,6 +14,7 @@ import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
+import {sessionVariation,spokenTargets} from './retention'
 import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
@@ -383,6 +384,7 @@ function usePractice(track:Track) {
   const briefRef=useRef<string|undefined>(undefined)
   async function start(config:SessionConfig,brief?:string) {
     if(phase.current||recovering)return
+    if(!config.benchmark)config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
     mutedRef.current=false;setMuted(false)
     plan.current=planOf(config);markers.current=[];selectSection(0)
     briefRef.current=brief
@@ -449,7 +451,7 @@ function usePractice(track:Track) {
     phase.current='finishing';setRun(old=>old?{...old,status:'finishing',duration:data.duration}:old)
     try{
       expireDraftAudio(data)
-      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt)
+      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt,data.config.benchmark?[]:spokenTargets(workspace.sessions,data.turns))
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
       await removePending(data.config.track,data.id).catch(()=>{})
