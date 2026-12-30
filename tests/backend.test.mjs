@@ -9,8 +9,8 @@ const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.str
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
-const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,conversationPartners}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {conversationPartners,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -569,4 +569,26 @@ test('named guest simulations use regular voices, distinct topics, and feedback 
    assert.ok(rubric(c,true).skills.includes('Listening'))
   }
  }
+})
+
+test('guest prompts rotate across 15 sessions, retain learner-only criteria and resume in role',()=>{
+ const prompts=new Set()
+ for(const guest of conversationPartners){
+  for(const subtitle of ['Free conversation','Guided practice']){
+   const c={...config,itemId:'speaker-chat',other:guest.name,subtitle,context:guest.topic,level:'advanced'}
+   for(let variant=0;variant<15;variant++){
+    const text=liveSetup({...c,variant},'uk').systemInstruction.parts[0].text
+    assert.ok(text.includes(guest.response))
+    assert.equal(text.includes(guest.check),subtitle==='Guided practice')
+    assert.ok(text.includes(guest.example)===(variant%5===0))
+    assert.doesNotMatch(text,/Count only distinct reasons|Introduce the complication/)
+    prompts.add(text)
+   }
+   assert.ok(rubric(c,true).focus.includes(guest.check))
+   const resumed=liveSetup({...c,context:'Gardening'},'uk',[{speaker:'user',text:'A rosemary plant'}]).systemInstruction.parts[0].text
+   assert.match(resumed,/Gardening.*\s*CONNECTION RECOVERY:.*Do not repeat the opening.*rosemary plant/s)
+   assert.ok(!resumed.includes(guest.example))
+  }
+ }
+ assert.equal(prompts.size,270)
 })
