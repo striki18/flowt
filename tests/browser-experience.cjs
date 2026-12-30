@@ -32,9 +32,10 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  const sessions=[1,3,9,19,81].map((d,i)=>({
   id:'demo'+i,finishedAt:Date.now()-d*86400000,duration:70,turns:2,transcript:[{speaker:'user',text:'We improved the customer experience.'}],
   config:{title:'One-minute talk',itemId:'one-minute-talk',level:'beginner',track:'train',prompts:['Discuss your work'],context:'Test',other:'Coach',subtitle:'Public speaking'},
-  score:{model:'fixture',status:'scored',overall:8-i*.55,rubricVersion:'flowt-v2',feedback:'Lead with the result.',skills:[{name:'Structure',value:7,evidence:['customer experience']}]}
+  score:{model:'fixture',status:'scored',overall:8-i*.55,rubricVersion:'flowt-v4',coverage:{eligible:true,needsRecording:[]},audioAnalyzed:true,feedback:'Lead with the result.',skills:[{name:'Structure',value:7,evidence:['customer experience']}]}
  }))
  sessions[0].score.goals=[{label:'Open with a hook',status:'achieved',quote:'We improve',note:'Effective opening.'},{label:'Develop two distinct points',status:'developing',quote:sessions[0].transcript[0].text,note:'Separate the second idea.'},{label:'Emphasise the main claim',status:'unobserved'}]
+ sessions[1].score.goals=sessions[0].score.goals
  const talk={v:1,style:'Rehearsal',audience:'Clients',objective:'Pitch',minutes:5,material:true,topic:'Follow-ups',sections:['Meetings','Follow-up']}
  const example=sessions[4]
  example.config={...example.config,itemId:'presentation',title:talk.topic,context:JSON.stringify(talk),subtitle:'Rehearsal · Clients'}
@@ -79,8 +80,8 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  const pos=await p.locator('.drill-sheet').getByRole('button',{name:'Start drill'}).boundingBox()
  assert(pos.y>70&&pos.y+pos.height<760,JSON.stringify(pos))
  await go('flow')
- await p.getByRole('heading',{name:'Experiment'}).waitFor()
- assert.deepEqual(await p.locator('.train-menu a').allTextContents(),['Interview Preparation','Sales calls','Negotiation','Presentation'])
+ await p.getByRole('link',{name:'Experiment'}).waitFor()
+ assert.deepEqual(await p.locator('.train-menu a').allTextContents(),['Interview Preparation','Sales calls','Negotiation','Presentation','Experiment'])
  assert.equal(await p.getByText('What are we practising?').count(),0)
  await snap('sales')
  await p.getByRole('link',{name:/Presentation/}).click()
@@ -203,7 +204,7 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  await p.locator('.book-library button').click()
  await p.locator('.book-feature h2').getByText('The Quiet Hour').waitFor()
  await click('Listen')
- await p.locator('.now-playing').evaluate(e=>e.scrollIntoView({block:'center'}))
+ await p.locator('.listen-controls').evaluate(e=>e.scrollIntoView({block:'center'}))
  await p.getByLabel('Sleep timer').selectOption('10')
  await snap('player')
  await click('Read')

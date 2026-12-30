@@ -12,6 +12,8 @@ async function collect(){
   const data=await deviceData([],false)
   const notes=parseImport(data.notes)
   const rows:Rows={}
+  const name=localStorage.getItem('flowt.name'+scope)
+  if(name&&profile!=='shared')rows.displayName=name.slice(0,50)
   const priorities=localStorage.getItem('flowt.priorities'+scope)
   if(priorities)rows.priorities=priorities
   for(const [kind,list] of Object.entries({item:notes.items,edge:notes.edges,book:data.books,review:data.reviews})){
@@ -29,6 +31,7 @@ async function apply(before:Rows,rows:Rows){
   const list=(kind:string)=>Object.keys(rows).filter(k=>k.startsWith(kind+':')).map(k=>JSON.parse(rows[k]))
   const notes=parseImport(JSON.stringify({format:'flowt-nexus',version:1,items:list('item'),edges:list('edge')}))
   const data=archive.parse({format:'flowt-device-v1',books:list('book'),last:rows.last,reading:list('reading').sort((a,b)=>b.time-a.time).slice(0,100),reviews:list('review'),notes:'',sessions:[],solo:[],voice:[]})
+  if(profile!=='shared'&&typeof rows.displayName==='string')localStorage.setItem('flowt.name'+scope,rows.displayName.slice(0,50))
   if(rows.priorities&&rows.priorities!==before.priorities&&rows.priorities.length<300)localStorage.setItem('flowt.priorities'+scope,rows.priorities)
   const gone=Object.keys(before).filter(k=>!(k in rows))
   const db=await openNexus()
@@ -81,6 +84,8 @@ async function sync(){
     await apply(local,merged)
   }
   await set(baseKey,merged)
+  localStorage.setItem('flowt.synced'+scope,String(Date.now()))
+  window.dispatchEvent(new Event('flowt-profile-update'))
   return changed
 }
 let running:Promise<boolean>|undefined

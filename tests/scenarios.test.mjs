@@ -112,12 +112,12 @@ test('a failed exchange can be retried despite high scores, and transfers only o
  const b={id:'assertiveness',turn:3,status:'developing',quote:'I agree',note:'Hold your limit.'}
  const row={finishedAt:1,config:{itemId:'negotiation-concessions',title:'Trade concessions'},transcript:[{speaker:'coach',text:'Ready?'},{speaker:'user',text:'I agree'},{speaker:'coach',text:'Drop the price?'},{speaker:'user',text:'I agree'}],score:{skills:[{name:'Clarity',value:9}],behaviours:[b]}}
  assert.equal(retryMoment(row).prompt,'Drop the price?')
- const target=transferFor([row])
+ const prior={...row,id:'first',finishedAt:0};assert.equal(transferFor([row]),undefined);const target=transferFor([prior,row])
  assert.equal(target.id,'business-disagree')
  assert.match(transferCue(target.id,target.key),/limit/)
  const pass={...row,finishedAt:2,config:{...row.config,itemId:target.id},score:{...row.score,behaviours:[{...b,status:'achieved'}]}}
- assert.equal(transferFor([row,pass]),undefined)
- assert.ok(transferFor([row,{...pass,config:row.config}]))
+ assert.equal(transferFor([prior,row,pass]),undefined)
+ assert.ok(transferFor([prior,row,{...pass,config:row.config}]))
  row.score.behaviours=[]
  row.score.goals=[{label:'Price',status:'developing',quote:'I agree',note:'Name the condition.'}]
  assert.match(retryMoment(row).practice,/Name the condition/)

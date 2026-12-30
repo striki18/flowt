@@ -85,6 +85,7 @@ async function run() {
     await switchTo('Flowt')
     await page.waitForURL('**/studio/train')
     await page.goto(url+'/studio/flow')
+    await page.getByRole('link',{name:'Experiment'}).click()
     await page.getByRole('button',{name:'Rehearse',exact:true}).click()
     await page.getByLabel('Conversation situation').fill('Upcoming manager conversation')
     assert(await page.getByRole('button',{name:'Start live rehearsal'}).isDisabled())

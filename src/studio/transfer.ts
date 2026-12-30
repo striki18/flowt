@@ -90,6 +90,7 @@ export function transferCue(id:string,key:string|null){
 }
 export function transferFor(scored:Result[],preferred:string[]=[]){
  const rows=scored.filter(r=>!r.config.benchmark&&!r.config.title.startsWith('Replay · ')).sort((a,b)=>b.finishedAt-a.finishedAt)
+ const priorWeak=new Map<string,Result>()
  const pending=new Map<string,Result>()
  const observations=(r:Result)=>[
    ...(r.score.behaviours||[]).filter(b=>b.status!=='unobserved'&&evidence(r,b.quote,b.turn)>=0)
@@ -100,10 +101,15 @@ export function transferFor(scored:Result[],preferred:string[]=[]){
    for(const {key,weak} of observations(row)){
      if(!Object.hasOwn(targets,key))continue
      const source=pending.get(key)
-     if(weak)pending.set(key,row)
+     if(weak){
+       const prev=priorWeak.get(key)
+       if(prev&&prev.id!==row.id&&prev.finishedAt<row.finishedAt&&prev.config.level===row.config.level&&prev.config.track===row.config.track&&prev.score.model===row.score.model&&prev.score.rubricVersion===row.score.rubricVersion)pending.set(key,row)
+       priorWeak.set(key,row)
+     }
      else if(source&&row.finishedAt>source.finishedAt&&source.config.itemId!==row.config.itemId&&
        source.score.model===row.score.model&&source.score.rubricVersion===row.score.rubricVersion&&
        !!source.score.audioAnalyzed===!!row.score.audioAnalyzed)pending.delete(key)
+     if(!weak)priorWeak.delete(key)
    }
  }
  const choices=[...pending].flatMap(([key,row])=>targets[key].filter(id=>id!==row.config.itemId&&

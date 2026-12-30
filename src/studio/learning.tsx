@@ -6,7 +6,7 @@ import {goalsFor} from '../../supabase/functions/flowt-api/goals'
 import {scope} from './account-session'
 import {drills,presentationDrill} from './catalog'
 import type {Result} from './services'
-import {validScoredAttempt} from './comparison'
+import {learnable} from './comparison'
 import {goalReviews,repeatPracticePath} from './retention'
 
 export const priorities=[
@@ -31,11 +31,12 @@ function remember(names:string[]){
 }
 export function nextPractice(sessions:Result[],names=chosen()){
   const tracks=names.flatMap(name=>priorities.filter(p=>p.name===name))
-  const scored=sessions.filter(validScoredAttempt)
+  const scored=sessions.filter(learnable).sort((a,b)=>b.finishedAt-a.finishedAt)
   const total=(id:string)=>scored.filter(s=>s.config.itemId===id).length
   const now=Date.now()
   const plans=goalReviews(sessions,now)
-  const due=plans.find(p=>p.dueAt!==null&&p.dueAt<=now&&tracks.some(t=>t.path.includes(p.baseline.config.itemId)))
+  const ready=plans.filter(p=>p.dueAt!==null&&p.dueAt<=now).sort((a,b)=>a.dueAt!-b.dueAt!)
+  const due=ready.find(p=>now-p.dueAt!>=86400000||tracks.some(t=>t.path.includes(p.baseline.config.itemId)))||ready[0]
   if(due)return {id:due.baseline.config.itemId,url:repeatPracticePath(due.baseline.config),reason:due.misses>1?'Recurring goal':'Due goal',label:due.label,repeatId:due.baseline.id}
   const application=transferFor(scored,tracks.flatMap(t=>t.path))
   if(application){
@@ -49,7 +50,7 @@ export function nextPractice(sessions:Result[],names=chosen()){
   const path=track.path
   const weak=path.find(id=>{
     const last=scored.find(s=>s.config.itemId===id)
-    return last&&last.score.overall!==null&&last.score.overall<7&&!plans.some(p=>p.baseline.config.itemId===id&&p.dueAt!==null&&p.dueAt>now)
+    return last&&scored.filter(s=>s.config.itemId===id&&s.config.level===last.config.level).slice(0,2).filter(s=>s.score.overall!==null&&s.score.overall<7).length===2&&!plans.some(p=>p.baseline.config.itemId===id&&p.dueAt!==null&&p.dueAt>now)
   })
   const id=weak||[...path].sort((a,b)=>total(a)-total(b))[0]
   const label=drills.find(d=>d.id===id)!.name
@@ -59,7 +60,7 @@ export function nextPractice(sessions:Result[],names=chosen()){
 export function Suggested({sessions}:{sessions:Result[]}){
  const next=nextPractice(sessions)
  if(!next)return null
- return <Link className="my-3 flex min-h-12 items-center justify-between gap-2 px-1" state={{repeatId:next.repeatId}} to={next.url}><span><small className="block text-muted">{next.reason}</small><strong>{next.label}</strong></span><span aria-hidden>›</span></Link>
+ return <Link className="my-3 flex min-h-12 items-center justify-between gap-2 px-1" state={{repeatId:next.repeatId,customConfig:sessions.find(r=>r.id===next.repeatId&&r.config.itemId==='custom-conversation')?.config}} to={next.url}><span><small className="block text-muted">{next.reason}</small><strong>{next.label}</strong></span><span aria-hidden>›</span></Link>
 }
 function Choices({names,set}:{names:string[],set:(value:string[])=>void}){
  return <div className="grid grid-cols-2 gap-2">{priorities.map(p=><button key={p.name} aria-pressed={names.includes(p.name)} className="rounded-xl border border-border px-3 py-2.5 text-left text-sm font-medium bg-card aria-pressed:bg-[#19305b] aria-pressed:text-white" onClick={()=>set(names.includes(p.name)?names.filter(n=>n!==p.name):[...names.slice(-1),p.name])}>{p.name}<span className="block text-xs font-normal opacity-80">{p.hint}</span></button>)}</div>
@@ -116,7 +117,7 @@ export function Goals({id,level,mode,round}:{id:string;level?:string;mode?:strin
 }
 
 export function taskLevel(sessions:Result[],itemId:string,title:string){
- const attempts=sessions.filter(s=>s.config.itemId===itemId&&s.config.title===title&&validScoredAttempt(s)&&s.score.goals?.length===3)
+ const attempts=sessions.filter(s=>s.config.itemId===itemId&&s.config.title===title&&learnable(s)&&s.score.goals?.length===3)
  const levels=['beginner','intermediate','advanced'] as const
  for(const [i,level] of levels.entries()){
    const recent=attempts.filter(s=>(s.config.level||'beginner')===level).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,2)

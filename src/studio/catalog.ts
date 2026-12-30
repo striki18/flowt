@@ -303,6 +303,7 @@ export const phraseExamples=[
 export function promptFor(drill:typeof drills[number],attempt:number,level='beginner'){
  if(drill.id==='negotiation-anchor')return ['Quote $8,000 for four milestones. Explain what the fee covers, then wait for the client. Your private minimum is $6,500.','The client offers $6,000 for four milestones priced at $8,000. Explore a scope change. Your private minimum is $6,500.','Your four milestones cost $8,000. The client cites a cheaper offer and wants an answer today. Your private minimum is $6,500.'][level==='advanced'?2:level==='intermediate'?1:0]
  if(drill.id==='state-point-first')return ['“So, after thinking about it, I guess we should move the meeting.” Say it directly. Give two reasons.','Tell your manager the launch needs another day. Lead with one sentence, then explain two risks.','You have 20 seconds to request a delay and give two reasons. A director interrupts. Return to your point.'][level==='advanced'?2:level==='intermediate'?1:0]
+ if(drill.id==='no-fillers'&&level==='beginner')return ['Describe one change to your morning routine and its benefit. Pause silently before the benefit.','Explain a weekend plan and why you chose it. Leave a quiet beat before your reason.','Describe a recent purchase and why you chose it. Pause before explaining your choice.'][attempt%3]
  if(drill.id==='no-fillers'&&level==='intermediate')return 'Give an update twice. On the second pass, replace empty phrases such as “basically” or “sort of” with a pause where they add no meaning.'
  if(drill.id==='no-fillers'&&level==='advanced')return 'Explain a recent decision. When challenged, pause and answer directly without a string of fillers or a restart.'
  if(drill.id==='explain-simply')return ['A beginner asks how a subscription works. Explain it using one familiar example.','A customer asks, “I already paid once. Why pay again?” Explain what their payment covers.','A founder says 1,000 subscribers paying $10 a month guarantee $10,000 profit. Explain what is missing.'][level==='advanced'?2:level==='intermediate'?1:0]
@@ -317,5 +318,8 @@ export function promptFor(drill:typeof drills[number],attempt:number,level='begi
    const [word,meaning]=[['Understated','subtle or restrained'],['Candid','open and honest'],['Feasible','possible in practice'],['Tentative','not yet certain'],['Concise','brief but clear'],['Tactful','sensitive to other people’s feelings'],['Resilient','able to recover after difficulty']][Math.floor(Date.now()/86400000)%7]
    return '“'+word+'” means '+meaning+'. Use it naturally in two different sentences.'
  }
- return choices?drill.prompt.replace(choices[0],choices[attempt%choices.length]):drill.prompt
+ const base=choices?drill.prompt.replace(choices[0],choices[attempt%choices.length]):drill.prompt
+ if(drill.id==='benchmark-speaking'||level==='beginner')return base
+ const challenge=trainLevelChallenge(drill.id,level==='advanced'?'advanced':'intermediate')
+ return challenge?base+' '+challenge:base
 }

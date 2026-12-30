@@ -56,10 +56,10 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
     await p.getByRole('link').filter({hasText:name}).getByText(name,{exact:true}).tap()
     await p.waitForURL('**/studio/read?book=*')
     await p.locator('article').filter({hasText:words}).waitFor()
-    assert.equal(await p.getByLabel('Bookshelf',{exact:true}).locator('option:checked').textContent(),name)
+    assert.equal(await p.locator('.book-feature h2').textContent(),name)
   }
   await openTitle('First.txt','morning walk')
-  await click('Next')
+  await click('Next passage')
   await click('Bookmark')
   await p.getByRole('button',{name:'Unmark',exact:true}).waitFor()
   await p.getByRole('link',{name:'Notes',exact:true}).click()

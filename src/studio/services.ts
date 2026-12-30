@@ -4,12 +4,12 @@ export type Track = 'train' | 'flow'
 export type Accent = 'us' | 'uk' | 'au'
 export type Settings = { accent: Accent; reminder: boolean; time: string; dismissedOn: string; notifiedOn: string; record: boolean; readAloud: boolean }
 export type Turn = { speaker: 'user' | 'coach'; text: string; startMs?: number; endMs?: number }
-export type VoiceActivity = { markers?:number[]; speakingMs: number; listeningMs: number; pausesMs: number[]; responseLatenciesMs?: number[] }
+export type VoiceActivity = { markers?:number[]; lostMs?:number; speakingMs: number; listeningMs: number; pausesMs: number[]; responseLatenciesMs?: number[] }
 export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' }
 export type GoalCheck={turn?:number;label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
-export type Assessment = { sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{needsRecording:string[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
+export type Assessment = { sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{eligible?:boolean;uncertain?:boolean;needsRecording:string[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
 export type SessionConfig = { track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
@@ -27,7 +27,11 @@ async function call<T>(data: Record<string, unknown>, options: { references?:{au
   const headers: Record<string,string> = { ...(options.demo?{'x-flowt-demo':options.demo}:await identity()), ...(publishableKey ? { apikey:publishableKey } : {}) }
   if (['companyResearch','start','reconnect','finish','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
-  if(options.audio?.size) { const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');for(const clip of options.references||[])form.append('comparison',clip.audio,'take');body=form }
+  if(options.audio?.size) { if(data.action==='finish'||data.action==='recordedPractice'){
+    const hints=await import('./acoustics').then(m=>m.acousticHints(options.audio!)).catch(()=>undefined)
+    if(hints)data={...data,activity:{...(data.activity as VoiceActivity||{}),hints}}
+  }
+  const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');for(const clip of options.references||[])form.append('comparison',clip.audio,'take');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }
   let res:Response
   try { res=await fetch(endpoint,{method:'POST',headers,body,signal:options.signal??(data.action==='workspace'?AbortSignal.timeout(12000):data.action==='start'?AbortSignal.timeout(30000):undefined),cache:'no-store',credentials:'omit'}) }

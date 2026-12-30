@@ -1,3 +1,4 @@
+import {Recap} from './recap'
 import {PresentationSetup,SectionReview,checkpoint,clearCheckpoint} from './presentation-setup'
 import {planOf,type Plan} from './presentation'
 import {presentationDrill} from './catalog'
@@ -19,7 +20,7 @@ import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
-import { comparableScores, nextDifficulty, previousComparable } from './comparison'
+import { excluded, toggleExcluded, learnable, comparableScores, nextDifficulty, previousComparable } from './comparison'
 import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
@@ -100,7 +101,10 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
 
 export function Scorecard({ result, previous, repeat }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void }) {
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
-  const { drill } = recommend(result)
+  const { drill, weakest } = recommend(result)
+  const [ignored,ignore]=useState(()=>excluded(result.id))
+  const [ignoreError,setIgnoreError]=useState(false)
+  useEffect(()=>{ignore(excluded(result.id));setIgnoreError(false)},[result.id])
   // Older reports stored every unused skill in the catalogue.
   const missing=(score.notAssessed||[]).filter(name=>score.coverage||score.breakdown?.task.includes(name)||
     (score.audioAnalyzed&&(score.analytics?.words||0)>=12&&['Articulation','Fluency','Pace','Pauses','Vocal variety','Clarity','Vocabulary'].includes(name)))
@@ -125,7 +129,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
     {score.breakdown&&<p className="my-3 text-sm">{score.feedback}</p>}
     {ordered.length>0&&!score.breakdown&&<details open><summary className="cursor-pointer py-3">Skill scores</summary><div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div></details>}
     <SectionReview result={result} repeat={repeat}/>
-    <Replay key={result.id} result={result}/>
+    {!ignored&&learnable(result)&&(weakest||score.goals?.some(g=>g.status==='developing'))&&<Replay key={result.id} result={result}/>}
 
     {ordered.map((skill)=>{
       const quote=skill.evidence?.[0]
@@ -142,8 +146,8 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
           {quote&&<blockquote className="border-l-2 border-primary pl-3">“{quote}”</blockquote>}
           {skill.impact&&<p className="mt-2 text-muted">{skill.impact}</p>}
         </details>}
-        {(skill.issue||skill.correction)&&<SaveInsight key={result.id} result={result} skill={skill}/>}
-        {skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
+        {!ignored&&learnable(result)&&(skill.issue||skill.correction)&&<SaveInsight key={result.id} result={result} skill={skill}/>}
+        {!ignored&&learnable(result)&&skill.value<7&&skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
       </details>
     })}
     {!score.breakdown&&score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{score.feedback}</p>}
@@ -153,10 +157,13 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
       <p className="mt-2">1–2 significant difficulty · 3–4 developing · 5–6 competent but inconsistent · 7–8 strong and controlled · 9–10 advanced and consistent.</p>
       <p className="mt-1 text-xs">{score.rubricVersion||'Earlier rubric'}</p>
     </details>
-    {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.analytics?.fillers||'No confirmed'} fillers</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.analytics?.fillers||'No confirmed'} fillers</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
+    {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.coverage?.uncertain?'Uncertain filler count':(previous.score.analytics?.fillers||'No confirmed')+' fillers'}</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.coverage?.uncertain?'Uncertain filler count':(score.analytics?.fillers||'No confirmed')+' fillers'}</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
+    {score.coverage?.eligible===false&&<p className="mt-2 text-sm text-muted">Limited evidence · excluded from adaptive practice.</p>}
+    {score.coverage?.eligible===true&&<button type="button" className="min-h-11 text-sm underline" onClick={()=>{try{ignore(toggleExcluded(result.id));setIgnoreError(false)}catch{setIgnoreError(true)}}}>{ignored?'Include in practice on this device':'Exclude feedback on this device'}</button>}
+    {ignoreError&&<p role="alert">Could not save your review preference.</p>}
     {!!score.coverage?.repaired&&<p className="mt-2 text-sm text-muted">Captions adjusted from your recording. Check the transcript for accuracy.</p>}
     {!!missing.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Unscored skills</summary>{missing.map(name=><p key={name} className="mt-1">{name} · {score.coverage?.needsRecording.includes(name)?"Needs a usable recording":"Not enough verified evidence"}</p>)}</details>}
-    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers detected</dt><dd className="font-semibold">{score.analytics.fillers||"None confirmed"}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
+    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers detected</dt><dd className="font-semibold">{score.coverage?.uncertain?(score.analytics.fillers?score.analytics.fillers+' confirmed · partial':'Uncertain'):score.analytics.fillers||'None confirmed'}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
     {!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
     {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={score.skills} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
@@ -167,7 +174,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         <p><strong>Practise this:</strong> {score.exercise}</p>
     </div></details>}
     {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
-    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link><Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
+    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">{!ignored&&weakest&&learnable(result)&&<Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link>}<Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
   </section>
 }
 
@@ -391,7 +398,7 @@ function usePractice(track:Track) {
     let ticketId=''
     try {
       if(!navigator.mediaDevices?.getUserMedia || typeof AudioContext==='undefined')throw new Error('Live voice needs a secure browser with microphone and audio access.')
-      let context:AudioContext;try{context=new AudioContext({sampleRate:16000})}catch{context=new AudioContext()}audioContext.current=context;void context.resume().catch(()=>{})
+      let context:AudioContext;try{context=new AudioContext({latencyHint:"interactive"})}catch{context=new AudioContext()}audioContext.current=context;void context.resume().catch(()=>{})
       input.current={last:0,loud:0,started:0}
       mic=await practiceMic()
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
@@ -574,7 +581,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const interview=isFlow&&search.has('interview')
   const sales=isFlow&&!interview&&(search.has('sales')||search.has('mode')||search.has('buyer')||search.has('scenario'))
   const [flowStep, setFlowStep] = useState(() => isFlow && search.has('mode') && search.has('buyer') && search.has('scenario') && search.has('level') ? 3 : 0)
-  useEffect(()=>{if(!sales)setFlowStep(0);window.scrollTo(0,0)},[sales,interview,flowStep])
+  useEffect(()=>{if(!sales)setFlowStep(0);window.scrollTo(0,0)},[sales,interview,flowStep,search])
   function revealDrill(){
     requestAnimationFrame(()=>{
       const sheet=document.querySelector<HTMLElement>('.drill-sheet')
@@ -586,7 +593,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const repeatId=useLocation().state?.repeatId
   const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
-  const studio=(isFlow&&!interview&&!sales)||!!custom
+  const studio=isFlow&&!interview&&!sales&&(!!custom||['experiment','custom','remix','solo'].some(k=>search.has(k)))
   const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)
   const shortcutPanel=useRef<HTMLDivElement>(null)
   const [soloBusy,setSoloBusy]=useState(false)
@@ -605,7 +612,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const original = presentation?presentationDrill:drills.find(item => item.id === search.get('drill')) ?? defaultTrainDrill
   const past=workspace.sessions.filter(s=>s.config.itemId===original.id&&s.config.track==='train')
   useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
-  const priorPrompt=requestedPrompt(repeatId?past.filter(s=>s.id===repeatId):past.filter(s=>s.score.goals?.length),search.get('level'))
+  const priorPrompt=repeatId?requestedPrompt(past.filter(s=>s.id===repeatId),search.get('level'))?.split(' Recall check.')[0]:undefined
   const drill={...original}
   const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
@@ -615,6 +622,14 @@ export function PracticePage({ track:route }: { track: Track }) {
   const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
   const level=requestedLevel&&(isFlow||drill.id!=='benchmark-speaking')?requestedLevel:adaptiveLevel
   drill.prompt=priorPrompt||(presentation?presentationDrill.prompt:promptFor(original,past.length,level))
+  const recall=drill.id==='word-of-the-day'&&priorPrompt?priorPrompt.match(/“([A-Za-z]+)” means ([^.]+)\./):null
+  const phraseCue=drill.id==='natural-phrasing'&&priorPrompt?.includes(' · ')?priorPrompt.split(' · ')[0]:undefined
+  if(phraseCue)drill.prompt=phraseCue+' · '+priorPrompt!.split(' · ').at(-1)+' Then use different words with a different listener.'
+  if(recall){
+    const situations=['make a plan with a friend','brief a manager','reply to a client','explain a choice to a colleague']
+    const count=past.filter(r=>learnable(r)&&r.config.context.includes(recall[0])).length
+    drill.prompt='Recall the word meaning “'+recall[2]+'”. Use it twice in fresh sentences. First, '+situations[count%situations.length]+'. Then change the setting.'
+  }
   const application=transferCue(drill.id,search.get('apply'))
   if(application&&!priorPrompt)drill.prompt+=' '+application
   function choose(key: string, value: string) {
@@ -623,6 +638,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     if(key==='drill')revealDrill()
     if (search.get(key)!==value) next.delete('level')
     if (key === 'buyer') next.delete('scenario')
+    if(key==='drill')next.delete('apply')
     setSearch(next, { replace: true, preventScrollReset: true })
   }
   function chooseLevel(selected: TrainDifficulty) {
@@ -633,9 +649,9 @@ export function PracticePage({ track:route }: { track: Track }) {
   }
   function begin() {
     const challenge = !isFlow && drill.id!=='benchmark-speaking' ? trainLevelChallenge(drill.id, level) : undefined
-    const trainPrompt = challenge ? drill.prompt + ' Level challenge: ' + challenge : drill.prompt
+    const trainPrompt = challenge && !drill.prompt.endsWith(challenge) ? drill.prompt + ' Level challenge: ' + challenge : drill.prompt
     const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id]?.priority||'A relevant business outcome') : {
-      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
+      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
     void practice.start(config)
@@ -649,8 +665,10 @@ export function PracticePage({ track:route }: { track: Track }) {
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
     </div>:<button className="return-link" disabled={soloBusy} onClick={()=>setShortcut(-1)}>‹ Flow</button>}
     </>}
+    {!isFlow&&!negotiation&&!search.has("drill")&&<Recap sessions={workspace.sessions}/>}
     {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
     {studio&&<>
+    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Train</Link>
     <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
@@ -673,12 +691,13 @@ export function PracticePage({ track:route }: { track: Track }) {
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
-      {!active&&isFlow&&!interview&&!sales&&shortcut<0&&<div className="train-menu">
+      {!active&&isFlow&&!interview&&!sales&&!studio&&shortcut<0&&<div className="train-menu">
 
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
         <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
         <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
+        <Link to="/studio/flow?experiment=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Experiment</span></Link>
       </div>}
       {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
       {!active&&presentation&&<PresentationSetup sessions={workspace.sessions} repeatId={repeatId} cue={application} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}

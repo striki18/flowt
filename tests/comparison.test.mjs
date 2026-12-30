@@ -5,7 +5,7 @@ import ts from 'typescript'
 const source=readFileSync(new URL('../src/studio/comparison.ts',import.meta.url),'utf8')
 const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {comparableScores,previousComparable,nextDifficulty,validScoredAttempt}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
-const base={id:'one',config:{track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',level:'beginner'},duration:45,finishedAt:1,score:{status:'scored',overall:8,skills:[{name:'Opener',value:8},{name:'Discovery',value:8}],rubricVersion:'flowt-v2',model:'test',audioAnalyzed:false}}
+const base={id:'one',config:{track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',level:'beginner'},transcript:[{speaker:'user',text:'A clear answer'}],duration:45,finishedAt:1,score:{status:'scored',overall:8,skills:[{name:'Opener',value:8,evidence:['clear']},{name:'Discovery',value:8,evidence:['clear']}],rubricVersion:'flowt-v4',coverage:{eligible:true},model:'test',audioAnalyzed:true}}
 const result=(changes={},config={},score={})=>({...base,...changes,config:{...base.config,...config},score:{...base.score,...score}})
 test('zero duration, unscored and legacy results are excluded from numeric comparisons',()=>{
   assert(validScoredAttempt(base));assert(!validScoredAttempt(result({duration:0})));assert(!validScoredAttempt(result({}, {}, {status:'failed',overall:null})));assert(!validScoredAttempt(result({}, {}, {rubricVersion:undefined})))
@@ -13,7 +13,7 @@ test('zero duration, unscored and legacy results are excluded from numeric compa
 test('comparison only permits matching scenario, difficulty, rubric, model and evidence coverage',()=>{
   assert(comparableScores(base,result({id:'two'})))
   for(const c of [{scenarioId:'no-show'},{mode:'opener'},{level:'intermediate'},{itemId:'founder'},{benchmark:true}])assert(!comparableScores(base,result({},c)))
-  for(const s of [{rubricVersion:'flowt-v1'},{model:'new'},{audioAnalyzed:true},{skills:[{name:'Opener',value:8}]}])assert(!comparableScores(base,result({}, {},s)))
+  for(const s of [{rubricVersion:'flowt-v1'},{model:'new'},{audioAnalyzed:false},{skills:[{name:'Opener',value:8,evidence:['clear']}]}])assert(!comparableScores(base,result({}, {},s)))
 })
 test('previous comparison selects the latest matching attempt, not just the latest session',()=>{
   const current=result({id:'current',finishedAt:10})

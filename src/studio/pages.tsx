@@ -132,7 +132,7 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
 }
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
-  const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && ['flowt-v2','flowt-v3'].includes(item.score.rubricVersion||''))
+  const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && ['flowt-v2','flowt-v3','flowt-v4'].includes(item.score.rubricVersion||''))
   const skills = [...new Set(relevant.flatMap(item => item.score.skills.map(skill => skill.name)))]
   return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
     {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
@@ -163,8 +163,8 @@ export function TrackPage() {
   const history = sessions.filter(item => (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
-  const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&['flowt-v2','flowt-v3'].includes(s.score.rubricVersion||''))
-  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.config.scenarioVersion===scenarioVersion&&validScoredAttempt(s)&&['flowt-v2','flowt-v3'].includes(s.score.rubricVersion||''))
+  const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&['flowt-v2','flowt-v3','flowt-v4'].includes(s.score.rubricVersion||''))
+  const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.config.scenarioVersion===scenarioVersion&&validScoredAttempt(s)&&['flowt-v2','flowt-v3','flowt-v4'].includes(s.score.rubricVersion||''))
   const latestBenchmark=benchmarks[0]
   const previousBenchmark=latestBenchmark?previousComparable(benchmarks,latestBenchmark):undefined
   const loop=flowSessions.flatMap(first=>{

@@ -1,8 +1,8 @@
 import {Welcome,focusKey} from './learning'
 import {useEffect,useState} from 'react'
 import {useLocation} from 'react-router'
-import {auth,profile} from './account-session'
-import {button,secondary} from './layout'
+import {auth,profile,scope} from './account-session'
+import {button,secondary,useStudio} from './layout'
 import {cloud} from './services'
 
 async function sync(){
@@ -30,6 +30,24 @@ export function useAccountSync(){
     return ()=>{clearInterval(timer);window.removeEventListener('online',update);document.removeEventListener('visibilitychange',update)}
   },[pathname])
   return ready
+}
+function Profile(){
+ const {workspace}=useStudio()
+ const [name,setName]=useState(profile==='shared'?'v':localStorage.getItem('flowt.name'+scope)||'')
+ const [last,setLast]=useState(()=>Number(localStorage.getItem('flowt.synced'+scope)))
+ const [message,status]=useState('')
+ useEffect(()=>{
+   function refresh(){setLast(Number(localStorage.getItem('flowt.synced'+scope)));if(profile!=='shared')setName(localStorage.getItem('flowt.name'+scope)||'')}
+   window.addEventListener('flowt-profile-update',refresh)
+   return ()=>window.removeEventListener('flowt-profile-update',refresh)
+ },[])
+ return <details className="mb-3 text-sm"><summary className="cursor-pointer py-3 font-semibold">Profile · {name||'My account'}</summary>
+ {profile!=='shared'&&<form className="flex gap-2" onSubmit={async e=>{e.preventDefault();const data=new FormData(e.currentTarget);const n=String(data.get('name')||'').trim();if(!n)return
+ try{localStorage.setItem('flowt.name'+scope,n);setName(n);if(!navigator.onLine)throw Error();await sync();status('Saved')}catch{status('Check your connection and sync again.')}}}>
+ <input key={name} name="name" defaultValue={name} maxLength={50} className="min-w-0 flex-1 rounded-xl border bg-background px-2" placeholder="Display name" aria-label="Display name" required/><button className={secondary}>Save</button></form>}
+ <p className="my-2">{workspace.sessions.length} sessions · {workspace.sessions.filter(s=>s.score.status==='scored').length} scored</p>
+ <p>Notes · Books · Reading progress · Reviews</p>
+ <p className="text-muted">{last?'Last sync · '+new Date(last).toLocaleString():'Awaiting sync'}</p><p role="status">{message}</p></details>
 }
 export function Account(){
   const [intro,showIntro]=useState(()=>!!profile&&profile!=='shared'&&!localStorage.getItem(focusKey))
@@ -76,6 +94,7 @@ export function Account(){
   if(intro)return <div className="fixed inset-0 z-50 overflow-auto bg-background"><Welcome done={()=>showIntro(false)}/></div>
   const actions=profile?['Sync now','Sign out']:['Sign in','Join']
   return <section className="rounded-2xl border border-border bg-card p-3">
+    {profile&&<Profile/>}
     {profile&&<p className="mb-2 text-sm">{profile==='shared'?'v · Shared workspace · Anyone with this login can read and change synced data.':'Signed in · Sync enabled'}</p>}
     <div className="grid grid-cols-2 gap-2">{actions.map(a=><button key={a} disabled={busy} className={mode===a?button:secondary} onClick={()=>{if(profile)void act(a);else{pass('');show('');choose(mode===a?'':a)}}}>{a}</button>)}</div>
     {mode&&<form className="mt-3 grid gap-3 text-sm" onSubmit={e=>{e.preventDefault();void act(mode)}}>

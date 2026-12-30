@@ -41,8 +41,10 @@ if(route==='train'){
  await page.locator('blockquote[aria-label="Your prompt"]').filter({hasText:/Listen to the meeting update/}).waitFor()
 }
 if(route==='flow'){
+await page.getByRole('link',{name:'Experiment'}).click()
+await page.getByRole('group',{name:'Training shortcuts'}).waitFor()
 const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
-if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+width)
+if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+JSON.stringify(boxes))
 }
 if(route==='flow')await page.getByRole('heading',{name:'Train',exact:true}).waitFor()
 if(route==='tools')await page.getByRole('heading',{name:'External Tools',exact:true}).waitFor()

@@ -1,5 +1,5 @@
 import type { Result, Skill } from './services'
-import { samePracticeConditions, validScoredAttempt } from './comparison'
+import { samePracticeConditions, learnable, targetOf } from './comparison'
 import { scenarioVersion } from './scenario-depth'
 
 // This is a practice schedule, not a claim of scientifically validated mastery.
@@ -20,8 +20,8 @@ function evidenceSkill(result:Result,skill:Skill) {
     !!skill.evidence?.some(e=>typeof e==='string'&&normalize(e).length>=3&&learner.some(t=>t.includes(normalize(e))))
 }
 function eligible(r:Result,now:number) {
-  return validScoredAttempt(r)&&r.finishedAt>0&&r.finishedAt<=now&&
-    ['flowt-v2','flowt-v3'].includes(r.score.rubricVersion||'')&&!!r.score.model&&!!r.config.level&&!r.config.benchmark&&
+  return learnable(r)&&r.finishedAt>0&&r.finishedAt<=now&&
+    !!r.score.model&&!!r.config.level&&!r.config.benchmark&&
     (r.config.track==='train'||r.config.scenarioVersion===scenarioVersion)
 }
 function distinctTask(a:Result,b:Result){
@@ -34,13 +34,32 @@ function distinctTask(a:Result,b:Result){
 export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
   const plans=new Map<string,ReviewPlan>()
   const seen=new Set<string>()
+  const pending=new Map<string,Result>()
   const ordered=sessions.filter(r=>eligible(r,now)).sort((a,b)=>a.finishedAt-b.finishedAt||a.id.localeCompare(b.id))
   for(const r of ordered){
     if(seen.has(r.id))continue
     seen.add(r.id)
     for(const skill of r.score.skills.filter(s=>evidenceSkill(r,s))){
-      const key=r.config.track+':'+skill.name+(['presentation','custom-conversation','remix','solo'].includes(r.config.itemId)?JSON.stringify([r.config.title,r.config.context]):'')
+      const key=JSON.stringify([r.config.track,r.config.itemId,r.config.mode,r.config.scenarioId,r.config.level,skill.name,targetOf(r.config)])+(['presentation','custom-conversation','remix','solo'].includes(r.config.itemId)?JSON.stringify([r.config.title,r.config.context]):'')
+      // Cross-task observations never advance the original schedule.
+      if(skill.value>=target&&!targetOf(r.config)){
+        for(const other of plans.values()){
+          if(other.skill.name!==skill.name||other.passes===0||targetOf(other.baseline.config))continue
+          if(other.baseline.config.level!==r.config.level||!distinctTask(other.baseline,r))continue
+          if(r.finishedAt<=(other.firstPassAt??other.baseline.finishedAt))continue
+          other.transfer={result:r,value:skill.value}
+        }
+      }
       let p=plans.get(key)
+      if(!p){
+        // One low mark is a coaching observation, not a recurring weakness.
+        const prior=pending.get(key)
+        if(skill.value>=target){pending.delete(key);continue}
+        if(!prior||!samePracticeConditions(prior,r)||r.finishedAt<=prior.finishedAt){
+          pending.set(key,r);continue
+        }
+        pending.delete(key)
+      }
       if((!p||p.dueAt===null)&&skill.value<target){
         // A new observed weakness starts a new review cycle, including after a completed cycle.
         if(!skill.correction?.trim())continue
@@ -60,9 +79,6 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
           p.dueAt=p.passes>=retentionIntervals.length?null:r.finishedAt+retentionIntervals[p.passes]*day
           p.lastFailure=false
         }
-      }else if(p.passes>0&&skill.value>=target&&distinctTask(p.baseline,r)){
-        // Independent scenario/exercise observation, not a comparable score or a claim of real-world transfer.
-        p.transfer={result:r,value:skill.value}
       }
     }
   }
@@ -122,7 +138,7 @@ export function usageExamples(word:WordGoal,sessions:Result[]){
   if(!target.trim())return []
   const seen=new Set<string>()
   return sessions.flatMap(session=>{
-    if(session.finishedAt<=word.at||seen.has(session.id)||session.config.itemId===word.source)return []
+    if(!learnable(session)||session.finishedAt<=word.at||seen.has(session.id)||session.config.itemId===word.source)return []
     seen.add(session.id)
     if([session.config.context,...session.config.prompts].some(text=>lexical(text).includes(target)))return []
     for(const turn of session.transcript){
@@ -186,18 +202,41 @@ export function independentPractice(plan:ReviewPlan,sessions:Result[],now:number
 export type GoalPlan={key:string;label:string;baseline:Result;latest:Result;note:string;passes:number;misses:number;dueAt:number|null}
 export function goalReviews(sessions:Result[],now=Date.now()){
   const plans=new Map<string,GoalPlan>()
+  const firstMiss=new Map<string,Result>()
   const seen=new Set<string>()
   for(const row of [...sessions].sort((a,b)=>a.finishedAt-b.finishedAt)){
-    if(!validScoredAttempt(row)||row.finishedAt>now||!row.score.model||seen.has(row.id))continue
+    if(!learnable(row)||row.config.benchmark||row.finishedAt>now||!row.score.model||seen.has(row.id))continue
     seen.add(row.id)
     const c=row.config
     for(const goal of row.score.goals||[]){
       if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3)continue
       if(!row.transcript.some(t=>t.speaker==='user'&&normalize(t.text).includes(normalize(goal.quote!))))continue
-      const key=JSON.stringify([c.track,c.itemId,c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
+      const key=JSON.stringify([c.track,c.itemId,targetOf(c),c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
       const plan=plans.get(key)
-      if(goal.status==='developing'){
-        const misses=(plan?.misses||0)+1
+      const phrase=c.itemId==='natural-phrasing'&&!!targetOf(c)
+      const targetWord=phrase?'':targetOf(c)
+      if(phrase&&plan&&goal.status==='achieved'&&!c.context.includes('Recall check.'))continue
+      if(goal.status==='achieved')firstMiss.delete(key)
+      if(goal.status==='developing'&&(!plan||plan.dueAt===null)&&!targetWord&&!phrase){
+        const prior=firstMiss.get(key)
+        if(!prior||prior.id===row.id||prior.finishedAt>=row.finishedAt){firstMiss.set(key,row);continue}
+        firstMiss.delete(key)
+      }
+      const uses=row.transcript.flatMap((t,i)=>t.speaker==='user'&&targetWord&&lexical(t.text).includes(lexical(targetWord))?[i]:[])
+      const used=uses.length>0
+      if(targetWord&&plan&&goal.status==='achieved'){
+        if(!c.context.includes('Recall check.')||row.transcript.slice(0,uses[0]).some(t=>t.speaker==='coach'&&lexical(t.text).includes(lexical(targetWord))))continue
+        const original=new Set([plan.baseline,plan.latest].flatMap(r=>r.transcript.filter(t=>t.speaker==='user').map(t=>lexical(t.text))))
+        const distinct=uses.flatMap(i=>row.transcript[i].text.split(/[.!?]+/).filter(line=>lexical(line).includes(lexical(targetWord))).map(lexical))
+        if(!uses.some(i=>!original.has(lexical(row.transcript[i].text)))||new Set(distinct).size<2)continue
+      }
+      if(targetWord&&goal.status==='achieved'&&!used)continue
+      if((targetWord||phrase)&&goal.status==='achieved'&&row.score.goals?.some(g=>g.status!=='achieved'))continue
+      // Even a successful introduction is due for delayed recall.
+      if((targetWord||phrase)&&!plan&&goal.status==='achieved'&&goal===row.score.goals?.[0]){
+        plans.set(key,{key,label:goal.label,baseline:row,latest:row,note:goal.note,misses:0,passes:0,dueAt:row.finishedAt+day})
+      }else if(goal.status==='developing'){
+        const misses=(plan?.misses||(targetWord||phrase?0:1))+1
         plans.set(key,{key,label:goal.label,baseline:row,latest:row,note:goal.note,misses,passes:0,dueAt:row.finishedAt+(plan?.dueAt!=null?day:0)})
       }else if(plan&&plan.dueAt!==null&&row.finishedAt>plan.latest.finishedAt&&row.finishedAt>=plan.dueAt){
         plan.latest=row

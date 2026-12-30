@@ -44,7 +44,7 @@ await context.route('**/*',async route=>{
   if(data.action==='finish'){
     finishes.push({data,audioSize:blob?.size??0});
     if(finishes.length===1)return fulfill({error:'Intentional network failure'},503);
-    const result={id,config,finishedAt:Date.now(),duration:data.duration,turns:data.turns.filter(t=>t.speaker==='user').length,transcript:data.turns,score:{source:'gemini',status:'scored',overall:8,skills:[{name:'Structure',value:8,issue:'The example comes before the main point.',correction:'Lead with your conclusion, then give one concrete example.',evidence:['This is the first captured response']}],feedback:'Mock only',exercise:'Retry',rubricVersion:'flowt-v2'},recording:!!blob?.size};
+    const result={id,config,finishedAt:Date.now(),duration:data.duration,turns:data.turns.filter(t=>t.speaker==='user').length,transcript:data.turns,score:{source:'gemini',status:'scored',overall:8,skills:[{name:'Structure',value:8,issue:'The example comes before the main point.',correction:'Lead with your conclusion, then give one concrete example.',evidence:['This is the first captured response']}],feedback:'Mock only',exercise:'Retry',rubricVersion:'flowt-v4',coverage:{eligible:true,needsRecording:[]},audioAnalyzed:true,model:'mock-model'},recording:!!blob?.size};
     workspace.sessions=[result];return fulfill({result})
   }
   if(data.action==='abandon')throw new Error('Unexpected abandon of recoverable session')
@@ -118,8 +118,8 @@ await page.getByText('2 memories · 1 connections',{exact:false}).waitFor({timeo
 await page.goto(origin+'/studio/train')
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
 await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
-const weakResult={...workspace.sessions[0],id:'review-fixture',finishedAt:Date.now()-1000,score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
-workspace.sessions=[weakResult];
+const weakResult={...workspace.sessions[0],duration:15,id:'review-fixture',finishedAt:Date.now(),score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
+workspace.sessions=[weakResult,{...weakResult,id:'prior-low',finishedAt:weakResult.finishedAt-1}];
 await page.goto(origin+'/studio/track');await page.getByRole('link',{name:'Skill retention'}).click();await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
 await page.goto(origin+'/studio/track?section=archive')
 const report=page.waitForEvent('download')
@@ -167,7 +167,7 @@ await page.getByRole('group',{name:'Exercise difficulty'}).getByRole('button',{n
 console.log('Evidence-backed review appears after assessment and preserves the original drill and difficulty');
 const baseline={...weakResult,id:'first-call',finishedAt:Date.now()-5000,config:{...weakResult.config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',itemId:'skeptic'}}
 const pass={...baseline,id:'passed-call',finishedAt:Date.now()-3000,score:{...baseline.score,skills:[{...baseline.score.skills[0],value:8}]}}
-workspace.sessions=[pass,baseline]
+workspace.sessions=[pass,baseline,{...baseline,id:'earlier-call',finishedAt:baseline.finishedAt-1000}]
 await page.goto(origin+'/studio/track?section=retention')
 const nextCase=page.getByRole('link',{name:'Try a new situation'})
 await nextCase.waitFor()
@@ -244,6 +244,7 @@ await page.getByRole('heading',{name:'Session scorecard'}).waitFor()
 assert.deepEqual(errors,[])
 console.log('Presentation rehearsal, section advance, pause, resume and finish passed')
 await page.goto(origin+'/studio/flow')
+await page.getByRole('link',{name:'Experiment'}).click()
 await act('Remix')
 const studio=page.locator('#training-options > details[open]')
 const forward=studio.getByRole('button',{name:'Next round'})

@@ -12,11 +12,11 @@ const day=86_400_000, start=Date.UTC(2026,11,1,9)
 const config={track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'flowt-scenario-v2',title:'Dana',subtitle:'Full call · Bad quarter',level:'beginner'}
 const transcript=[{speaker:'coach',text:'Tell me about your product.'},{speaker:'user',text:'We can solve all of your operational issues in a short time.'}]
 const scoreSkill=(value=5)=>({name:'Discovery',value,evidence:['We can solve all of your operational issues'],correction:'Ask a specific discovery question before pitching.',nextDrill:'show-your-thinking'})
-const attempt=(id,finishedAt,value=5,changes={})=>({id,finishedAt,duration:60,config:{...config,...changes.config},transcript:changes.transcript??transcript,score:{status:'scored',overall:value,skills:[scoreSkill(value)],rubricVersion:'flowt-v2',model:'test-model',audioAnalyzed:true,...changes.score}})
+const attempt=(id,finishedAt,value=5,changes={})=>({id,finishedAt,duration:60,config:{...config,...changes.config},transcript:changes.transcript??transcript,score:{status:'scored',overall:value,skills:[scoreSkill(value)],rubricVersion:'flowt-v4',coverage:{eligible:true},model:'test-model',audioAnalyzed:true,...changes.score}})
 const base=attempt('base',start)
-const plan=(list,now=start+100*day)=>buildReviewPlans(list,now)[0]
+const plan=(list,now=start+100*day)=>buildReviewPlans([attempt('prior',start-1000),...list],now)[0]
 test('only evidence-backed current weak skills create retention reviews',()=>{
-  assert.equal(plan([base]).passes,0)
+  assert.equal(buildReviewPlans([base]).length,0);assert.equal(plan([base]).passes,0)
   assert.equal(plan([base]).dueAt,start)
   for(const invalid of [
     attempt('a',start,8),
@@ -65,7 +65,7 @@ test('review deep links preserve exact Flow and Train task conditions',()=>{
 })
 
 test('self-reported recall and missions never advance scored checks or prove transfer',()=>{
- const [plan]=buildReviewPlans([attempt('first',start)],start+day)
+ const [plan]=buildReviewPlans([attempt('prior',start-1),attempt('first',start)],start+day)
  const cycle=reviewCycle(plan)
  const evidence=reviewEvidence(plan,[
    {cycle,at:start+1,kind:'recall',result:'remembered'},
@@ -82,7 +82,7 @@ test('self-reported recall and missions never advance scored checks or prove tra
 
 test('word transfer excludes coach cues, source exercise, early attempts and substrings',()=>{
  const word={phrase:'clear',at:start,source:'initial',passes:0,due:start}
- const sample=(id,text,coach='Question')=>({...attempt(id,start+day),transcript:[{speaker:'coach',text:coach},{speaker:'user',text}],config:{itemId:id,prompts:[],context:'new setting',title:id}})
+ const sample=(id,text,coach='Question')=>({...attempt(id,start+day,8,{score:{skills:[{...scoreSkill(8),evidence:[text]}]}}),transcript:[{speaker:'coach',text:coach},{speaker:'user',text}],config:{itemId:id,prompts:[],context:'new setting',title:id}})
  const examples=usageExamples(word,[sample('initial','clear'),sample('a','clearly'),sample('b','clear','say clear'),sample('c','Clear example'),{...sample('d','clear'),finishedAt:start}])
  assert.deepEqual(examples.map(e=>e.id),['c'])
  const next=nextWordCheck(word,true,start)
@@ -118,14 +118,14 @@ test('independent evidence persists across scheduled passes, excludes cues and r
 
 test('goal-specific practice requires matching evidence, difficulty and due dates',()=>{
   const task=(n,status,level='beginner',quote='We can solve')=>attempt('id'+n,start+n*1000,8,{config:{level},score:{goals:[{label:'Confirm the request',quote,status,note:'Repeat the detail.'}]}})
-  const rows=[task(1,'developing'),task(2,'achieved','advanced'),task(3,'achieved','beginner','made up'),task(4,'unobserved')]
+  const rows=[task(0,'developing'),task(1,'developing'),task(2,'achieved','advanced'),task(3,'achieved','beginner','made up'),task(4,'unobserved')]
   assert.equal(goalReviews(rows,start+day)[0].passes,0)
   rows.push(task(5,'achieved'),task(6,'achieved'))
   assert.equal(goalReviews(rows,start+day)[0].passes,1)
   rows.push(task(7,'developing'))
   const [repeat]=goalReviews(rows,start+day)
   assert.equal(repeat.passes,0)
-  assert.equal(repeat.misses,2)
+  assert.equal(repeat.misses,3)
   assert.equal(repeat.dueAt,start+day+7000)
 })
 
@@ -133,7 +133,7 @@ test('Experiment reviews stay with the recorded message, variation and scenario'
  for(const itemId of ['remix','solo','custom-conversation']){
    const config={itemId,track:'train',mode:undefined,scenarioVersion:undefined,scenarioId:undefined,title:'Same challenge',context:'Request a later deadline'}
    const make=(n,context,value)=>attempt(itemId+n,start+n*day,value,{config:{...config,context},score:{goals:[{label:'State a point',status:value<7?'developing':'achieved',quote:'We can solve',note:'Make the request.'}]}})
-   const rows=[make(0,config.context,5),make(1,'Different message',5),make(2,config.context,8)]
+   const rows=[make(-2,config.context,5),make(-1,'Different message',5),make(0,config.context,5),make(1,'Different message',5),make(2,config.context,8)]
    for(const plans of [buildReviewPlans(rows,start+3*day),goalReviews(rows,start+3*day)]){
      assert.equal(plans.length,2)
      assert.equal(plans.find(p=>p.baseline.config.context===config.context).passes,1)

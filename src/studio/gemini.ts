@@ -35,6 +35,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   const turns:Turn[]=options.initial?.turns.map(t=>({...t}))||[]
   let paused=true,closed=false,ready=false,settled=false,ending=false,begun=false
   let current:Turn|undefined, finishWaiting:(()=>void)|undefined
+  let noise=.002, lostMs=options.initial?.activity.lostMs||0, coachSinceSpeech=false
   let playAt=0, speechMs=options.initial?.activity.speakingMs||0, listeningMs=options.initial?.activity.listeningMs||0
   let samplePower=0,sampleCount=0,lastSpeech=-1,lastLatencySpeech=-1,utteranceStart=options.now(),wasSpeaking=false,awaitingResponse=false
   const pausesMs=options.initial?.activity.pausesMs.slice()||[]
@@ -59,16 +60,16 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   }
   function snapshot():VoiceSnapshot{
     const queued=[...playback.values()].reduce((n,p)=>n+Math.max(0,Math.min(p.duration,context.currentTime-p.start))*1000,0)
-    return {turns:turns.map(t=>({...t})),activity:{speakingMs:Math.round(speechMs),listeningMs:Math.round(listeningMs+queued),pausesMs:[...pausesMs],responseLatenciesMs:[...responseLatenciesMs]}}
+    return {turns:turns.map(t=>({...t})),activity:{lostMs:Math.round(lostMs),speakingMs:Math.round(speechMs),listeningMs:Math.round(listeningMs+queued),pausesMs:[...pausesMs],responseLatenciesMs:[...responseLatenciesMs]}}
   }
   function resetSpeech(){samplePower=0;sampleCount=0;lastSpeech=-1;wasSpeaking=false;awaitingResponse=false;utteranceStart=options.now()}
   function caption(speaker:Turn['speaker'],text:string){
-    if(!text.trim())return
+    if(!text.trim()){if(current?.speaker===speaker&&!current.text.endsWith(" "))current.text+=" ";return}
     const at=Math.max(0,Math.round(options.now()))
     if(current?.speaker!==speaker){
       current={speaker,text,startMs:speaker==='user'?Math.min(at,Math.max(0,Math.round(utteranceStart))):at,endMs:at};turns.push(current)
     }else if(text.startsWith(current.text)){current.text=text;current.endMs=at}
-    else if(!current.text.endsWith(text)){current.text+=text;current.endMs=at}
+    else {current.text+=text;current.endMs=at}
     if(speaker==='user'&&lastSpeech>=0&&lastSpeech>lastLatencySpeech)awaitingResponse=true
     events.onTurns(snapshot().turns)
   }
@@ -109,8 +110,9 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
           if(msg.setupComplete&&!settled){settled=true;ready=true;window.clearTimeout(timeout);resolve()}
           const sc=msg.serverContent
           if(sc&&(begun||ending)){
-            if(sc.interrupted)stopAudio()
-            if(sc.inputTranscription?.text)caption('user',sc.inputTranscription.text)
+            if(sc.interrupted){stopAudio();current=undefined}
+            if(sc.modelTurn||sc.outputTranscription)coachSinceSpeech=true
+            if(sc.inputTranscription?.text&&(!paused||ending))caption('user',sc.inputTranscription.text)
             if(!options.quiet&&sc.outputTranscription?.text)caption('coach',sc.outputTranscription.text)
             for(const p of sc.modelTurn?.parts||[]){
               if(!p.inlineData?.data||!p.inlineData.mimeType?.startsWith('audio/'))continue
@@ -125,7 +127,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               const rate=Number(p.inlineData.mimeType.match(/rate=(\d+)/)?.[1]||24000)
               if(!Number.isFinite(rate)||rate<8000||rate>96000)continue
               const buffer=playbackBuffer(context,p.inlineData.data,rate),node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination)
-              const start=Math.max(context.currentTime+0.03,playAt)
+              const start=playAt>context.currentTime?playAt:context.currentTime+.085
               playback.set(node,{start,duration:buffer.duration});node.onended=()=>accountAudio(node);node.start(start);playAt=start+buffer.duration
             }
             if(sc.turnComplete){current=undefined;finishWaiting?.()}
@@ -139,23 +141,30 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     void configured.catch(()=>{})
     options.signal?.addEventListener('abort',close,{once:true})
     if(options.signal?.aborted)close()
-    source.connect(capture);capture.connect(silence);silence.connect(context.destination)
+    // Keep native playback bandwidth. Limit aliasing before reducing input to 16 kHz.
+    const filter=context.createBiquadFilter()
+    filter.type='lowpass';filter.frequency.value=Math.min(7200,context.sampleRate*.44);filter.Q.value=-3
+    source.connect(filter);filter.connect(capture);capture.connect(silence);silence.connect(context.destination)
     capture.port.onmessage=(event:MessageEvent<Float32Array>)=>{
-      if(!ready||!begun||paused||closed||ending||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>512000)return
+      if(!ready||!begun||paused||closed||ending||ws.readyState!==WebSocket.OPEN)return
+      if(ws.bufferedAmount>96000){lostMs+=1000*event.data.length/context.sampleRate;return}
       for(const sample of event.data)samplePower+=sample*sample
       sampleCount+=event.data.length
       if(sampleCount>=context.sampleRate/10){
         const level=Math.sqrt(samplePower/sampleCount)
-        const speaking=level>0.018
+        const threshold=Math.max(.004,Math.min(.025,noise*3))
+        const speaking=level>threshold*(wasSpeaking ? .72 : 1)
+        if(!speaking&&!playback.size)noise=noise*.95+level*.05
         const now=options.now()
         if(speaking){
           speechMs+=sampleCount/context.sampleRate*1000
           if(!wasSpeaking){
             const gap=lastSpeech<0?Infinity:now-lastSpeech
-            if(gap>=1500)utteranceStart=now
-            if(gap>=350&&gap<10000&&pausesMs.length<2000&&!playback.size)pausesMs.push(Math.round(gap))
+            if(gap>=1500||coachSinceSpeech)utteranceStart=Math.max(0,now-sampleCount/context.sampleRate*1000)
+            if(!coachSinceSpeech&&gap>=350&&gap<2000&&pausesMs.length<2000&&!playback.size)pausesMs.push(Math.round(gap))
           }
           lastSpeech=now
+          if(!playback.size)coachSinceSpeech=false
         }
         events.onInput?.(level)
         wasSpeaking=speaking;samplePower=0;sampleCount=0

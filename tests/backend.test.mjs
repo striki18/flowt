@@ -278,7 +278,7 @@ test('negotiation weighs task and delivery equally with evidence and saved audio
   assert.equal(result.score.breakdown.exercise,8)
   assert.equal(result.score.breakdown.communication,6)
   assert.equal(result.score.skills.length,names.length)
-  assert.equal(result.score.rubricVersion,'flowt-v3')
+  assert.equal(result.score.rubricVersion,'flowt-v4')
 })
 test('workspace requests require a verified account or a device identity', async()=>{
   reset()
@@ -290,7 +290,7 @@ test('workspace requests require a verified account or a device identity', async
 test('goal checks filter invented quotations and require audio for timing',async()=>{
   reset()
   modelResponse={...goodResponse(),goals:[
-    {index:0,status:'achieved',quote:'I walk each morning',note:'Clear opening.'},
+    {index:0,turn:0,status:'achieved',quote:'I walk each morning',note:'Clear opening.'},
     {index:1,status:'achieved',quote:'An invented quote',note:'Two points.'},
     {index:2,status:'developing',quote:'I walk each morning',note:'Emphasise the claim.'}
   ]}
@@ -303,7 +303,7 @@ test('goal checks filter invented quotations and require audio for timing',async
 test('meeting recaps need evidence from both sides of the exchange',async()=>{
   reset()
   storedConfig={...config,itemId:'business-recap'}
-  modelResponse={...goodResponse(),goals:[{index:0,status:'developing',quote:'I walk each morning',coachQuote:'Tom sends the report',note:'Confirm the owner.'}]}
+  modelResponse={...goodResponse(),goals:[{index:0,turn:1,status:'developing',quote:'I walk each morning',coachQuote:'Tom sends the report',note:'Confirm the owner.'}]}
   const response=await finish([{speaker:'coach',text:'Tom sends the report by noon.'},validTurn])
   const {result}=await response.json()
   assert.equal(result.score.goals[0].status,'developing')
@@ -440,10 +440,10 @@ test('audio audit repairs learner captions, verifies fillers and retries missing
   storedConfig={...config,itemId:'state-point-first'}
   const turns=[{speaker:'coach',text:'I haven’t imported'}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.'}]
   let calls=0
-  modelResponse=body=>++calls===1?{fillerEvents:[{second:3,word:'mm',anchor:'I walk each morning'}]}:calls===2?{
+  modelResponse=body=>++calls===1?{unclearAudio:false,verbatim:'I have an important meeting. I walk each morning',fillerEvents:[{role:'hesitation',second:2,word:'mm',anchor:'I walk each morning'}]}:calls===2?{
     ...goodResponse([goodSkill,{...goodSkill,name:'Control',issue:'Required repetition due to missed audio cues.'}]),
     captionRepairs:[0,1].map(turn=>({turn,original:'I haven’t imported',heard:'I have an important meeting'})),
-    fillerEvents:[{second:2,word:'um',anchor:'I walk each morning'},{second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
+    fillerEvents:[{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
   }:{skills:[{...goodSkill,name:'Pauses'},{...goodSkill,value:2},{...goodSkill,name:'Discovery'}]}
   const form=new FormData()
   form.set('payload',JSON.stringify({action:'finish',id,turns,duration:20,removalKey:crypto.randomUUID(),recordedAt:Date.now()-10000}))
@@ -464,7 +464,7 @@ test('quota on the audit preserves initial scores and identifies missing audio',
   reset()
   modelResponse=()=>{quota=true;return goodResponse()}
   const {result}=await (await finish([{speaker:'user',text:validTurn.text+' Umm, uhhh, I need to clear my mind before I start work.'}])).json()
-  assert.equal(result.score.analytics.fillers,2)
+  assert.equal(result.score.analytics.captionFillers,2);assert.equal(result.score.analytics.fillers,0)
   assert.equal(result.score.skills[0].value,8)
   assert.ok(result.score.coverage.needsRecording.includes('Pauses'))
   assert.equal(geminiCalls().length,2)

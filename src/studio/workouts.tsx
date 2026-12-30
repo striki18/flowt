@@ -11,7 +11,7 @@ import {useCallback,useState} from 'react'
 import {SoloPractice} from './solo'
 import { Icon,panel,secondary} from './layout'
 import type {Result,SessionConfig} from './services'
-import {samePracticeConditions,validScoredAttempt} from './comparison'
+import {learnable,samePracticeConditions,validScoredAttempt} from './comparison'
 
 export function Remix({onRecording,previous}:{onRecording:(value:boolean)=>void;previous?:SessionConfig}){
   const saved=previous&&restoreRound(previous.title,previous.context)
@@ -76,9 +76,9 @@ export function Replay({result}:{result:Result}){
 }
 
 export function SpeechPatterns({sessions}:{sessions:Result[]}){
-  const latest=sessions.find(r=>validScoredAttempt(r)&&!r.config.benchmark)
+  const latest=sessions.find(r=>learnable(r)&&!r.config.benchmark)
   if(!latest)return null
-  const group=sessions.filter(r=>samePracticeConditions(latest,r)).slice(0,6)
+  const group=sessions.filter(r=>learnable(r)&&samePracticeConditions(latest,r)).slice(0,6)
   if(group.length<3)return null
   const observed=latest.score.skills.flatMap(skill=>{
     const measured=group.filter(r=>r.score.skills.some(s=>s.name===skill.name&&evidenceIndex(r,s)>=0))
@@ -115,7 +115,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const now=Date.now()
   const review=buildReviewPlans(sessions,now).find(p=>p.dueAt!==null&&p.dueAt<=now)
   const goalDrill=goals.find(([name])=>name===goal)![1]
-  const observed=sessions.filter(s=>!s.config.benchmark&&validScoredAttempt(s))
+  const observed=sessions.filter(s=>!s.config.benchmark&&learnable(s))
   const since=plan?sessions.filter(s=>s.finishedAt>=plan.started&&s.finishedAt<=now):[]
   const daysPractised=new Set(since.filter(s=>s.duration>0&&s.turns>0).map(s=>new Date(s.finishedAt).toDateString())).size
   const practiced=(id:string)=>observed.filter(r=>r.config.itemId===id).length
@@ -124,9 +124,9 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const middle=Math.floor((minutes-2*warmup)/2)
   const drillLink=(id:string)=>(id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id
   const drillName=(id:string)=>drills.find(d=>d.id===id)?.name||'Speaking exercise'
-  const baseline=sessions.find(s=>s.config.benchmark&&validScoredAttempt(s))
+  const baseline=sessions.find(s=>s.config.benchmark&&learnable(s))
   const basis=recommend(baseline)
-  const recent=recommend(observed[0])
+  const recent=recommend(observed.find(r=>observed.some(other=>other.id!==r.id&&samePracticeConditions(r,other)&&other.score.skills.some(x=>x.value<7&&x.name===recommend(r).weakest?.name))))
   const dayIndex=Math.min(daysPractised,days-1)
   const stage=dayIndex<Math.ceil(days/3)?0:dayIndex<Math.ceil(days*2/3)?1:2
   const focus=stage===0&&basis.weakest?basis:recent.weakest?recent:basis

@@ -57,7 +57,7 @@ function samplePdf(){
   await p.goto(origin+'/studio/read')
   await p.locator('input[type=file]').first().setInputFiles({name:'Mountains.pdf',mimeType:'application/pdf',buffer:samplePdf()})
   await p.locator('.book-feature h2').waitFor()
-  const next=p.getByRole('button',{name:'Next',exact:true})
+  const next=p.getByRole('button',{name:'Next passage',exact:true})
   await next.click()
   await p.locator('[data-active-passage][data-passage="1"]').waitFor()
   await p.getByRole('button',{name:'Bookmark',exact:true}).click()
