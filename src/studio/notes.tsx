@@ -1,3 +1,4 @@
+import {Suggestion,localDate,LinkArt,useHold} from './note-actions'
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { paginate } from "./pagination";
@@ -11,11 +12,11 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
 import { cloud, getGeminiKey } from "./services";
 import { Icon } from "./layout";
-import { conceptLinks, duplicateOf, indexMemories } from "./nexus-search";
-import { fetchPageSnapshot } from "./nexus-link-extraction";
+import { descriptiveQuery, conceptLinks, duplicateOf, indexMemories } from "./nexus-search";
+import { canPreview, fetchPageSnapshot } from "./nexus-link-extraction";
 import {
   insertTranscript,
-  deleteMemory,
+  deleteMemory, restoreMemory,
   deleteRecord,
   exportNexus,
   legacyNotesKey,
@@ -151,6 +152,24 @@ export function NotesPage() {
         .catch(() => setError("Browser notifications unavailable. Reminders still appear here."));
     }
   }, [clock, data, alerts]);
+  const [proposal,propose]=useState<{id:string;when:string}|null>(null)
+  const [menu,showMenu]=useState<MemoryItem|null>(null)
+  const [deleted,remember]=useState<NexusData|null>(null)
+  const sheet=useRef<HTMLDialogElement>(null)
+  const hold=useHold(item=>{showMenu(item);sheet.current?.showModal()})
+  useEffect(()=>{
+    if(!deleted)return
+    const timer=setTimeout(()=>remember(null),10000)
+    return ()=>clearTimeout(timer)
+  },[deleted])
+  function undo(){
+    if(!deleted)return
+    void runAction(async()=>{
+      await restoreMemory(connection(),deleted.items[0],deleted.edges)
+      setData(await loadNexus(connection()))
+      remember(null)
+    })
+  }
   function schedule(item: MemoryItem, remindAt?: number) {
     void runAction(async () => {
       const saved = await updateMemory(connection(), item.id, (current) => ({
@@ -159,6 +178,7 @@ export function NotesPage() {
         updatedAt: Date.now(),
       }));
       if (saved) showSavedItem(saved);
+      propose(null)
       setWhen("");
       setClock(Date.now());
     });
@@ -393,19 +413,19 @@ export function NotesPage() {
       if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
     });
   }
-  const reminderDialog=useRef<HTMLDialogElement>(null)
-  const [proposed,setProposed]=useState("")
-  function saveWithoutReminder(){
-    reminderDialog.current?.close()
-    addText(capture)
+  async function preview(item:MemoryItem){
+    if(!item.url||!canPreview(new URL(item.url)))return
+    try{
+      const {image,...snapshot}=await fetchPageSnapshot(item.url,new AbortController().signal,'preview')
+      if(!db.current)return
+      await enqueue(async()=>{
+        const saved=await updateMemory(connection(),item.id,current=>
+          current.url===item.url&&!current.pageSnapshot?{...current,pageSnapshot:snapshot,previewImage:image}:undefined)
+        if(saved)showSavedItem(saved)
+      })
+    }catch{/* A blocked preview leaves the saved link and local artwork intact. */}
   }
-  function submitMessage(){
-    const suggestion=attachment?undefined:reminderSuggestion(capture)
-    if(suggestion===undefined)return addText(capture)
-    setProposed(suggestion)
-    reminderDialog.current?.showModal()
-  }
-  function addText(value: string, confirmedTime?:number) {
+  function addText(value:string){
     const clean = value.trim();
     if ((!clean && !attachment) || recording || transcribing) return;
     void runAction(async () => {
@@ -418,13 +438,10 @@ export function NotesPage() {
         const item = url
           ? makeMemory("link", clean === link ? "" : clean, "", url)
           : makeMemory("note", clean);
-        if (confirmedTime) item.remindAt = confirmedTime;
+        const when=reminderSuggestion(clean)
         await saveItem(item);
-        setStatus(
-          item.remindAt
-            ? "Reminder set for " + new Date(item.remindAt).toLocaleString()
-            : "Saved on this device.",
-        );
+        propose(when===undefined?null:{id:item.id,when})
+        if(item.url)void preview(item)
       }
       sent();
       try {
@@ -563,6 +580,8 @@ export function NotesPage() {
     if (!window.confirm("Delete this memory and its connections?")) return;
     void runAction(async () => {
       await deleteMemory(connection(), item.id);
+      remember({items:[item],edges:data.edges.filter(e=>e.a===item.id||e.b===item.id)})
+      propose(null)
       setData((old) => ({
         items: old.items.filter((i) => i.id !== item.id),
         edges: old.edges.filter((e) => e.a !== item.id && e.b !== item.id),
@@ -699,7 +718,7 @@ export function NotesPage() {
     [data.items, searching],
   );
   const visible = useMemo(() => {
-    const items = searchLibrary ? searchLibrary(search, expand) : data.items;
+    const items = searchLibrary ? searchLibrary(expand?descriptiveQuery(search):search, expand) : data.items;
     if (searching) return items;
     if (view === "links") return items.filter((i) => !!i.url);
     if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
@@ -741,6 +760,17 @@ export function NotesPage() {
     () => duplicateOf(capture, normalizeUrl(capture), data.items),
     [capture, data.items],
   );
+  const [hint,setHint]=useState<MemoryItem>()
+  useEffect(()=>{
+    setHint(undefined)
+    if(duplicate||capture.trim().length<5||attachment||recording||active)return
+    const timer=setTimeout(()=>{
+      const sample=makeMemory('note',capture)
+      const match=related(sample,data.items,1)[0]?.item
+      if(match)setHint(match)
+    },300)
+    return ()=>clearTimeout(timer)
+  },[capture,data.items,duplicate,attachment,recording,active])
   const connections = useMemo(() => {
     if (!active) return [];
     const edges = data.edges.filter((e) => e.a === active.id || e.b === active.id);
@@ -842,6 +872,20 @@ export function NotesPage() {
           </button>
         ))}
       </nav>
+      {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
+      <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-3 text-foreground backdrop:bg-black/30">
+        {menu&&<div className="grid gap-1" onClick={()=>sheet.current?.close()}>
+          <button className={quiet} onClick={()=>focus(menu.id)}>Edit</button>
+          <button className={quiet} onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
+          <button className={quiet} onClick={async()=>{
+            try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
+            catch{setError("Unable to copy this message.")}
+          }}>Copy</button>
+          <button className={quiet} onClick={()=>propose({id:menu.id,when:menu.remindAt?localDate(menu.remindAt):''})}>{menu.remindAt?'Edit reminder':'Set reminder'}</button>
+          <button className={quiet+' text-red-600'} onClick={()=>removeItem(menu)}>Delete</button>
+          <button className={quiet}>Cancel</button>
+        </div>}
+      </dialog>
       {status && (
         <p role="status" className="text-xs text-muted">
           {status}
@@ -1007,7 +1051,7 @@ export function NotesPage() {
                             : displayDate(createdAt)}
                         </p>
                       )}
-                    <div className="library-message" data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
+                    <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none" data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
                       {view==='favourites'&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
                       {item?.bookId ? (
                         <>
@@ -1032,8 +1076,8 @@ export function NotesPage() {
                           onClick={() => focus(item.id)}
                         >
                           {item.url&&<span className="link-story">
-                            {view!=='favourites'&&<Artwork title={item.url} banner/>}
-                            {titleFor(item)!==item.url.split('/')[2]&&<span className="link-domain">{item.url.split('/')[2]}</span>}
+                            {view!=='favourites'&&<LinkArt item={item} fallback={<Artwork title={item.url} banner/>}/>}
+                            {(item.pageSnapshot?.title||titleFor(item))!==item.url.split('/')[2]&&<span className="link-domain">{item.url.split('/')[2]}</span>}
 
                             {view!=="home"&&item.pageSnapshot?.description&&<span className="line-clamp-2 text-sm text-muted">{item.pageSnapshot.description}</span>}
                           </span>}
@@ -1056,9 +1100,10 @@ export function NotesPage() {
                         </button>
                       )}
 
-                      {item?.remindAt && <span className="mt-1 flex items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder">
-                        <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
-                      </span>}
+                      {item&&proposal?.id===item.id?<Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={at=>schedule(item,at)} dismiss={()=>propose(null)}/>:
+                        item?.remindAt?<button className="mt-1 flex min-h-10 items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder" onClick={()=>propose({id:item.id,when:localDate(item.remindAt!)})}>
+                          <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
+                        </button>:null}
                       {row && (
                         <div className="text-xs">
                           <AudioPlayer clip={row.audio} />{" "}
@@ -1427,26 +1472,11 @@ export function NotesPage() {
               </button>
             </p>
           )}
-          <dialog ref={reminderDialog} onCancel={e=>{e.preventDefault();saveWithoutReminder()}} aria-label="Confirm reminder" className="fixed inset-0 m-auto w-[min(90vw,360px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/40">
-            <form className="space-y-3" onSubmit={e=>{
-              e.preventDefault()
-              const at=new Date(proposed).getTime()
-              if(!(at>Date.now()))return
-              reminderDialog.current?.close()
-              addText(capture,at)
-            }}>
-              <h2 className="flex items-center gap-2 font-semibold"><Icon name="bell" />Confirm reminder</h2>
-              <input required aria-label="Reminder date and time" type="datetime-local" value={proposed} onChange={e=>setProposed(e.currentTarget.value)}
-                className="block w-full min-w-0 rounded-xl border border-border bg-background p-3"/>
-              <p className="text-sm text-muted" aria-live="polite">{!proposed?'Choose a date and time':new Date(proposed).getTime()>Date.now()?new Date(proposed).toLocaleString(undefined,{dateStyle:'full',timeStyle:'short'}):'Choose a future time'}</p>
-              <button type="submit" className={action+" w-full"} disabled={disabled||!(new Date(proposed).getTime()>Date.now())}>Confirm reminder</button>
-              <button type="button" className={quiet+" w-full"} onClick={saveWithoutReminder}>Cancel reminder</button>
-            </form>
-          </dialog>
+          {hint&&<button className="block w-full truncate py-1 text-left text-xs text-muted" onClick={()=>focus(hint.id)}>Related · {titleFor(hint)}</button>}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              submitMessage();
+              addText(capture);
             }}
             className="library-compose"
           >

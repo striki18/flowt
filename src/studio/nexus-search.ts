@@ -180,3 +180,9 @@ export function graphKeys(item:MemoryItem){
     return group?['concept:'+group.values().next().value]:[]
   })])]
 }
+
+export function descriptiveQuery(text:string){
+  const trimmed=text.trim()
+  if(!/^(?:find|show|search|where|what|the note|my note)\b/i.test(trimmed))return trimmed
+  return trimmed.replace(/\b(?:find|show|search|me|my|the|a|an|for|where|what|about|that|on|was|were|is|did|i|wrote|saved|mentioned|notes?|links?|messages?|containing|with)\b/gi,' ').replace(/\s+/g,' ').trim()||trimmed
+}

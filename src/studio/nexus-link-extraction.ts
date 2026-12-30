@@ -8,7 +8,7 @@ function cleanText(text: string) {
   return text.replace(/[^\S\n]+/g, ' ').replace(/ *\n+ */g, '\n').trim()
 }
 
-function extractPage(html: string, full=false): PageSnapshot {
+function extractPage(html: string, full=false, preview?:URL): PageSnapshot & {image?:string} {
   // Template contents stay detached. Only extracted strings leave this function.
   const template = document.createElement('template')
   template.innerHTML = html
@@ -37,7 +37,15 @@ function extractPage(html: string, full=false): PageSnapshot {
   if (articleText.length < 60) articleText = ''
   if (!articleText && hasPassword) throw new Error('This page requires access before its text can be saved.')
   if (!title && !description && !articleText) throw new Error('This page has no readable text or page details.')
-  return { title, description, articleText: full ? articleText : articleText.slice(0, PAGE_ARTICLE_LIMIT), fetchedAt: Date.now() }
+  let image:string|undefined
+  if(preview){
+    const raw=meta('meta[property="og:image"]')
+    try{
+      const src=new URL(raw,preview)
+      if(raw&&src.origin===preview.origin&&!src.username&&!src.password&&!src.search)image=src.href
+    }catch{}
+  }
+  return { ...(image?{image}:{}),title, description, articleText:preview?'': full ? articleText : articleText.slice(0, PAGE_ARTICLE_LIMIT), fetchedAt: Date.now() }
 }
 
 async function readHtml(response: Response) {
@@ -63,7 +71,7 @@ async function readHtml(response: Response) {
   }
 }
 
-export async function fetchPageSnapshot(input: string, signal: AbortSignal, purpose?:'presentation'): Promise<PageSnapshot> {
+export async function fetchPageSnapshot(input: string, signal: AbortSignal, purpose?:'presentation'|'preview'): Promise<PageSnapshot & {image?:string}> {
   const url = new URL(input)
   if (url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('Page text can only be saved from HTTPS links without embedded credentials.')
@@ -89,7 +97,7 @@ export async function fetchPageSnapshot(input: string, signal: AbortSignal, purp
     }
     const html = await readHtml(response)
     request.signal.throwIfAborted()
-    return extractPage(html,purpose==='presentation')
+    return extractPage(html,purpose==='presentation',purpose==='preview'?url:undefined)
   } catch (error) {
     request.signal.throwIfAborted()
     throw error
@@ -98,4 +106,11 @@ export async function fetchPageSnapshot(input: string, signal: AbortSignal, purp
     signal.removeEventListener('abort', cancel)
     request.abort()
   }
+}
+
+export function canPreview(url:URL){
+  return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&
+    /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)&&
+    !/\.(?:local|internal|localhost|lan|home|test|invalid|onion)$/i.test(url.hostname)&&
+    !/(?:unsubscribe|confirm|activate|sign[-_]?out|logout|reset|verify|token|invite|delete|[a-z0-9_-]{32,})/i.test(url.pathname)
 }

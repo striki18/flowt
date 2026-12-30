@@ -5,7 +5,7 @@ export const PAGE_TITLE_LIMIT = 300
 export const PAGE_DESCRIPTION_LIMIT = 1_000
 export const PAGE_ARTICLE_LIMIT = 30_000
 export type PageSnapshot = { title: string; description: string; articleText: string; fetchedAt: number }
-export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; favourite?: boolean; bookId?: string; legacyCategory?: string; pageSnapshot?: PageSnapshot; remindAt?: number }
+export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; favourite?: boolean; bookId?: string; legacyCategory?: string; previewImage?:string; pageSnapshot?: PageSnapshot; remindAt?: number }
 export type MemoryEdge = { id: string; a: string; b: string; manual: boolean; dismissed?: boolean }
 export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
@@ -313,4 +313,16 @@ export async function saveSkillInsight(session:string,skill:string,title:string,
     await done
     return id
   } finally { db.close() }
+}
+
+export async function restoreMemory(db:IDBDatabase,item:MemoryItem,edges:MemoryEdge[]){
+  const tx=db.transaction([STORE_ITEMS,STORE_EDGES],'readwrite')
+  const items=tx.objectStore(STORE_ITEMS)
+  await readThenWrite(tx,items.getAllKeys(),keys=>{
+    const existing=new Set(keys)
+    items.add({...item,updatedAt:Date.now()})
+    for(const edge of edges){
+      if(existing.has(edge.a===item.id?edge.b:edge.a))tx.objectStore(STORE_EDGES).add(edge)
+    }
+  })
 }
