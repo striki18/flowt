@@ -141,3 +141,13 @@ test('Experiment reviews stay with the recorded message, variation and scenario'
    }
  }
 })
+test('Business Vocabulary schedules only repeated evidence and links back to Train at the same level',()=>{
+ const task={track:'train',itemId:'workwords-terms',level:'intermediate',mode:undefined,scenarioId:undefined,scenarioVersion:undefined}
+ const row=(i,value)=>{const r=attempt('term-'+i,start+i*day,value,{config:task});r.score.skills[0].name='Vocabulary';return r}
+ const first=row(0,5),second=row(1,6)
+ assert.equal(buildReviewPlans([first],start+day).length,0)
+ const plans=buildReviewPlans([first,second],start+day)
+ assert.equal(plans.length,1)
+ assert.equal(repeatPracticePath(plans[0].baseline.config),'/studio/flow?drill=workwords-terms&level=intermediate')
+ assert.equal(buildReviewPlans([first,second,row(2,8)],start+2*day)[0].passes,1)
+})

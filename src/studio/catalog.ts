@@ -6,6 +6,7 @@ export const categories = [
   { id: 'control', name: 'Story & control', blurb: 'Stories, steering and steady thinking.' },
   { id: 'expression', name: 'Clear expression', blurb: 'Express your thoughts clearly, precisely and naturally.' },
   { id: 'vocality', name: 'Vocality', blurb: 'Pitch, emphasis, pace and pauses.' },
+  { id: 'workwords', name: 'Business Vocabulary', blurb: 'Choose the right words at work.' },
   { id: 'negotiation', name: 'Negotiation', blurb: 'Find interests, protect value and reach workable agreements.' },
   { id: 'business', name: 'Business Communication', blurb: 'Meetings, updates, feedback and client conversations.' },
 ] as const
@@ -78,6 +79,14 @@ export const drills = [
   drill('business', "business-handover", "Hand over a project", "Prevent dropped work.", "You are away next week. Priya owns Monday’s demo. Access approval is pending with IT. The backup is a recorded demo. Brief the team."),
   drill('business', "business-scope", "Clarify a vague request", "Ask before committing.", "A client asks for a better dashboard next week. Find out who will use it, what decision it supports and what matters most."),
   drill('business', "business-results", "Present performance data", "Explain what the numbers mean.", "Orders rose from 100 to 120 while returns rose from 5 to 12. Explain both trends to a store owner and suggest a next step."),
+  drill('workwords', "workwords-sentences", "Upgrade your sentences", "Turn a vague statement into a useful update.", "Replace “I have no idea” after a client asks when an order will arrive. You can check by noon."),
+  drill('workwords', "workwords-terms", "Professional vocabulary", "Choose a term that fits the facts.", "An invoice says 120 units but the receipt shows 100. Explain the discrepancy, meaning a mismatch, and request a check."),
+  drill('workwords', "workwords-phrases", "Workplace phrases", "Know when a phrase fits.", "A meeting has drifted off topic. Use “come back to this” or similar wording to defer the issue until Friday."),
+  drill('workwords', "workwords-diplomacy", "Diplomatic language", "Disagree without creating friction.", "A colleague wants to skip a final check. Acknowledge the urgency and suggest a safer option."),
+  drill('workwords', "workwords-executive", "Executive communication", "Lead with the decision.", "Ask a manager for one more tester because ten checks remain. Lead with the request."),
+  drill('workwords', "workwords-respond", "Think on your feet", "Answer unexpected questions.", "Your manager asks whether the report is ready. The draft is done but two figures need checking. Answer directly."),
+  drill('workwords', "workwords-precision", "Explain with precision", "Make vague claims measurable.", "Replace “sales went up a lot.” Sales rose from 40 to 50 units in June. State the change plainly."),
+  drill('workwords', "workwords-jargon", "Cut corporate jargon", "Speak plainly without losing meaning.", "Translate “leverage existing resources” for a new colleague. The team can use its current tools."),
   drill('business', "business-recap", "Close a meeting", "Turn discussion into action.", "Marketing agreed to draft copy by Tuesday. Legal will review by Thursday. The launch date is undecided. Recap the meeting."),
 ]
 
@@ -141,6 +150,14 @@ const trainLevelChallenges: Record<string, [string, string, string]> = {
   'natural-phrasing':['Give two complete sentences. Use the phrase in your own response.','Give a colleague and a friend different versions of the same message. Keep tense and meaning consistent.','Choose a phrase without hints, then repair a misunderstanding in a different situation.'],
   'be-precise': ['Use all the provided facts and a specific next step.', 'Give the update without hints, then answer a follow-up using only the supplied facts.', 'Give the same update succinctly under a challenging follow-up; clearly acknowledge information you do not know.'],
   'adapt-to-listener': ['Plan one explanation for each of the two listeners.', 'Switch audience without preparation; answer one audience-specific follow-up.', 'Adapt in real time as the listener changes from novice to busy manager; preserve the facts and key message.'],
+  'workwords-sentences': ["Replace “I have no idea” after a client asks when an order will arrive. You can check by noon.", "Your team said “we are behind.” Testing needs another day. Explain the impact and ask for a decision.", "Sales promised Friday. Testing finishes Friday but approval is pending. Correct the promise and respond when a client demands certainty."],
+  'workwords-terms': ["An invoice says 120 units but the receipt shows 100. Explain the discrepancy, meaning a mismatch, and request a check.", "A supplier might deliver late. Explain how a backup would mitigate the risk and whether it is feasible within budget. The cost is unknown.", "A director calls a prototype commercially viable because it works. Distinguish technical feasibility from commercial viability and defend your wording."],
+  'workwords-phrases': ["A meeting has drifted off topic. Use “come back to this” or similar wording to defer the issue until Friday.", "Ask a peer for an update after a missed deadline. Then make the same request to a client without blaming them.", "A partner hears “take this offline” as dismissal. Repair the misunderstanding, say who will follow up and agree when."],
+  'workwords-diplomacy': ["A colleague wants to skip a final check. Acknowledge the urgency and suggest a safer option.", "A client requests extra work by tomorrow. Decline the deadline and offer a narrower alternative.", "A senior leader blames your colleague without evidence. Challenge the claim respectfully and respond to pressure to name someone."],
+  'workwords-executive': ["Ask a manager for one more tester because ten checks remain. Lead with the request.", "Brief a director in two sentences. Renewals fell from 80 to 70 out of 100. Recommend an action without claiming a cause.", "A board wants to expand after a successful pilot with ten customers. Give a short recommendation, explain the uncertainty and answer a cost objection."],
+  'workwords-respond': ["Your manager asks whether the report is ready. The draft is done but two figures need checking. Answer directly.", "A client asks for a price before scope is clear. Ask one clarifying question and respond to the answer.", "Face two unexpected questions about a delayed launch. The cause is under review. Resist pressure to speculate and commit to an update."],
+  'workwords-precision': ["Replace “sales went up a lot.” Sales rose from 40 to 50 units in June. State the change plainly.", "Explain a rise in complaints from 2 to 4 per 100 orders. Give the baseline and correct a misleading percentage claim.", "A manager claims a new policy caused response times to fall from five days to three. Explain the change and challenge the causal claim."],
+  'workwords-jargon': ["Translate “leverage existing resources” for a new colleague. The team can use its current tools.", "Replace “drive cross-functional alignment” with a clear request. Sales and Legal need to agree contract terms by Friday.", "Explain a service-level agreement to a customer. It promises a response within four hours. Correct the assumption that this guarantees a fix."],
   'negotiation-preparation': ['Explain your plan using the supplied target, limit and fallback.', 'Explain and justify the plan independently, including why your alternative matters.', 'Defend your plan when challenged to raise your limit; identify what new information would justify a legitimate change.'],
   'negotiation-interests': ['Ask at least one open question before proposing an option.', 'Explore the counterpart’s needs independently; confirm what you discovered before proposing terms.', 'Handle an evasive initial answer and uncover the underlying constraint without reflexively offering a discount.'],
   'negotiation-anchor':['Quote the project fee, link it to the milestones and pause for a reply.','Ask which deliverables matter most. Trade a smaller scope for a lower price without revealing your minimum.','Check whether a cheaper offer covers the same work. Defend your limit under a deadline, then agree on terms or decline politely.'],
@@ -319,6 +336,7 @@ export function promptFor(drill:typeof drills[number],attempt:number,level='begi
    return '“'+word+'” means '+meaning+'. Use it naturally in two different sentences.'
  }
  const base=choices?drill.prompt.replace(choices[0],choices[attempt%choices.length]):drill.prompt
+ if(drill.category==='workwords')return trainLevelChallenge(drill.id,level==='advanced'?'advanced':level==='intermediate'?'intermediate':'beginner')
  if(drill.id==='benchmark-speaking'||level==='beginner')return base
  const challenge=trainLevelChallenge(drill.id,level==='advanced'?'advanced':'intermediate')
  return challenge?base+' '+challenge:base

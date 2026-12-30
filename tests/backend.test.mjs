@@ -9,8 +9,8 @@ const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.str
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
-const js=ts.transpileModule(combined,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {handle,reconcile}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {handle,reconcile,liveSetup,rubric}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -483,4 +483,25 @@ test('meaningful connectors and phrases remain unpenalised',()=>{
     const e={word,anchor,second:1,role:'hesitation'}
     assert.equal(reconcile([e],[e],[anchor],5).events.length,0)
   }
+})
+
+test('all 24 Business Vocabulary situations reach the live role and matching assessment rubric',async()=>{
+ const catalogue=readFileSync(new URL('../src/studio/catalog.ts',import.meta.url),'utf8')
+ const {drills,promptFor}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(catalogue,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'))
+ const prompts=new Set()
+ for(const d of drills.filter(d=>d.category==='workwords')){
+   for(const level of ['beginner','intermediate','advanced']){
+     const prompt=promptFor(d,0,level)
+     const c={...config,title:d.name,itemId:d.id,level,context:prompt,prompts:[prompt]}
+     const instruction=liveSetup(c,'US').systemInstruction.parts[0].text
+     assert.match(instruction,/workplace exchange/)
+     assert.ok(instruction.includes(prompt))
+     assert.ok(!instruction.includes('targeted negotiation exercise'))
+     const r=rubric(c,true)
+     assert.ok(r.skills.includes('Vocabulary')&&r.skills.includes('Clarity'))
+     assert.match(r.focus,/Accept valid alternatives/)
+     prompts.add(prompt)
+   }
+ }
+ assert.equal(prompts.size,24)
 })

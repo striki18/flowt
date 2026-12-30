@@ -39,10 +39,10 @@ test('all 120 scenario-mode combinations produce a bounded versioned conversatio
   }
 })
 
-test('the original 61 drills retain distinct progressive tasks, the benchmark stays fixed',async()=>{
+test('all 69 progressive drills retain distinct progressive tasks, the benchmark stays fixed',async()=>{
  const {drills,trainLevelChallenge}=await load('../src/studio/catalog.ts')
  const {goalsFor}=await load('../supabase/functions/flowt-api/goals.ts')
- assert.equal(drills.length,62)
+ assert.equal(drills.length,70)
  for(const d of drills){
    const levels=['beginner','intermediate','advanced']
    const lists=levels.map(level=>goalsFor(d.id,level))

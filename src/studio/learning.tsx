@@ -42,7 +42,7 @@ export function nextPractice(sessions:Result[],names=chosen()){
   if(application){
     const {id,key}=application
     const label=id==='presentation'?presentationDrill.name:drills.find(d=>d.id===id)!.name
-    return {id,label,reason:'Apply · '+key,url:(id==='presentation'||id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id+'&apply='+encodeURIComponent(key)}
+    return {id,label,reason:'Apply · '+key,url:(id==='presentation'||(id.startsWith('negotiation-')||id.startsWith('workwords-'))?'/studio/flow':'/studio/train')+'?drill='+id+'&apply='+encodeURIComponent(key)}
   }
   if(!tracks.length)return
   const count=(t:typeof tracks[number])=>t.path.reduce((n,id)=>n+total(id),0)
@@ -55,7 +55,7 @@ export function nextPractice(sessions:Result[],names=chosen()){
   const id=weak||[...path].sort((a,b)=>total(a)-total(b))[0]
   const label=drills.find(d=>d.id===id)!.name
   const reason=!count(track)?'Baseline':weak?'Practise again':path.indexOf(id)===3?'Apply':'Next'
-  return {id,label,reason:reason+' · '+track.name,url:(id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id}
+  return {id,label,reason:reason+' · '+track.name,url:((id.startsWith('negotiation-')||id.startsWith('workwords-'))?'/studio/flow':'/studio/train')+'?drill='+id}
 }
 export function Suggested({sessions}:{sessions:Result[]}){
  const next=nextPractice(sessions)

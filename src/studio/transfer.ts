@@ -26,22 +26,23 @@ export function retryMoment(row:Result){
 
 // Transfer checks use another task. They never count towards a same-task review or unlock.
 const targets:Record<string,string[]>={
- Structure:['presentation','organize-thoughts'],
+ Precision:['workwords-precision','workwords-sentences','negotiation-close'],
+ Structure:['presentation','workwords-executive','organize-thoughts'],
  Opener:['hook-practice','presentation'],
  Close:['persuade-me','one-minute-talk','presentation'],
  Explanation:['explain-simply','state-point-first'],
  'Content understanding':['explain-simply','support-opinion'],
  'Audience engagement':['hook-practice','adapt-to-listener'],
- 'Question handling':['handle-the-derail','answer-directly'],
+ 'Question handling':['workwords-respond','handle-the-derail','answer-directly'],
  'Time management':['one-minute-talk','pace-control'],
  Transitions:['organize-thoughts','story-arc'],
  Persuasion:['persuade-me','presentation'],
- 'Audience adaptation':['adapt-to-listener','presentation'],
+ 'Audience adaptation':['workwords-phrases','adapt-to-listener','presentation'],
  'Boundary setting':['business-disagree','negotiation-boundaries'],
  'Concession management':['negotiation-package','negotiation-concessions'],
  'Agreement clarity':['business-recap','negotiation-close'],
  confidence:['presentation','state-point-first','negotiation-anchor','business-brief'],
- assertiveness:['business-disagree','negotiation-boundaries','steer-the-conversation'],
+ assertiveness:['business-disagree','workwords-diplomacy','negotiation-boundaries','steer-the-conversation'],
  empathy:['business-apology','negotiation-interests','business-feedback'],
  composure:['handle-the-derail','negotiation-pressure','reset-mid-sentence'],
  awareness:['adapt-to-listener','negotiation-interests','business-scope'],
@@ -51,9 +52,9 @@ const targets:Record<string,string[]>={
  Pace:['pace-control','business-results','negotiation-package'],
  Pauses:['pause-practice','negotiation-anchor','one-minute-talk'],
  'Vocal variety':['pace-control','story-arc','negotiation-pressure','toast-and-thanks'],
- Vocabulary:['better-verbs','negotiation-protect-value','business-feedback'],
+ Vocabulary:['workwords-terms','workwords-phrases','better-verbs','negotiation-protect-value','business-feedback'],
  Control:['reset-mid-sentence','negotiation-pressure','business-disagree'],
- Clarity:['be-precise','negotiation-close','business-delegate'],
+ Clarity:['workwords-jargon','be-precise','negotiation-close','business-delegate'],
 }
 export function transferCue(id:string,key:string|null){
  if(!key||!Object.hasOwn(targets,key)||!targets[key].includes(id))return ''
@@ -64,6 +65,7 @@ export function transferCue(id:string,key:string|null){
    'Question handling':'Answer the concern before returning to your point.',
    'Time management':'Keep one example and leave time to close.',
    Transitions:'Link each idea to the one before it.',
+   Precision:'State a fact and make the limits of your claim clear.',
    Structure:'Use a clear opening, example and conclusion.',
    Opener:'Start with a question your audience cares about.',
    Close:'End with one specific request.',

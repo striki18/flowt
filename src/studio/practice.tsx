@@ -575,7 +575,8 @@ export function PracticePage({ track:route }: { track: Track }) {
   const [search, setSearch] = useSearchParams()
   const negotiation=search.get('drill')?.startsWith('negotiation-')&&drills.some(d=>d.id===search.get('drill'))
   const presentation=search.get('drill')==='presentation'
-  const track=negotiation||presentation?'train':route
+  const workplace=drills.some(d=>d.category==='workwords'&&d.id===search.get('drill'))
+  const track=negotiation||presentation||workplace?'train':route
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured, connect } = useStudio()
   const isFlow = track === 'flow'
@@ -652,7 +653,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     const challenge = !isFlow && drill.id!=='benchmark-speaking' ? trainLevelChallenge(drill.id, level) : undefined
     const trainPrompt = challenge && !drill.prompt.endsWith(challenge) ? drill.prompt + ' Level challenge: ' + challenge : drill.prompt
     const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id]?.priority||'A relevant business outcome') : {
-      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
+      track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: workplace?'Workplace counterpart':presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
     void practice.start(config)
@@ -660,7 +661,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
+    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
@@ -688,7 +689,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&!negotiation&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
+      {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
@@ -698,6 +699,7 @@ export function PracticePage({ track:route }: { track: Track }) {
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
         <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
         <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
+        <Link to="/studio/flow?drill=workwords-sentences" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="book" size={22}/><span>Business Vocabulary</span></Link>
         <Link to="/studio/flow?experiment=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Experiment</span></Link>
       </div>}
       {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
