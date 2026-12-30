@@ -4,13 +4,11 @@ import App from './app/App'
 import './index.css'
 import './studio/experience.css'
 
-const Checks=React.lazy(()=>import('./studio/live-check').then(m=>({default:m.Checks})))
 function Startup() {
   React.useLayoutEffect(() => {
     document.getElementById('boot')?.remove()
     try { sessionStorage.removeItem('flowt.boot.retry') } catch {}
   }, [])
-  if(location.pathname==='/studio/live-check')return <React.Suspense><Checks/></React.Suspense>
   return <App />
 }
 

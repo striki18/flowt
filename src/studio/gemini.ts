@@ -3,7 +3,7 @@ import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 // The caller owns the microphone, recording and active clock. A socket can
 // be replaced without destroying that capture or creating a new assessment.
 type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
-type Options = { qaEnd?:()=>void;qaBuffer?:(buf:AudioBuffer)=>void; quiet?:boolean; muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
+type Options = { quiet?:boolean; muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
 export type VoiceConnection = {
   begin:(continuation?:boolean)=>void
   pause:()=>void
@@ -123,7 +123,6 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
                 if(delay>=0&&delay<=30000&&responseLatenciesMs.length<200)responseLatenciesMs.push(delay)
                 awaitingResponse=false;lastLatencySpeech=lastSpeech
               }
-              if(options.qaBuffer)options.qaBuffer(playbackBuffer(context,p.inlineData.data,24000))
               if(options.quiet||!readAloud||paused||ending)continue
               const rate=Number(p.inlineData.mimeType.match(/rate=(\d+)/)?.[1]||24000)
               if(!Number.isFinite(rate)||rate<8000||rate>96000)continue
@@ -131,7 +130,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               const start=playAt>context.currentTime?playAt:context.currentTime+.085
               playback.set(node,{start,duration:buffer.duration});node.onended=()=>accountAudio(node);node.start(start);playAt=start+buffer.duration
             }
-            if(sc.turnComplete){options.qaEnd?.();current=undefined;finishWaiting?.()}
+            if(sc.turnComplete){current=undefined;finishWaiting?.()}
           }
           if(msg.goAway&&!ending)events.onError(new Error('Live practice may reconnect shortly. Your captured practice is retained.'))
         }catch{if(!closed)events.onError(new Error('The voice service returned an unreadable message.'))}
