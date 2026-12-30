@@ -6,6 +6,12 @@ export async function acousticHints(blob:Blob){
     const rate=8000
     const buffer=await new OfflineAudioContext(1,1,rate).decodeAudioData(await blob.arrayBuffer())
     const x=buffer.getChannelData(0)
+    return waveformHints(x)
+  }catch{return}
+}
+
+export function waveformHints(x:Float32Array){
+    const rate=8000
     const size=320, frames=Math.floor(x.length/size)
     if(frames<10)return
     const energy:number[]=[]
@@ -20,6 +26,19 @@ export async function acousticHints(blob:Blob){
     }
     const sorted=energy.slice().sort((a,b)=>a-b)
     const floor=Math.max(.0015,Math.min(.025,sorted[Math.floor(frames*.2)]*3))
+    // Scan within words too. Sustained low-frequency voicing may be an
+    // attached nasal sound or a vowel. Never grade it from this cue alone.
+    const holds:number[]=[]
+    let run=0
+    for(let f=0;f<=frames;f++){
+      let slope=0
+      for(let j=f*size+1;j<(f+1)*size&&j<x.length;j++)slope+=(x[j]-x[j-1])**2
+      if(energy[f]>floor&&slope<size*energy[f]**2*.14)run++
+      else{
+        if(run>=6&&run<=32)holds.push((f-run)*40)
+        run=0
+      }
+    }
     const bursts:number[]=[],gaps:number[]=[],pitches:number[]=[]
     let start=-1,last=-1,previous=-1
     const end=()=>{
@@ -50,7 +69,6 @@ export async function acousticHints(blob:Blob){
     }
     end()
     pitches.sort((a,b)=>a-b)
-    return {bursts:bursts.slice(0,160),gaps:gaps.slice(0,160),clipped:clipped/x.length,
+    return {holds:holds.slice(0,160),bursts:bursts.slice(0,160),gaps:gaps.slice(0,160),clipped:clipped/x.length,
       pitchSpan:pitches.length>=20?Math.round(12*Math.log2(pitches[Math.floor(pitches.length*.9)]/pitches[Math.floor(pitches.length*.1)])):undefined}
-  }catch{return} // Some mobile browsers cannot decode their own recording container.
-}
+ }

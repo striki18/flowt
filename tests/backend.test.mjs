@@ -10,7 +10,7 @@ globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
 const js=ts.transpileModule(combined,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {handle}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const {handle,reconcile}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -468,4 +468,19 @@ test('quota on the audit preserves initial scores and identifies missing audio',
   assert.equal(result.score.skills[0].value,8)
   assert.ok(result.score.coverage.needsRecording.includes('Pauses'))
   assert.equal(geminiCalls().length,2)
+})
+
+test('held sounds survive omitted caption syllables, with two timed observations required',()=>{
+  for(const word of ['um','umm','uh','uhh','ahh','mmm','hmm','erm','uhm']){
+    const e={second:3,word,anchor:'in '+word+' three weeks',role:'hesitation'}
+    const line=['I have not seen them in three weeks']
+    assert.equal(reconcile([e],[{...e,second:3.3,anchor:'three weeks'}],line,8).events.length,1)
+    assert.equal(reconcile([e],[],line,8).events.length,0)
+  }
+})
+test('meaningful connectors and phrases remain unpenalised',()=>{
+  for(const [word,anchor] of [['so','so I went home'],['like','I like walking'],['you know','do you know'],['right','right now'],['well','well done']]){
+    const e={word,anchor,second:1,role:'hesitation'}
+    assert.equal(reconcile([e],[e],[anchor],5).events.length,0)
+  }
 })
