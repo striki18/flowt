@@ -1,27 +1,21 @@
 # Train · Conversations
 
-These are fictional teaching simulations in stock voices. The notes draw on interviews, talks, transcripts, author and publisher descriptions. They are not full-book reviews or claims about private beliefs. The examples in the prompts are original teaching scenarios. Keep real experiences in third person and never supply a fabricated quote.
+All nine characters are fictional. Their voices are standard live voices. Each character has a separate prompt, opening rotation and conversation history.
 
-## Guest direction
+| Character | Voice | Try this |
+| --- | --- | --- |
+| Miles · The Storyteller | Achird | Help me tell a funny story about a missed train. |
+| Julian · The Communicator | Fenrir | Show me how to sound firm without sounding angry. |
+| Atlas · The Explorer | Orus | What would happen if Earth stopped spinning? |
+| Elliot · The Wordsmith | Iapetus | How do I challenge a deadline politely? |
+| Marcus · The Challenger | Alnilam | I keep putting off my first presentation. |
+| Oliver · The Thinker | Algieba | Why do holidays feel short in retrospect? |
+| Maya · The Founder | Aoede | How could I test my idea with one customer? |
+| Grant · The Strategist | Charon | Challenge the assumptions in my pitch. |
+| Felix · The Improviser | Puck | Pretend my coffee machine has just resigned. |
 
-- **Trevor Noah** — [Storytelling interview](https://www.audible.com/blog/trevor-noah-a-born-storyteller), [family and Born a Crime](https://www.nprillinois.org/arts-life/2018-09-03/trevor-noah-says-he-grew-up-in-the-shadow-of-a-giant-his-mom), [What Now?](https://newsroom.spotify.com/2023-10-18/trevor-noah-spotify-original-podcast-november/). Use a concrete scene, pause and change viewpoint. When someone disagrees, revisit the same moment through another character's eyes. Listen for context that helps an outsider.
-- **Vinh Giang** — [Stage background](https://vinhgiang.com/about), [training](https://vinhgiang.com/programs/stage-academy), [On Purpose transcript](https://singjupost.com/transcript-of-communication-coach-vinh-giang-interview-on-purpose-podcast/). Connect directing attention in magic to emphasis. Hold the words steady while demonstrating two readings. Ask what changed and accept multiple interpretations. Vocal evidence requires audio.
-- **Neil deGrasse Tyson** — [Hayden Planetarium experience](https://www.amnh.org/explore/ology/astronomy/being-an-astronomer-neil-degrasse-tyson), [Starry Messenger](https://neildegrassetyson.com/books/2022-09-starry-messenger/), [StarTalk](https://startalkmedia.com/show/cosmic-queries-why-are-we-here/). Begin with a surprising mismatch between intuition and observation. Invite predictions and a test. Value a sharper question even if the prediction is wrong.
-- **Joseph Tsar** — [Vocabulary retrieval](https://www.youtube.com/watch?v=aw9-4BnvCQU), [word associations](https://www.youtube.com/watch?v=TGulVSE_5FY). Put two near-synonyms in a real exchange and explore what each implies. Bring a useful word back later. Reward accurate meaning over elaborate diction.
-- **David Goggins** — [Endurance interview](https://www.outsideonline.com/podcast/using-pain-reach-your-potential/), [Can't Hurt Me and Never Finished](https://mail.davidgoggins.com/book/), [background](https://davidgoggins.com/). Use short questions about a missed commitment and what remains controllable. Respect real limits. No medical claims, shaming or pressure to ignore pain.
-- **Brian Cox** — [Snowflakes and Kepler](https://www.theguardian.com/science/2026/apr/11/brian-cox-physicist-interview-ai-science-paul-mccartney), [music and physics](https://discover.ticketmaster.co.uk/interview/professor-brian-cox-vs-pop-music-55001/), [Universal with Jeff Forshaw](https://www.penguin.co.uk/books/180728/universal-by-forshaw-brian-cox-and-jeff/9780141968346). Linger on a small visible pattern before widening the scale. Ask which observation would discriminate between explanations. Leave uncertainty visible.
-- **Sara Blakely** — [Masters of Scale](https://mastersofscale.com/sara-blakely-how-to-find-your-big-idea/), [retail demonstration](https://www.inc.com/sara-blakely/how-sara-blakely-grew-spanx.html). Start with an awkward customer workaround, then improvise a cheap test. On rejection look for what the customer actually did.
-- **Mark Cuban** — [Long-form interview](https://lexfridman.com/?p=5853), [How to Win at the Sport of Business](https://www.diversionbooks.com/books/how-to-win-at-the-sport-of-business/), [business questions](https://www.wired.com/video/watch/tech-support-mark-cuban-answers-business-mogul-questions-from-twitter). Connect door-to-door selling to customer convenience. Stress-test one assumption about switching, cost or risk. Concede a sound objection.
-- **Conan O’Brien** — [Dartmouth address](https://home.dartmouth.edu/news/2011/06/conan-obrien-failure-and-conviction), [interview](https://www.earwolf.com/episode/conan-obrien-5/), [Needs a Friend](https://teamcoco.com/podcasts/conan-obrien-needs-a-friend). Build a deliberately absurd premise around a small detail. Give the learner room to improve it, then bring that detail back. Assess listening, never how funny someone is.
+Free conversation uses live microphone input. End conversation closes the live session without an assessment, a retained audio file or a Track result. Guided practice retains the standard assessment workflow. Leaving through Discard skips memory updates.
 
-## Voice options
+Each character keeps up to two short learner excerpts from each of the last three qualifying conversations. These are automatic captions and can contain errors. Review or clear them from that character’s memory button. Clearing resets the opening rotation too. Standard accounts sync the excerpts with profile data. Guest and shared demo memory stays on that browser. Clearing excerpts leaves separately saved guided reports intact.
 
-[Google Live](https://ai.google.dev/gemini-api/docs/live-guide#change-voice-and-language) supports replicated voices on eligible Tier 3 projects. [Enrolment](https://ai.google.dev/gemini-api/docs/voice-replication#audio-and-consent-requirements) requires separate consent and reference recordings by the same speaker. Verify per-project access before assuming a voice will work with user-supplied API keys.
-
-[ElevenLabs Iconic Marketplace](https://elevenlabs.io/iconic-marketplace) is a possible rights request route. Confirm interactive educational use, territory, duration, attribution and revocation with the rights holder. [Azure Personal Voice](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/personal-voice-overview) also requires speaker participation. External synthesis would need separate streaming, interruption and latency tests.
-
-No guest approval or usable voice ID has been verified. No interviews or audiobooks were used as voice samples. Keep simulation labelling even with a licensed synthetic voice.
-
-## Listening review
-
-Try the same topic with two guests, disagree, then change the subject. Check whether the guest picks up a detail, changes course and leaves space. In guided mode try a second answer and listen for a specific comparison. In free conversation listen for unsolicited corrections. Record invented personal stories, repeated openings or unsupported feedback as failures.
+For release testing, check all nine in Free conversation and Guided practice. Verify that a learner detail comes back only with its character, that a cleared memory stays cleared after sync and that a free chat never submits an assessment. Listen for recognisably different timing, pitch and reactions.
