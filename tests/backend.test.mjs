@@ -553,3 +553,20 @@ test('retry comparisons and reusable language survive session finalisation and r
  assert.match(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
  assert.deepEqual(result.score.language,language)
 })
+
+test('named guest simulations use regular voices, distinct topics, and feedback appropriate to each mode',()=>{
+ for(const other of ['Trevor Noah','Vinh Giang','Neil deGrasse Tyson','Joseph Tsar','David Goggins','Brian Cox','Sara Blakely','Mark Cuban','Conan O’Brien']){
+  for(const subtitle of ['Free conversation','Guided practice']){
+   const c={...config,itemId:'speaker-chat',title:other+' · Simulation',other,subtitle,context:'A topic of my choice',variant:0}
+   const setup=liveSetup(c,'uk')
+   const prompt=setup.systemInstruction.parts[0].text
+   assert.match(prompt,/fictional conversation simulator/)
+   assert.ok(prompt.includes(other))
+   assert.ok(prompt.includes(c.context))
+   assert.match(prompt,subtitle==='Free conversation'?/Save all feedback for the end/:/invite a retry/)
+   assert.ok(!prompt.includes('targeted negotiation exercise'))
+   assert.ok(['Kore','Puck','Aoede','Fenrir','Charon'].includes(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName))
+   assert.ok(rubric(c,true).skills.includes('Listening'))
+  }
+ }
+})
