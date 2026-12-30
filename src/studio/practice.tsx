@@ -518,16 +518,16 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const mic=practice.input.current
   const noCaption=run.duration>=10&&!practice.turns.some(t=>t.speaker==='user'&&t.text.trim())
   const stalled=run.duration>=3&&performance.now()-mic.last>2500
-  return <section className={`${panel} scroll-mt-24 border-primary/30`} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session" data-live={run.config.itemId==='interview'?'interview':'practice'}>
+  return <section className={`${panel} scroll-mt-24 border-primary/30`} data-active={started||undefined} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session" data-live={run.config.itemId==='interview'?'interview':'practice'}>
     {run.config.itemId==='interview'&&<div className="speaker-badge" aria-hidden="true">{run.config.other==='Hiring manager'?'HM':run.config.other==='Owner'?'O':run.config.other}</div>}
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="session-heading flex flex-wrap items-start justify-between gap-4">
       <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.itemId==='interview'?run.config.other:run.config.title}</h2><p className="mt-1 text-sm text-muted break-words">{practice.jobLabel||run.config.subtitle}</p></div>
       <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to start speaking.</p>}
     {started && <>
-      {p&&<div className="my-3 space-y-2 text-sm">
+      {p&&<div className="session-source my-3 space-y-2 text-sm">
        <strong>{p.style} · {time(Math.max(0,p.minutes*60-run.duration))} {run.duration>=p.minutes*60?'Time reached':'left'}</strong>
        <p>Section {practice.section+1} of {p.sections.length}</p>
        <p className="max-h-44 overflow-auto whitespace-pre-wrap break-words">{p.sections[practice.section]}</p>
@@ -536,7 +536,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       </div>}
       <Signal meter={practice.meter} live={run.status==='live'}/>
       {p?.style!=='Rehearsal'&&practice.showCaptions&&<p className="live-question">{displayCopy(lastCoach?.text||'')|| (run.config.track==='train'&&run.config.itemId!=='custom-conversation'?run.config.prompts[0]:'')}</p>}
-      <div className="mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.muted?'Microphone muted':practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
+      <div className="session-mic mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.muted?'Microphone muted':practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
       {run.status==='live'&&<>
         <meter aria-label="Microphone signal" ref={practice.meter} className="mt-1 w-full" min={0} max={1}/>
         {!practice.muted&&(stalled||noCaption)&&<p role="status" className="mt-1 text-sm">{stalled?'No audio frames sent recently. Check your connection and microphone.':!mic.loud?'No clear input yet. If you spoke, check mute or select a microphone in Settings → Device check.':'Audio detected. Waiting for your first caption. Pause briefly after speaking.'}</p>}

@@ -175,3 +175,25 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
 .book-library button{text-align:left;min-width:0;cursor:pointer}
 .book-library strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:9px;font-size:14px}
 .book-library small{color:var(--color-muted)}
+
+@media(max-width:767px){
+ body:has([data-live][data-active]){overflow:hidden}
+ .studio-main [data-live][data-active]{
+  position:fixed;inset:0;z-index:100;height:100dvh;max-width:none;
+  background:var(--color-background);border-radius:0;
+  display:flex;flex-direction:column;gap:6px;overflow:auto;
+  padding:max(10px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom))
+ }
+ [data-live][data-active] .session-heading{display:flex!important;flex-wrap:nowrap;align-items:center;justify-content:space-between!important;text-align:left}
+ [data-live][data-active] .session-heading p,[data-live][data-active] .speaker-badge,[data-live][data-active] .wave{display:none}
+ [data-live][data-active] h2{font-size:18px;margin:0;max-height:2.3em;overflow:auto}
+ [data-live][data-active] .session-heading .rounded-full{flex:none;font-size:12px;padding:6px}
+ [data-live][data-active] .live-question{font-size:19px;max-height:14dvh;margin:0}
+ [data-live][data-active] .session-source{max-height:22dvh;margin:0;overflow:auto}
+ [data-live][data-active] [role=status]{margin:0;max-height:7dvh;overflow:auto}
+ [data-live][data-active] .session-mic{margin:0;font-size:12px;justify-content:center;gap:4px}
+ [data-live][data-active] [aria-live=polite]{flex:1 1 0;min-height:72px;max-height:none;margin:0}
+ [data-live][data-active] .call-options,[data-live][data-active] .live-actions{margin:0;flex-shrink:0;gap:5px}
+ [data-live][data-active] .live-actions button{padding-inline:6px;min-height:44px}
+}
+@media(max-width:767px){[data-live=interview][data-active] .session-heading p:last-child{display:block;font-size:12px;max-height:3em;overflow:auto}}

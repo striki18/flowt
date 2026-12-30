@@ -85,6 +85,14 @@ await sockets[0].close({code:1011,reason:'Simulated disconnect'});
 await page.getByText('Reconnected. Practice continues from the captured conversation.',{exact:true}).waitFor({timeout:20000});assert.equal(starts,1);assert.equal(reconnections,1);
 assert(await page.getByText(/first captured response/).isVisible());console.log('Same-session automatic reconnect and transcript retention passed');
 await page.getByRole('button',{name:'Pause',exact:true}).click();await page.getByText(/· Paused/).waitFor();
+for(const [width,height] of [[320,568],[360,692],[390,800]]){
+ await page.setViewportSize({width,height})
+ await page.waitForTimeout(150)
+ const view=await page.locator('[data-live]').evaluate(el=>['[aria-live=polite]','.live-actions button'].map(q=>{const r=el.querySelector(q).getBoundingClientRect();return [r.top,r.bottom,innerHeight]}))
+ for(const [top,bottom,h] of view)assert(top>=0&&bottom<=h&&bottom-top>=44,JSON.stringify(view))
+}
+await page.setViewportSize({width:360,height:800})
+if(process.env.FLOWT_LAYOUT_SAMPLE)require('node:fs').writeFileSync(process.env.FLOWT_LAYOUT_SAMPLE,await page.locator('[data-live]').evaluate(el=>el.outerHTML))
 let activeLabel=await page.getByText(/· Paused/).innerText();
 await page.waitForTimeout(1800);assert.equal(await page.getByText(/· Paused/).innerText(),activeLabel);
 await page.getByRole('button',{name:'Resume',exact:true}).click();await page.getByText(/· In practice/).waitFor();
