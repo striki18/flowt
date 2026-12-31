@@ -7,7 +7,7 @@ import { MemoryMap } from "./memory-map";
 import { Study } from "./study";
 import { extractReading } from "./reading";
 import { DriveBackup } from "./nexus-drive";
-import { calendarFile, reminderSuggestion, suggestedTime } from "./nexus-reminders";
+import { calendarFile, captureKind, reminderSuggestion, suggestedTime } from "./nexus-reminders";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
 import { cloud, getGeminiKey } from "./services";
@@ -47,14 +47,15 @@ import {
   type PendingVoice,
 } from "./nexus-voice";
 
-type View = "home" | "links" | "reminders" | "favourites" | "graph";
+type View = "notes" | "tasks" | "home" | "links" | "reminders" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
-  { id: "home", label: "Notes" },
+  { id: "home", label: "All" },
+  { id: "notes", label: "Notes" },
   { id: "links", label: "Links" },
   { id: "reminders", label: "Reminders" },
   { id: "favourites", label: "Favourites" },
-  { id: "graph", label: "Graph" },
+  { id: "tasks", label: "Tasks" },
 ];
 const quiet =
   "rounded-xl border border-border bg-card px-3 py-2 text-sm transition hover:bg-background disabled:opacity-40";
@@ -171,11 +172,21 @@ export function NotesPage() {
       remember(null)
     })
   }
-  function schedule(item: MemoryItem, remindAt?: number) {
+  function setTask(item:MemoryItem,task?:MemoryItem["task"]){
+    void runAction(async()=>{
+      const saved=await updateMemory(connection(),item.id,current=>({
+        ...current, task, remindAt:task==="done"?undefined:current.remindAt, updatedAt:Date.now()
+      }))
+      if(saved)showSavedItem(saved)
+      propose(null)
+    })
+  }
+  function schedule(item: MemoryItem, remindAt?: number, completed=false) {
     void runAction(async () => {
       const saved = await updateMemory(connection(), item.id, (current) => ({
         ...current,
         remindAt,
+        task:current.task && (completed?"done":remindAt?"open":current.task),
         updatedAt: Date.now(),
       }));
       if (saved) showSavedItem(saved);
@@ -405,6 +416,13 @@ export function NotesPage() {
     setDrafts((old) => new Map(old).set(item.id, next));
     saveDraft(next);
   }
+  function openSection(id:View){
+    setView(id)
+    setLimit(80)
+    setSelected(null)
+    setSearch("")
+    setImportOpen(false)
+  }
   function sent() {
     setSelected(null);
     setView("home");
@@ -439,6 +457,7 @@ export function NotesPage() {
         const item = url
           ? makeMemory("link", clean === link ? "" : clean, "", url)
           : makeMemory("note", clean);
+        if(captureKind(clean)==="task")item.task="open"
         const when=reminderSuggestion(clean)
         await saveItem(item);
         propose(when===undefined?null:{id:item.id,when})
@@ -518,7 +537,7 @@ export function NotesPage() {
   }
   function saveVoiceDraft(item: MemoryItem) {
     return runAction(async () => {
-      showSavedItem(await insertTranscript(connection(), item));
+      showSavedItem(await insertTranscript(connection(), captureKind(item.body)==="task"?{...item,task:"open"}:item));
       await markTranscribed(item.id);
       await refreshAudio();
       setVoiceDraft(null);
@@ -723,6 +742,8 @@ export function NotesPage() {
   const visible = useMemo(() => {
     const items = searchLibrary ? searchLibrary(expand?descriptiveQuery(search):search, expand) : data.items;
     if (searching) return items;
+    if (view === "notes") return items.filter(i=>!i.task && !i.remindAt && !i.bookId && !i.url);
+    if (view === "tasks") return items.filter(i=>!!i.task);
     if (view === "reminders") return items.filter((i) => !!i.remindAt);
     if (view === "links") return items.filter((i) => !!i.url);
     if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
@@ -815,10 +836,17 @@ export function NotesPage() {
     >
       <title>Notes — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-4xl">{tabs.find(tab=>tab.id===view)?.label||"Notes"}</h1>
+        <h1 className="font-display text-4xl">{view==="home"?"Notes":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
         <div className="flex items-center gap-2">
-          <button disabled={recording} className={quiet} onClick={() => setImportOpen((v) => !v)}>
-            Import / export
+          <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
+            <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>
+            <span className="hidden sm:inline">Import / export</span>
+          </button>
+          <button className="flex items-center gap-2 min-h-11 text-sm font-medium text-primary" disabled={recording||!!voiceDraft||transcribing||busy}
+            aria-pressed={view==="graph"} onClick={()=>openSection(view==="graph"?"home":"graph")}>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7">
+              <circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M11 8 6 15m7-7 5 7M8 18h8"/>
+            </svg>{view==="graph"?"All notes":"Graph"}
           </button>
           <Link
             to="/studio/train"
@@ -842,7 +870,7 @@ export function NotesPage() {
               >
                 {titleFor(item)}
               </button>
-              <button className={quiet} disabled={disabled} onClick={() => schedule(item)}>
+              <button className={quiet} disabled={disabled} onClick={() => schedule(item,undefined,true)}>
                 Done
               </button>
             </div>
@@ -856,16 +884,11 @@ export function NotesPage() {
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            title={tab.label}
             type="button"
             disabled={recording || !!voiceDraft || transcribing || busy}
             aria-pressed={view === tab.id}
-            onClick={() => {
-              setView(tab.id);
-              setLimit(80);
-              setSelected(null);
-              setSearch("");
-              setImportOpen(false);
-            }}
+            onClick={()=>openSection(tab.id)}
             className={
               view === tab.id
                 ? "rounded-full px-3 py-2 text-sm bg-foreground text-background"
@@ -880,6 +903,7 @@ export function NotesPage() {
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-3 text-foreground backdrop:bg-black/30">
         {menu&&<div className="grid gap-1" onClick={()=>sheet.current?.close()}>
           <button className={quiet} onClick={()=>focus(menu.id)}>Edit</button>
+          {!menu.bookId&&<button className={quiet} onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
           <button className={quiet} onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
           <button className={quiet} onClick={async()=>{
             try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
@@ -1005,7 +1029,7 @@ export function NotesPage() {
                   setSearch(e.target.value);
                   setLimit(80);
                 }}
-                placeholder="Search all notes and links…"
+                placeholder="Search all messages…"
                 className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
               />
               {searching && (
@@ -1042,7 +1066,7 @@ export function NotesPage() {
                       ? "No memories match your search."
                       : view === "home"
                         ? "Send yourself a thought, link or book."
-                        : view === "reminders" ? "No scheduled reminders." : "Nothing here yet."}
+                        : view === "tasks" ? "No tasks yet." : view === "reminders" ? "No scheduled reminders." : "Nothing here yet."}
                   </p>
                 )}
                 {shown.map(({ item, id, clip: row, createdAt }, i) => (
@@ -1055,8 +1079,11 @@ export function NotesPage() {
                             : displayDate(createdAt)}
                         </p>
                       )}
-                    <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none" data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
+                    <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none" data-task={item?.task} data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
                       {view==='favourites'&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
+                      {item?.task&&<button type="button" role="checkbox" aria-checked={item.task==="done"} aria-label={(item.task==="done"?"Reopen ":"Complete ")+titleFor(item)} className="task-check" disabled={disabled} onClick={()=>setTask(item,item.task==="open"?"done":"open")}>
+                        <span aria-hidden="true">{item.task==="done"?"✓":""}</span>
+                      </button>}
                       {item?.bookId ? (
                         <>
                           <Link className="block text-left" to={"/studio/read?book="+encodeURIComponent(item.bookId)}>
@@ -1075,7 +1102,7 @@ export function NotesPage() {
                           ]
                             .filter(Boolean)
                             .join(" ")}
-                          className="w-full text-left"
+                          className="w-full text-left message-text"
                           disabled={recording || transcribing || !!voiceDraft}
                           onClick={() => focus(item.id)}
                         >
@@ -1253,6 +1280,7 @@ export function NotesPage() {
                   placeholder="Add a thought…"
                   className="w-full resize-y bg-transparent text-sm leading-7 outline-none"
                 />
+                {!active.bookId&&<button className={quiet} disabled={disabled} onClick={()=>setTask(active,active.task?undefined:"open")}>{active.task?"Remove task":"Make task"}</button>}
                 <Study
                   key={active.id + active.updatedAt}
                   disabled={disabled}
@@ -1417,7 +1445,7 @@ export function NotesPage() {
           )}
         </>
       )}
-      {view === "home" && !active && (
+      {(view === "home" || view==="notes" || view==="tasks") && !active && (
         <div className="library-dock">
           {voiceDraft && !busy && (
             <div>

@@ -7,10 +7,11 @@ const assert=require('node:assert/strict')
   page.setDefaultTimeout(9000)
   const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5398'
   const click=name=>page.getByRole('button',{name,exact:true}).click()
+  let transcript='Remind me tomorrow at six thirty p.m. to pick up my book.'
   await page.route('**/*',r=>{
    if(r.request().url().startsWith(origin+'/'))return r.continue()
    if(r.request().url().endsWith('/flowt-api')&&r.request().postDataBuffer()?.includes('transcribeNote'))
-    return r.fulfill({json:{text:'Remind me tomorrow at six thirty p.m. to pick up my book.'}})
+    return r.fulfill({json:{text:transcript}})
    return r.abort()
   })
   await page.goto(origin+'/studio/notes')
@@ -25,6 +26,15 @@ const assert=require('node:assert/strict')
   await click('Reminders')
   await click('Scheduled reminder')
   assert.match(await page.getByLabel('Reminder date and time').inputValue(),/T18:30$/)
+  await click('All')
+  transcript='Buy groceries.'
+  await click('Speak')
+  await page.waitForTimeout(850)
+  await click('Stop recording')
+  await page.getByRole('checkbox',{name:/groceries/i}).waitFor()
+  await click('Tasks')
+  assert.equal(await page.locator('[data-task=open]').count(),1)
+  console.log('Voice task with simulated transcription passed')
   console.log('Voice recording with simulated transcript: immediate confirmation and 18:30 schedule passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -127,7 +127,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   await entry.waitFor()
   await p.getByLabel('Search all memories').fill('workshop')
   await p.getByRole('button',{name:'A fresh idea for the workshop.'}).waitFor()
-  assert.deepEqual(await p.getByRole('navigation',{name:'Notes sections'}).getByRole('button').allTextContents(),['Notes','Links','Reminders','Favourites','Graph'])
+  assert.deepEqual(await p.getByRole('navigation',{name:'Notes sections'}).getByRole('button').allTextContents(),['All','Notes','Links','Reminders','Favourites','Tasks'])
   await click('Notes')
   for(const [name,words] of [['First.txt','A morning walk through the park. '],['Second.txt','A quiet afternoon at the beach. ']]){
     await p.getByLabel('Attach a book').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(words.repeat(80))})

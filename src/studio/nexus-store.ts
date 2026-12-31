@@ -5,7 +5,7 @@ export const PAGE_TITLE_LIMIT = 300
 export const PAGE_DESCRIPTION_LIMIT = 1_000
 export const PAGE_ARTICLE_LIMIT = 30_000
 export type PageSnapshot = { title: string; description: string; articleText: string; fetchedAt: number }
-export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; favourite?: boolean; bookId?: string; legacyCategory?: string; previewImage?:string; pageSnapshot?: PageSnapshot; remindAt?: number }
+export type MemoryItem = { id: string; kind: MemoryKind; title: string; body: string; url?: string; createdAt: number; updatedAt: number; topics: string[]; favourite?: boolean; bookId?: string; legacyCategory?: string; previewImage?:string; pageSnapshot?: PageSnapshot; remindAt?: number; task?: "open" | "done" }
 export type MemoryEdge = { id: string; a: string; b: string; manual: boolean; dismissed?: boolean }
 export type NexusData = { items: MemoryItem[]; edges: MemoryEdge[] }
 const DB_NAME = 'flowt.nexus.v1'
@@ -192,6 +192,7 @@ export function parseImport(json: string): NexusData {
     if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id)
       || (item.kind !== 'note' && item.kind !== 'link' && item.kind !== 'bookmark')
       || typeof item.title !== 'string' || typeof item.body !== 'string'
+      || (item.task !== undefined && item.task!=="open" && item.task!=="done")
       || (item.remindAt !== undefined && (!Number.isSafeInteger(item.remindAt) || item.remindAt<1 || item.remindAt>8640000000000000))
       || !Number.isFinite(item.createdAt) || !Number.isFinite(item.updatedAt)
       || (item.url !== undefined && (typeof item.url !== 'string' || !normalizeUrl(item.url)))
@@ -224,7 +225,7 @@ function sameMemory(a: MemoryItem, b: MemoryItem) {
   const one = a.pageSnapshot
   const two = b.pageSnapshot
   const samePage = !one || !two || (one.title === two.title && one.description === two.description && one.articleText === two.articleText)
-  return samePage && a.remindAt===b.remindAt && a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
+  return samePage && a.task===b.task && a.remindAt===b.remindAt && a.kind === b.kind && a.title === b.title && a.body === b.body && a.url === b.url
     && !!a.favourite === !!b.favourite && a.bookId===b.bookId && a.legacyCategory === b.legacyCategory && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
 }
 
