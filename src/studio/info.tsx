@@ -4,8 +4,8 @@ import {createPortal} from "react-dom"
 export function Info({title,children}:{title:string;children:string}){
   const dialog=useRef<HTMLDialogElement>(null)
   return <>
-    <button type="button" aria-label={"About "+title} className="inline-flex size-9 shrink-0 items-center justify-center align-middle font-sans text-lg font-normal text-muted"
-      onClick={event=>{event.preventDefault();event.stopPropagation();dialog.current?.showModal()}}>ⓘ</button>
+    <button type="button" aria-label={"About "+title} className="inline-flex size-9 -mx-2 shrink-0 items-center justify-center align-middle opacity-55 hover:opacity-100"
+      onClick={event=>{event.preventDefault();event.stopPropagation();dialog.current?.showModal()}}><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9.5V14M10 6.2v.2"/></svg></button>
     {createPortal(<dialog ref={dialog} aria-label={title} className="m-auto w-80 max-w-[90vw] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/40"
       onClick={event=>{event.stopPropagation();if(event.target===event.currentTarget)dialog.current?.close()}}>
       <h2 className="text-lg font-semibold">{title}</h2>

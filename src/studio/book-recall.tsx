@@ -1,4 +1,3 @@
-import {Info} from "./info"
 import {useEffect,useRef,useState} from "react"
 import {button,secondary} from "./layout"
 import {cloud,getGeminiKey} from "./services"
@@ -127,7 +126,7 @@ export function BookRecall({book,pages,close}:{book:string,pages:string[],close:
   return <dialog ref={dialog} aria-label="Book recall" onCancel={close}
     className="fixed inset-0 m-auto max-h-[88dvh] w-[min(92vw,480px)] overflow-auto rounded-3xl bg-card p-5 text-foreground backdrop:bg-black/40">
     <div className="flex items-center justify-between">
-      <h2 className="font-display text-2xl">Recall<Info title="Recall">Check what you remember from passages you’ve read or listened to. Unread pages stay out of the quiz.</Info></h2>
+      <h2 className="font-display text-2xl">Recall</h2>
       <button className="min-h-11 px-2 text-sm" onClick={close}>Close</button>
     </div>
     {message&&<p className="py-4 text-sm" role="status">{message}</p>}

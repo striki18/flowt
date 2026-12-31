@@ -1,4 +1,3 @@
-import {Info} from "./info"
 import {Recap} from './recap'
 import {PresentationSetup,SectionReview,checkpoint,clearCheckpoint} from './presentation-setup'
 import {planOf,type Plan} from './presentation'
@@ -674,7 +673,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Train</Link>
-    <h2 className="mb-3 text-lg font-semibold">Experiment<Info title="Experiment">Try the same message in different ways with Remix, prepare for a conversation with Rehearse or speak freely with Freestyle.</Info></h2>
+    <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
       {[1,0,2].map(i=>{const label=['Rehearse','Remix','Freestyle'][i];return <button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}

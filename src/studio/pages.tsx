@@ -308,7 +308,7 @@ export function SettingsPage() {
         <details name="preferences"><summary><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Flow and Train. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
-        <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts<Info title="Task alerts">Get alerts for timed tasks in Notes and a daily summary of unfinished tasks without a time.</Info></summary>
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts</summary>
           <div className="space-y-2 text-sm">
             <label className={toggleClass}><input className={checkClass} type="checkbox" checked={taskAlerts} onChange={async e=>{
               const checked=e.currentTarget.checked
@@ -323,7 +323,7 @@ export function SettingsPage() {
             {alertError&&<p role="alert">{alertError}</p>}
           </div>
         </details>
-        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder<Info title="Daily reminder">Choose a time to practise speaking each day. Tasks in Notes have separate alerts.</Info></summary><fieldset disabled={!connected}><section className={panel}>
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
         {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
         {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
