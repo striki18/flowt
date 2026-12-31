@@ -41,6 +41,7 @@ async function verify(p,origin){
  const speed=p.getByLabel('Speed',{exact:true})
  const pitch=p.getByLabel('Pitch',{exact:true})
  assert.equal(await voice.evaluate(el=>getComputedStyle(el).opacity),'0')
+ await p.locator('.voice-picker svg').waitFor()
  const options=await voice.locator('option').allTextContents()
  assert(options.length>0 && !options.includes('No local voice'))
  assert(!options.some(v=>v.includes('Remote test')))

@@ -1157,8 +1157,10 @@ export function Reader() {
                 <div className="speech-settings">
                   <button aria-label="Playback settings" onClick={()=>tuning.current?.showModal()}>{prefs.rate}×</button>
                   <label className="voice-picker">
-                    <span aria-hidden="true">{localVoice?catalog[localVoice]:selectedVoice?.name.replace(/^Microsoft /,"").split(" - ")[0] || "Voices"}</span>
-                    <select aria-label="Voice" disabled={!selectedVoice&&!savedVoices.length}
+                    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                      <path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/>
+                    </svg>
+                    <select aria-label="Voice" title={localVoice?catalog[localVoice]:selectedVoice?.name || "Voices"} disabled={!selectedVoice&&!savedVoices.length}
                       value={localVoice || (selectedVoice ? voiceId(selectedVoice) : "")}
                       onChange={e=>changeSpeech({voice:e.target.value})}>
                       {savedVoices.map(id=><option key={id} value={id}>{catalog[id]}</option>)}

@@ -10,6 +10,13 @@ export function VoiceSettings() {
   const [status, progress] = useState("");
   const [error, warn] = useState("");
   const audio = useRef<HTMLAudioElement | null>(null);
+  const sampleURL = useRef("");
+  function stopPreview() {
+    audio.current?.pause();
+    audio.current = null;
+    if (sampleURL.current) URL.revokeObjectURL(sampleURL.current);
+    sampleURL.current = "";
+  }
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     void downloaded()
@@ -17,29 +24,37 @@ export function VoiceSettings() {
       .catch(() => warn("Allow storage to download voices."));
     void get<{ voice?: string }>("reader-style").then((p) => choose(p?.voice || ""));
     return () => {
-      audio.current?.pause();
+      stopPreview();
       abort.current?.abort();
     };
   }, []);
-  function sample(id: Narrator) {
-    audio.current?.pause();
+  async function sample(id: Narrator) {
+    stopPreview();
     warn("");
     if (preview === id) {
       playing("");
       return;
     }
-    const clip = new Audio("/voice-samples/" + id + ".wav");
+    const clip = new Audio();
     audio.current = clip;
     playing(id);
     clip.onended = () => {
       if (audio.current === clip) playing("");
     };
-    void clip.play().catch(() => {
+    try {
+      const res = await fetch("/voice-samples/" + id + ".wav");
+      if (!res.ok) throw Error();
+      const blob = await res.blob();
+      if (audio.current !== clip) return;
+      sampleURL.current = URL.createObjectURL(blob);
+      clip.src = sampleURL.current;
+      await clip.play();
+    } catch {
       if (audio.current === clip) {
         playing("");
         warn("Preview unavailable.");
       }
-    });
+    }
   }
   async function useVoice(id: Narrator) {
     warn("");
@@ -76,7 +91,7 @@ export function VoiceSettings() {
       name="preferences"
       onToggle={(e) => {
         if (!e.currentTarget.open) {
-          audio.current?.pause();
+          stopPreview();
           playing("");
         }
       }}
