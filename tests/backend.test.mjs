@@ -9,8 +9,8 @@ const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.str
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
-const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,locateQuote,agreesWithRecording,analytics}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {locateQuote,agreesWithRecording,analytics,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -552,4 +552,22 @@ test('retry comparisons and reusable language survive session finalisation and r
  assert.deepEqual(result.score.attempts.map(x=>x.value),[6,8])
  assert.match(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
  assert.deepEqual(result.score.language,language)
+})
+
+test('quote recovery requires every fragment in order in one learner response',()=>{
+  const turns=[{speaker:'coach',text:'Give two reasons.'},{speaker:'user',text:'It saves time, especially at work. It saves money.'}]
+  assert.deepEqual(locateQuote(turns,'it saves time … it saves money',0),{turn:1,quote:turns[1].text.slice(0,-1)})
+  for(const quote of ['give two reasons','it saves money ... saves time','it saves time ... it saves fuel','give two ... saves money']) assert.equal(locateQuote(turns,quote),undefined)
+})
+test('independent baseline verification tolerates an omitted repeat but rejects unrelated speech',()=>{
+  const answer='I like to walk in the morning because it helps me prepare for work and it keeps me fit every day'
+  assert.equal(agreesWithRecording(answer,answer.replace('prepare','prepare prepare')),true)
+  assert.equal(agreesWithRecording(answer,'different words '.repeat(10)),false)
+  assert.equal(agreesWithRecording(answer,''),false)
+})
+test('pauses contribute to elapsed pace and repeats do not cross turn boundaries',()=>{
+  const a=analytics(config,[{speaker:'user',text:'yes yes today'},{speaker:'user',text:'today I can'}],{speakingMs:6000,listeningMs:0,pausesMs:[3000]},10)
+  assert.equal(a.elapsedPace,40)
+  assert.equal(a.wordsPerMinute,60)
+  assert.deepEqual(a.repeatedWords,[{word:'yes',count:1}])
 })

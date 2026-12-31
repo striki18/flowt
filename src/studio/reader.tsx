@@ -1139,7 +1139,7 @@ export function Reader() {
             />
             <div className="reader-deck">
               {player && <>
-                <div className="audio-meta"><span className="truncate">{preparing?"Preparing audio…":chapter || "Listening"}</span><span>{chapter && /^page\s+\d+/i.test(chapter) ? "" : "Page "+(page+1)}</span></div>
+                <div className="audio-meta"><span className="truncate">{preparing?"Generating speech…":chapter || "Listening"}</span>{preparing&&deviceVoice?<button type="button" className="underline" onClick={()=>changeSpeech({voice:voiceId(deviceVoice)})}>Use device voice</button>:<span>{chapter && /^page\s+\d+/i.test(chapter) ? "" : "Page "+(page+1)}</span>}</div>
                 <div className="audio-times" title="Estimated time at selected speed"><span>≈ {estimate(elapsed)}</span><span>−{estimate(lengths[lengths.length-1]-elapsed)}</span></div>
               </>}
               <button aria-label="Previous passage" title="Previous passage" className="nav-previous"

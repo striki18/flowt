@@ -34,6 +34,12 @@ const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds 
 const selection = (active: boolean) => `rounded-xl border transition-colors ${active ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'}`
 export const textField = 'min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-base md:text-sm'
 
+function plausibleTime(t:Turn){
+  if(t.startMs==null)return false
+  const count=t.text.trim().split(/\s+/).length
+  return count<10||t.endMs==null||t.endMs-t.startMs>=count*150
+}
+
 export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: string; transcript?: Turn[]; skills?: Skill[] }) {
   const [url, setUrl] = useState('')
   const [availability,show]=useState<{expiresAt:number;removable:boolean}>()
@@ -83,7 +89,7 @@ export function RecordingPlayer({ id, transcript = [], skills = [] }: { id: stri
     {availability?.expiresAt&&<p className="mb-2 text-xs text-muted">Expires {new Date(availability.expiresAt).toLocaleString()}</p>}
     {availability?.removable&&<button className={secondary} disabled={busy} onClick={()=>void remove()}>Delete recording</button>}
     {url ? <><audio ref={player} onLoadedMetadata={seek} controls preload="metadata" aria-label="Your recording" src={url} className="w-full max-w-md" /><a className="text-sm underline" href={url} download target="_blank" rel="noreferrer">Open original audio</a>
-      {transcript.some(t=>t.speaker==='user'&&t.startMs!=null)&&<div className="mt-2 max-h-44 space-y-2 overflow-auto text-sm"><p className="text-xs text-muted">Approximate microphone times; tap a coached moment to jump.</p>{skills.flatMap(s=>{const t=transcript.find(t=>t.speaker==='user'&&t.startMs!=null&&s.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())));return t?[{t,s}]:[]}).map(({t,s},i)=><button key={i} className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left" onClick={()=>{if(player.current&&t.startMs!=null){player.current.currentTime=t.startMs/1000;void player.current.play().catch(()=>{})}}}><span className="font-semibold">{time(Math.floor((t.startMs||0)/1000))} · {s.name}</span> — {s.issue}</button>)}</div>}</> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
+      {transcript.some(t=>t.speaker==='user'&&plausibleTime(t))&&<div className="mt-2 max-h-44 space-y-2 overflow-auto text-sm"><p className="text-xs text-muted">Approximate start of each response. Tap to replay.</p>{skills.flatMap(s=>{const t=transcript.find(t=>t.speaker==='user'&&plausibleTime(t)&&s.evidence?.some(e=>t.text.toLowerCase().includes(e.toLowerCase())));return t?[{t,s}]:[]}).map(({t,s},i)=><button key={i} className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left" onClick={()=>{if(player.current&&t.startMs!=null){player.current.currentTime=t.startMs/1000;void player.current.play().catch(()=>{})}}}><span className="font-semibold">{time(Math.floor((t.startMs||0)/1000))} · {s.name}</span> — {s.issue}</button>)}</div>}</> : <button className={secondary} disabled={busy} onClick={() => void open()}>{busy ? 'Opening…' : 'Play recording'}</button>}
     {message && <p role="status" className="mt-2 text-sm text-muted">{message}</p>}
   </div>
 }
@@ -131,7 +137,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
     </div>
     {score.breakdown&&<div className="my-3 grid grid-cols-2 gap-3">{[["Exercise",score.breakdown.exercise],["Communication",score.breakdown.communication]].map(([label,value])=><div key={label} className="rounded-xl bg-accent p-3 text-sm">{label}<strong className="block text-xl">{typeof value==="number"?value.toFixed(1):"—"}</strong></div>)}</div>}
     {score.goals?.length&&previous?.score.goals?.length&&sameCoverage?<p className="mt-3 text-sm">{score.goals.filter(g=>g.status==='achieved'&&previous.score.goals?.some(old=>old.label===g.label&&old.status==='developing')).map(g=>'Improved · '+g.label).join(' · ')}</p>:null}
-    {score.goals?.length?<section className="mt-4 mb-3"><h3 className="font-semibold mb-2">Your goals</h3>{score.goals.map(g=><details key={g.label} className="border-b border-border text-sm"><summary className="flex justify-between items-center gap-2 cursor-pointer py-3"><span>{g.label}</span><strong className="shrink-0 text-xs">{g.status==='achieved'?'✓ Achieved':g.status==='developing'?'Practise':'Not observed'}</strong></summary>{g.quote?<blockquote className="text-muted">“{g.quote}”</blockquote>:null}<p className="py-2">{g.note||'More evidence is needed.'}</p></details>)}{score.goals.some(g=>g.status==='developing')&&<Link className="mt-2 inline-flex min-h-11 items-center font-medium text-primary" to="/studio/track?section=retention">Review goals ›</Link>}</section>:null}
+    {score.goals?.length?<section className="mt-4 mb-3"><h3 className="font-semibold mb-2">Your goals</h3>{score.goals.map(g=><details key={g.label} className="border-b border-border text-sm"><summary className="flex justify-between items-center gap-2 cursor-pointer py-3"><span>{g.label}</span><strong className="shrink-0 text-xs">{g.status==='achieved'?'✓ Achieved':g.status==='developing'?'Practise':'Not verified'}</strong></summary>{g.quote?<blockquote className="text-muted">“{g.quote}”</blockquote>:null}<p className="py-2">{g.note||'More evidence is needed.'}</p></details>)}{score.goals.some(g=>g.status==='developing')&&<Link className="mt-2 inline-flex min-h-11 items-center font-medium text-primary" to="/studio/track?section=retention">Review goals ›</Link>}</section>:null}
     {score.breakdown&&<p className="my-3 text-sm">{score.feedback}</p>}
     {ordered.length>0&&!score.breakdown&&<details open><summary className="cursor-pointer py-3">Skill scores</summary><div className="score-bars">{ordered.map(skill=><div key={skill.name}><span>{skill.name}</span><div className="metric"><i style={{width:skill.value*10+'%'}}/></div><b>{skill.value.toFixed(1)}</b></div>)}</div></details>}
     <SectionReview result={result} repeat={repeat}/>
@@ -139,7 +145,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
 
     {ordered.map((skill)=>{
       const quote=skill.evidence?.[0]
-      const moment=quote?result.transcript.find(t=>t.speaker==='user'&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
+      const moment=quote?result.transcript.find(t=>t.speaker==='user'&&plausibleTime(t)&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
       return <details open={score.breakdown?undefined:true} key={skill.name} className="skill-feedback border-b border-border py-4 text-sm leading-relaxed">
         <summary className="flex cursor-pointer items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{skill.name}</h3>
           {(score.breakdown||ordered.length>1)&&<span className="shrink-0 font-semibold text-primary">{skill.value.toFixed(1)} / 10 ›</span>}</summary>
@@ -164,12 +170,12 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
       <p className="mt-1 text-xs">{score.rubricVersion||'Earlier rubric'}</p>
     </details>
     {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>{previous.score.overall?.toFixed(1)??'—'} / 10</p><p>{previous.score.coverage?.uncertain?'Uncertain filler count':(previous.score.analytics?.fillers||'No confirmed')+' fillers'}</p><p>{previous.score.analytics?.wordsPerMinute??'—'} active words/min</p></div><div><p className="font-semibold">This attempt</p><p>{score.overall?.toFixed(1)??'—'} / 10</p><p>{score.coverage?.uncertain?'Uncertain filler count':(score.analytics?.fillers||'No confirmed')+' fillers'}</p><p>{score.analytics?.wordsPerMinute??'—'} active words/min</p></div></div></details>}
-    {score.coverage?.eligible===false&&<p className="mt-2 text-sm text-muted">Limited evidence · excluded from adaptive practice.</p>}
+    {score.coverage?.eligible===false&&<p className="mt-2 text-sm text-muted">{result.config.benchmark&&score.coverage.baseline===false?(score.coverage.assisted?'Coached attempt · repeat without help for a baseline':'Baseline unverified · try again in a quiet place'):'Limited evidence · excluded from adaptive practice'}.</p>}
     {score.coverage?.eligible===true&&<button type="button" className="min-h-11 text-sm underline" onClick={()=>{try{ignore(toggleExcluded(result.id));setIgnoreError(false)}catch{setIgnoreError(true)}}}>{ignored?'Include in practice on this device':'Exclude feedback on this device'}</button>}
     {ignoreError&&<p role="alert">Could not save your review preference.</p>}
     {!!score.coverage?.repaired&&<p className="mt-2 text-sm text-muted">Captions adjusted from your recording. Check the transcript for accuracy.</p>}
     {!!missing.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Unscored skills</summary>{missing.map(name=><p key={name} className="mt-1">{name} · {score.coverage?.needsRecording.includes(name)?"Needs a usable recording":"Not enough verified evidence"}</p>)}</details>}
-    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers detected</dt><dd className="font-semibold">{score.coverage?.uncertain?(score.analytics.fillers?score.analytics.fillers+' confirmed · partial':'Uncertain'):score.analytics.fillers||'None confirmed'}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
+    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='mic-estimate'?'Microphone activity estimates; silence and background noise can affect timing.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Fillers detected</dt><dd className="font-semibold">{score.coverage?.uncertain?(score.analytics.fillers?score.analytics.fillers+' confirmed · partial':'Uncertain'):score.analytics.fillers||'None confirmed'}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{score.analytics.repeatedWords.reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.elapsedPace!=null&&<div><dt>Pace with pauses</dt><dd className="font-semibold">{score.analytics.elapsedPace} words/min</dd></div>}{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥0.35s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking / listening</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s / {score.analytics.listeningSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
     {result.recording&&!!score.coverage?.reviewTimes?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Review possible hesitations</summary><p>These sounds may be ordinary speech. They weren’t counted.</p><div className="flex flex-wrap gap-2">{score.coverage.reviewTimes.map(t=><button key={t} className={secondary} onClick={()=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:Math.max(0,t-.8)}}))}>{time(Math.floor(t))}.{Math.floor(t*10)%10}</button>)}</div></details>}
     {!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
     {result.recording && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={score.skills} /></>}
@@ -180,7 +186,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
       {score.behaviours?.filter(b=>b.status!=='unobserved').map(b=><p key={b.id}><strong className="capitalize">{b.id}</strong> · {b.status==='achieved'?'Achieved':'Practise'} · “{b.quote}” {b.note}</p>)}
         <p><strong>Practise this:</strong> {score.exercise}</p>
     </div></details>}
-    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
+    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&plausibleTime(turn)&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">{!ignored&&weakest&&learnable(result)&&<Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link>}<Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
   </section>
 }
@@ -228,6 +234,7 @@ function usePractice(track:Track) {
   const autoTimer=useRef<number|undefined>(undefined)
   const saveFor=useRef<number|null>(null)
   const durableDraft=useRef(false)
+  const benchmarkMode=useRef(false)
   const plan=useRef<Plan|undefined>(undefined)
   const markers=useRef<number[]>([])
   const [section,selectSection]=useState(0)
@@ -370,7 +377,7 @@ function usePractice(track:Track) {
       onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
       onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
       onDisconnect:error=>disconnected(error,request,version),
-    },{quiet:plan.current?.style==='Rehearsal',muted:()=>mutedRef.current,interview:!!briefRef.current,now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
+    },{quiet:benchmarkMode.current||plan.current?.style==='Rehearsal',muted:()=>mutedRef.current,interview:!!briefRef.current,now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
     if(request!==pending.current||version!==transportVersion.current){connection.close();return null}
     voice.current=connection;return connection
   }
@@ -394,7 +401,7 @@ function usePractice(track:Track) {
     if(phase.current||recovering)return
     if(!config.benchmark)config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
     mutedRef.current=false;setMuted(false)
-    plan.current=planOf(config);markers.current=[];selectSection(0)
+    benchmarkMode.current=!!config.benchmark;plan.current=planOf(config);markers.current=[];selectSection(0)
     briefRef.current=brief
     if(brief){
       const {company,position}=JSON.parse(brief)
@@ -535,6 +542,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.itemId==='interview'?run.config.other:run.config.title}</h2><p className="mt-1 text-sm text-muted break-words">{practice.jobLabel||run.config.subtitle}</p></div>
       <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
+    {run.config.benchmark&&<p className="mt-2 text-sm">{run.config.prompts[0]}</p>}
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to start speaking.</p>}
     {started && <>

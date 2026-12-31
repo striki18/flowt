@@ -4,7 +4,7 @@ import {comparableScores,excluded,validScoredAttempt} from './comparison'
 export const benchmarkUrl='/studio/train?drill=benchmark-speaking'
 const topics=['A habit worth keeping','A skill worth learning','A routine worth changing','An activity worth trying','A useful way to save time','A simple way to help others','A way to make learning easier','A way to make meetings better']
 export function benchmarkState(rows:Result[],now=Date.now()){
- const all=rows.filter(r=>r.config.benchmark&&r.config.itemId==='benchmark-speaking'&&r.duration>=15&&validScoredAttempt(r)&&!excluded(r.id)&&!r.score.coverage?.uncertain&&r.score.coverage?.eligible!==false).sort((a,b)=>a.finishedAt-b.finishedAt)
+ const all=rows.filter(r=>r.config.benchmark&&r.config.itemId==='benchmark-speaking'&&r.duration>=15&&validScoredAttempt(r)&&!excluded(r.id)&&!r.score.coverage?.uncertain&&(r.score.coverage?.baseline??(r.score.coverage?.eligible!==false))).sort((a,b)=>a.finishedAt-b.finishedAt)
  const latest=all.at(-1)
  const series=latest?all.filter(r=>comparableScores(r,latest)):[]
  const topic=topics[all.length%topics.length]

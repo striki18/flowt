@@ -1,4 +1,4 @@
-import type { Narrator } from "./voice-files";
+import { downloaded, type Narrator } from "./voice-files";
 import { sentenceAt } from "./listen";
 
 let worker: Worker | undefined;
@@ -21,13 +21,18 @@ function render(text: string, voice: Narrator, speed: number, signal: AbortSigna
       type: "module",
     }));
     return new Promise<Clip>((resolve, reject) => {
+      const cancel = () => fail("Stopped")
       const fail = (message: string) => {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort",cancel);
         release();
         reject(Error(message));
       };
       const timeout = setTimeout(() => fail("Voice timed out. Try a device voice."), 90000);
+      signal.addEventListener("abort",cancel,{once:true});
       engine.onmessage = ({ data }) => {
         clearTimeout(timeout);
+        signal.removeEventListener("abort",cancel);
         if (data.error || !data.pcm?.length) fail(data.error || "No sound generated.");
         else {
           recent.set(key, data);
@@ -59,9 +64,10 @@ function* parts(pages: string[], first: number, from: number) {
     for (let offset = n === first ? from : 0; offset < text.length;) {
       let end = sentenceAt(text, offset)[1];
       if (end <= offset) end = text.length;
-      if (end - offset > 180) {
-        const space = text.lastIndexOf(" ", offset + 180);
-        end = space > offset + 60 ? space + 1 : offset + 180;
+      const limit=n===first&&offset===from?72:180;
+      if (end - offset > limit) {
+        const space = text.lastIndexOf(" ", offset + limit);
+        end = space > offset ? space + 1 : offset + limit;
       }
       const part = text.slice(offset, end);
       if (part.trim()) yield { n, offset, part, last: !text.slice(end).trim() };
@@ -98,6 +104,7 @@ export function speakLocal(
     const clip = timeline.find((c) => now >= c.start && now < c.start + c.duration);
     if (!clip) return;
     const at = Math.floor(((now - clip.start) * clip.part.length) / clip.duration);
+    clearTimeout(startup);
     progress(clip.n, clip.offset + clip.part.lastIndexOf(" ", at) + 1);
   }, 120);
   const stop = () => {
@@ -124,16 +131,6 @@ export function speakLocal(
         const { part, n, offset, last } = next.value;
         next = stream.next();
         const { pcm, rate: hz } = await render(part, voice, rate / pitch, signal);
-        // Pair short sentences after startup or an underrun. The next iteration
-        // reuses the cached clip and schedules both on the same audio clock.
-        if (
-          !queued &&
-          !next.done &&
-          part.length + next.value.part.length <= 120 &&
-          !signal.aborted
-        ) {
-          await render(next.value.part, voice, rate / pitch, signal);
-        }
         if (signal.aborted) return;
         const buffer = ctx.createBuffer(1, pcm.length, hz);
         buffer.copyToChannel(pcm, 0);
@@ -162,9 +159,10 @@ export function speakLocal(
       rendering = false;
     }
   }
-  void ctx
-    .resume()
-    .then(pump)
+  const startup = window.setTimeout(()=>close(Error("Voice took too long. Try a device voice.")),95000);
+  signal.addEventListener("abort",()=>clearTimeout(startup),{once:true});
+  void Promise.all([ctx.resume(),downloaded()])
+    .then(([,ready])=>{if(!ready.includes(voice))return close(Error("Download this voice in Settings first."));return pump()})
     .catch(() => close(Error("Tap Play to resume.")));
   return stop;
 }

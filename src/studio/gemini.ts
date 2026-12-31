@@ -111,14 +111,14 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
           const sc=msg.serverContent
           if(sc&&(begun||ending)){
             if(sc.interrupted){stopAudio();current=undefined}
-            if(sc.modelTurn||sc.outputTranscription)coachSinceSpeech=true
+            if(!options.quiet&&(sc.modelTurn||sc.outputTranscription))coachSinceSpeech=true
             if(sc.inputTranscription?.text&&(!paused||ending))caption('user',sc.inputTranscription.text)
             if(!options.quiet&&sc.outputTranscription?.text)caption('coach',sc.outputTranscription.text)
             for(const p of sc.modelTurn?.parts||[]){
               if(!p.inlineData?.data||!p.inlineData.mimeType?.startsWith('audio/'))continue
               // This is an estimate from microphone activity to the first
               // returned audio, not provider/network telemetry.
-              if(awaitingResponse&&lastSpeech>=0&&!paused&&!ending){
+              if(!options.quiet&&awaitingResponse&&lastSpeech>=0&&!paused&&!ending){
                 const delay=Math.round(options.now()-lastSpeech)
                 if(delay>=0&&delay<=30000&&responseLatenciesMs.length<200)responseLatenciesMs.push(delay)
                 awaitingResponse=false;lastLatencySpeech=lastSpeech
@@ -130,7 +130,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               const start=playAt>context.currentTime?playAt:context.currentTime+.085
               playback.set(node,{start,duration:buffer.duration});node.onended=()=>accountAudio(node);node.start(start);playAt=start+buffer.duration
             }
-            if(sc.turnComplete){current=undefined;finishWaiting?.()}
+            if(sc.turnComplete){if(!options.quiet)current=undefined;finishWaiting?.()}
           }
           if(msg.goAway&&!ending)events.onError(new Error('Live practice may reconnect shortly. Your captured practice is retained.'))
         }catch{if(!closed)events.onError(new Error('The voice service returned an unreadable message.'))}
@@ -153,15 +153,15 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
       if(sampleCount>=context.sampleRate/10){
         const level=Math.sqrt(samplePower/sampleCount)
         const threshold=Math.max(.004,Math.min(.025,noise*3))
-        const speaking=level>threshold*(wasSpeaking ? .72 : 1)
+        const speaking=!playback.size&&level>threshold*(wasSpeaking ? .72 : 1)
         if(!speaking&&!playback.size)noise=noise*.95+level*.05
         const now=options.now()
         if(speaking){
           speechMs+=sampleCount/context.sampleRate*1000
           if(!wasSpeaking){
-            const gap=lastSpeech<0?Infinity:now-lastSpeech
-            if(gap>=1500||coachSinceSpeech)utteranceStart=Math.max(0,now-sampleCount/context.sampleRate*1000)
-            if(!coachSinceSpeech&&gap>=350&&gap<2000&&pausesMs.length<2000&&!playback.size)pausesMs.push(Math.round(gap))
+            const gap=lastSpeech<0?Infinity:now-lastSpeech-sampleCount/context.sampleRate*1000
+            if(lastSpeech<0||coachSinceSpeech)utteranceStart=Math.max(0,now-sampleCount/context.sampleRate*1000)
+            if(!coachSinceSpeech&&gap>=350&&gap<6000&&pausesMs.length<2000&&!playback.size)pausesMs.push(Math.round(gap))
           }
           lastSpeech=now
           if(!playback.size)coachSinceSpeech=false

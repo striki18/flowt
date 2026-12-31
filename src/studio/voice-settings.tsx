@@ -77,7 +77,9 @@ export function VoiceSettings() {
     warn("");
     try {
       await downloadVoice(id, progress, controller.signal);
-      list(await downloaded());
+      const verified=await downloaded();
+      if(!verified.includes(id))throw Error("Incomplete download");
+      list(verified);
       if (!ready.length) await useVoice(id);
     } catch (e) {
       if (!controller.signal.aborted)
