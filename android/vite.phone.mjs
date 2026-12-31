@@ -73,6 +73,7 @@ export default defineConfig(async env=>{
     swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat }')
     swap('  const sameCoverage = previous && comparableScores(previous,result)',`  useChecks()
   const allRows=useStudio().workspace.sessions
+  const baseline=allRows.filter(row=>row.id!==result.id&&row.finishedAt<result.finishedAt&&learnable(row)&&comparableScores(row,result)).sort((a,b)=>a.finishedAt-b.finishedAt)[0]
   const previous=previousComparable(allRows.filter(learnable),result)??(providedPrevious&&learnable(providedPrevious)?providedPrevious:undefined)
   const sameCoverage=previous&&learnable(result)&&comparableScores(previous,result)`)
     swap('  const change = sameCoverage',`
@@ -82,7 +83,7 @@ export default defineConfig(async env=>{
     swap('    {score.breakdown&&<div', '      <SkillChange row={result} previous={previous} comparable={sameCoverage} verified={learnable(result)}/>{score.breakdown&&<div')
     swap('<ScoreGauge score={score.overall}/>','{trusted(result)?<ScoreGauge score={score.overall}/>:<small>{checking(result)?"Checking…":"Estimate · "+score.overall.toFixed(1)+" / 10"}</small>}')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
-    swap('    {score.analytics&&trusted(result)&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>
+    swap('    {score.analytics&&trusted(result)&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording} baseline={baseline}/>
     {score.analytics&&trusted(result)&&<div`)
     swap('score.coverage?.uncertain?(score.analytics.fillers', " !trusted(result)||score.status!=='scored'||!score.audioAnalyzed?'Unverified':score.coverage?.uncertain?(score.analytics.fillers")
     swap("score.analytics.fillers||'None confirmed'","score.analytics.fillers||'No verified count'")

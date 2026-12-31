@@ -33,7 +33,7 @@ export async function resumeText(file:File){
   return Array.from(doc.getElementsByTagNameNS('*','p'),p=>p.textContent).join('\n').trim()
 }
 
-export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)=>void;disabled:boolean}){
+export function Interview({start,disabled,starPack=false}:{starPack?:boolean;start:(c:SessionConfig,brief:string)=>void;disabled:boolean}){
   const {connected,geminiConfigured,workspace}=useStudio()
   const level=taskLevel(workspace.sessions,"interview","Interview Preparation")
   const [step,go]=useState(0)
@@ -116,7 +116,7 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
     </div>}
     {!step&&<div className="grid gap-3">
       {onPhone&&<>
-        <p className="text-sm text-muted">Practise for any role or company.</p>
+        <p className="text-sm text-muted">{starPack?'Five minutes. Describe the situation, your task, the action you took and the result.':'Practise for any role or company.'}</p>
         <button className={button} disabled={busy} onClick={()=>{
           setQuick(true);setDetailsAdded(false);consent(false);go(7)
         }}>Set up an interview</button>
@@ -179,13 +179,14 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       {step===7&&<div className="interview-goals"><Goals id="interview" level={level}/></div>}
       {step<7?<button className={button} disabled={!valid} onClick={next}>{onPhone&&step===6?"Save details":"Continue"}</button>:
       <button className={button} disabled={(researchCompany&&!scenario&&!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
-        track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role),other:role,
+        track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role)+(starPack?' · 5-minute practice':''),other:role,
         scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
       },JSON.stringify({
         position:scenario||detailsAdded?position.trim()||"General interview":"General interview",
         company:scenario||detailsAdded?company.trim()||"Practice interview":"Practice interview",
         companyFacts:skip||!researchCompany||scenario?undefined:research?.facts.map(f=>f.text),
-        job:(scenario||detailsAdded)&&job.trim()?job:"General interview. Ask about past work, strengths and decisions. Use the candidate's background if available and ask what type of role they are targeting.",
+        job:(starPack?"Five-minute STAR interview. Ask for a specific situation, the candidate's task, their own actions, and the result. Follow up on the weakest part. ":"")+
+          ((scenario||detailsAdded)&&job.trim()?job:"General interview. Ask about past work, strengths and decisions. Use the candidate's background if available and ask what type of role they are targeting."),
         profile:quick?"No résumé provided. Ask for examples directly.":profile
       }))}>Start interview</button>}
     </div>}

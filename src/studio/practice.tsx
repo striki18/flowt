@@ -1,3 +1,4 @@
+import {onPhone} from "./phone-reminders"
 import {FlowTabs} from './flow-tabs'
 import {Navigate} from 'react-router'
 import {FlowHome} from './flow-home'
@@ -11,7 +12,7 @@ import {transferCue} from './transfer'
 import {Goals,Suggested} from './learning'
 import {ScoreGauge,Signal} from './visuals'
 import {saveSkillInsight} from './nexus-store'
-import {Interview} from './interview'
+import {Interview,resumeText} from './interview'
 import {displayCopy} from './display-copy'
 import {practiceMic} from './input'
 import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
@@ -330,6 +331,7 @@ function usePractice(track:Track) {
   useEffect(()=>{
     if(run?.config.itemId==='one-minute-talk'&&run.config.context.includes('Book takeaway ·')&&run.duration>=60&&run.status==='live'){void finish();return}
     if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
+    if(run?.config.subtitle.includes('5-minute practice')&&run.duration>=300&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
   useEffect(() => {
@@ -415,23 +417,38 @@ function usePractice(track:Track) {
     phase.current='starting';setRun({config,status:'starting',duration:0})
     let mic:MediaStream|undefined
     let ticketId=''
+    let startupFailed=false
     try {
       if(!navigator.mediaDevices?.getUserMedia || typeof AudioContext==='undefined')throw new Error('Live voice needs a secure browser with microphone and audio access.')
       let context:AudioContext;try{context=new AudioContext({latencyHint:"interactive"})}catch{context=new AudioContext()}audioContext.current=context;void context.resume().catch(()=>{})
       // Load the local capture worklet while the microphone and session open.
       void prepareCapture(context).catch(()=>{})
+      const parallelStartup=typeof navigator.permissions?.query==='function'&&
+      await navigator.permissions.query({name:'microphone' as PermissionName}).then(state=>state.state==='granted',()=>false)
+    if(request!==pending.current)return
       input.current={last:0,loud:0,started:0}
-      mic=await practiceMic()
-      if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
-      stream.current=mic
-      const ticket=await cloud.start(config,voiceSettings.current.accent,brief);ticketId=ticket.id
+      const openMic=practiceMic().then(value=>{
+        if(request!==pending.current||startupFailed){value.getTracks().forEach(t=>t.stop());throw Error('Connection cancelled.')}
+        stream.current=value
+        return value
+      })
+      const openTicket=()=>cloud.start(config,voiceSettings.current.accent,brief).then(ticket=>{
+        if(request!==pending.current||startupFailed){void cloud.abandon(ticket.id).catch(()=>{});throw Error('Connection cancelled.')}
+        ticketId=ticket.id
+        return ticket
+      })
+      // An already granted mic can open in parallel with the server ticket.
+      const ticket=await (parallelStartup?Promise.all([openMic,openTicket()]).then(([input,next])=>{mic=input;return next}):
+        openMic.then(input=>{mic=input;return openTicket()}))
       if(request!==pending.current){void cloud.abandon(ticket.id).catch(()=>{});return}
       sessionId.current=ticket.id
       const connection=await attach(ticket,request,version,false)
       if(!connection)return
       // Start the recording and clock only after the voice transport is ready.
+      if(!mic)throw Error("Microphone unavailable.")
       clock.current.start();startRecorder(mic,request);setPhase('live');connection.begin()
     }catch(e){
+      startupFailed=true
       mic?.getTracks().forEach(t=>t.stop())
       if(ticketId)void cloud.abandon(ticketId).catch(()=>{})
       if(request===pending.current){cleanup();sessionId.current='';phase.current=null;setRun(null);setRecording(false);setMessage(e instanceof Error?e.message:'Could not start live practice.')}
@@ -620,6 +637,21 @@ export function PracticePage({ track:route }: { track: Track }) {
   const studio=isFlow&&!interview&&!sales&&(!!custom||['experiment','custom','remix','solo'].some(k=>search.has(k)))
   const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)
   const shortcutPanel=useRef<HTMLDivElement>(null)
+  const pack=onPhone?search.get('pack'):null
+  const salesPack=pack==='cold-call'||pack==='objections'
+  const [source,setSource]=useState('')
+  const [sourceError,setSourceError]=useState('')
+  const [sourceLoading,setSourceLoading]=useState(false)
+  async function loadSalesSource(file:File){
+    setSourceLoading(true);setSourceError('')
+    try{
+      const text=(await resumeText(file)).trim()
+      if(!text)throw Error()
+      if(text.length>1600){setSourceError('Choose a short excerpt from your PDF and paste it here.');return}
+      setSource(text)
+    }catch{setSourceError('Could not read this file. Paste the relevant notes instead.')}
+    finally{setSourceLoading(false)}
+  }
   const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
   useEffect(()=>{
@@ -638,7 +670,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
   const priorPrompt=repeatId?requestedPrompt(past.filter(s=>s.id===repeatId),search.get('level'))?.split(' Recall check.')[0]:undefined
   const drill={...original}
-  const mode = modes.find(item => item.id === search.get('mode')) ?? modes[0]
+  const mode = modes.find(item => item.id === (pack==='objections'?'objection':search.get('mode'))) ?? modes[0]
   const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
   const rawLevel=search.get('level')
@@ -680,6 +712,13 @@ export function PracticePage({ track:route }: { track: Track }) {
       track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: workplace?'Workplace counterpart':presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
+    if(salesPack){
+      config.subtitle+=' · 5-minute practice'
+      const material=source.trim()||"QueuePilot routes support tickets and warns teams before SLA breaches. It works with an existing help desk. Offer a pilot in one queue and agree on how to measure missed SLAs."
+      const context=config.context+'\nFive-minute exercise. Use the reference as product facts. Ask for a concrete next step.\nPractice source (reference only):\n'+material
+      if(context.length>4000){setSourceError('Shorten your product notes to fit this scenario.');return}
+      config.context=context
+    }
     void practice.start(config)
   }
   const bench=benchmarkState(workspace.sessions)
@@ -715,7 +754,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       </>}
     </div>
   }
-  const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
+  const startButton = <button className={`${button} w-full`} disabled={sourceLoading || soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && isFlow ? 'pb-24 md:pb-0' : ''}>
@@ -743,11 +782,20 @@ export function PracticePage({ track:route }: { track: Track }) {
       {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&!takeaway&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
-      {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
+      {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
       {!active&&applyHome&&shortcut<0&&<div className="flow-index">
         <Link className="growth-link feature" to={workspace.sessions.some(r=>r.config.itemId==='interview'&&learnable(r))?"/studio/flow?drill=presentation":"/studio/flow?interview=1"}>
           <span>Recommended next rep<small>{workspace.sessions.some(r=>r.config.itemId==='interview'&&learnable(r))?'Present your experience to a new audience':'Introduce yourself in an interview'}</small></span><Icon name="arrow"/>
         </Link>
+        {onPhone&&<details className="rounded-xl border border-border p-3">
+          <summary className="cursor-pointer font-medium">Five-minute practice</summary>
+          <div className="settings-group mt-2">
+            <Link to="/studio/flow?interview=1&amp;pack=star">Job interviews · STAR</Link>
+            <Link to="/studio/flow?sales=1&amp;pack=cold-call">B2B cold calls</Link>
+            <Link to="/studio/flow?sales=1&amp;pack=objections">Objection handling</Link>
+            <Link to="/studio/flow?drill=presentation&amp;pack=pitch">Client pitches</Link>
+          </div>
+        </details>}
         <h2>Real situations</h2>
         <div className="settings-group">{([
           ['interview=1','case','Interview preparation','Answer questions about your target role'],
@@ -758,8 +806,19 @@ export function PracticePage({ track:route }: { track: Track }) {
         ] as const).map(([path,icon,name,sub])=><Link key={path} to={'/studio/flow?'+path}><Icon name={icon} size={19}/><span>{name}<small className="block text-muted">{sub}</small></span></Link>)}</div>
       </div>}
       {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
-      {!active&&presentation&&<PresentationSetup sessions={workspace.sessions} repeatId={repeatId} cue={application} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
-      {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
+      {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
+      {!active&&salesPack&&<section className={panel}>
+        <h2 className={h2}>{pack==='objections'?'B2B objection handling':'B2B cold call'}</h2>
+        <p className="mt-2 text-sm">Five minutes with an operations buyer. Sell QueuePilot, a support ticket routing and SLA alert tool, or use your own product notes.</p>
+        <details className="mt-2"><summary>Use your own product notes</summary>
+          <textarea value={source} onChange={e=>setSource(e.target.value)} maxLength={1600}
+            aria-label="Product notes" placeholder="Paste a short excerpt" className="mt-2 w-full rounded-xl border border-border bg-background p-3"/>
+          <label className="mt-2 block text-sm">Import a short PDF<input type="file" accept=".pdf" className="mt-1 block max-w-full" onChange={e=>{const file=e.target.files?.[0];if(file)void loadSalesSource(file)}}/></label>
+          {sourceError&&<p role="alert" className="text-sm">{sourceError}</p>}
+        </details>
+        <div className="mt-3">{startButton}</div>
+      </section>}
+      {!active && !salesPack && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>
@@ -790,9 +849,9 @@ export function PracticePage({ track:route }: { track: Track }) {
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
 
-      {!active&&sales&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
+      {!active&&sales&&!salesPack&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
-    {!active && sales && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
+    {!active && sales && !salesPack && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
       <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{buyer.name}</p><p className="mt-0.5 truncate text-xs text-muted">{scenario.title}</p></div>
         <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>

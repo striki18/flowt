@@ -22,13 +22,14 @@ export function clearCheckpoint(c:SessionConfig){
 function readDraft():{p:Plan;index:number}|undefined{
  try{const d=JSON.parse(localStorage.getItem(key)||'null');if(d?.p?.sections?.[d.index])return d}catch{}
 }
-export function PresentationSetup({sessions,start,disabled,repeatId,cue}:{sessions:Result[];start:(c:SessionConfig)=>void;disabled:boolean;repeatId?:string;cue:string}){
+export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPack=false}:{pitchPack?:boolean;sessions:Result[];start:(c:SessionConfig)=>void;disabled:boolean;repeatId?:string;cue:string}){
  const history=sessions.filter(s=>planOf(s.config))
  const repeat=history.find(s=>s.id===repeatId)
  const retryIndex=new URLSearchParams(location.search).get('sectionRetry')
  const fromHistory=repeat&&planOf(repeat.config)
- const [p,set]=useState<Plan>(()=>fromHistory&&retryIndex!==null&&fromHistory.sections[Number(retryIndex)]?onePart(fromHistory,Number(retryIndex)):fromHistory||{...defaults})
- const [step,go]=useState(repeat?6:0)
+ const [p,set]=useState<Plan>(()=>fromHistory&&retryIndex!==null&&fromHistory.sections[Number(retryIndex)]?onePart(fromHistory,Number(retryIndex)):fromHistory||(pitchPack?{...defaults,topic:'Client pilot pitch',audience:'Clients',objective:'Pitch',
+   sections:['Lead with a client problem','Explain the value of a pilot and how you would measure success','Ask for one next step and answer an objection']}:{...defaults}))
+ const [step,go]=useState(repeat||pitchPack?6:0)
  const [text,write]=useState(p.material?sourceSections(p).join('\n\n'):'')
  const [url,link]=useState('')
  const [busy,wait]=useState(false)
@@ -55,12 +56,14 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue}:{sessio
    const plan=index?fromSection(p,index):p
    try{
     const config=setupPlan(plan,level)
+    if(pitchPack)config.subtitle+=" · 5-minute practice"
     checkpoint(plan,0);start(config)
    }catch(e){warn((e as Error).message)}
  }
  const choices=(options:string[],choose:(v:string)=>void)=><div className="grid grid-cols-2 gap-2">{options.map(o=><button key={o} className={secondary} onClick={()=>choose(o)}>{o}</button>)}</div>
  const heading=['How would you like to practise?','What are you presenting?', 'Who’s your audience?','What’s your objective?','How much time do you have?','How would you like to practise?',p.topic][step]
  return <section className={panel+' drill-sheet space-y-3 break-words'}>
+ {pitchPack&&step===6&&<button className="text-sm text-primary underline" onClick={()=>go(0)}>Use your own material</button>}
  {step>0&&<button className="text-sm text-primary" disabled={busy} onClick={()=>{go(step-1);warn('')}}>‹ Back</button>}
  <h2 className="font-medium">{heading}</h2>
  {step===0&&<>

@@ -38,6 +38,7 @@ export function samePracticeConditions(a: Result, b: Result) {
   return a.config.itemId!=='interview' && validScoredAttempt(a) && validScoredAttempt(b) &&
     targetOf(a.config)===targetOf(b.config)&&a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
     (!['presentation','custom-conversation','remix','solo'].includes(a.config.itemId)||a.config.context===b.config.context) &&
+    (!/Book takeaway ·|Practice source \(reference only\):/.test(a.config.context+b.config.context)||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
     a.config.scenarioVersion === b.config.scenarioVersion &&
     !!a.config.benchmark === !!b.config.benchmark &&
