@@ -37,7 +37,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: num
 }
 
 const navigation = [
-  ['train', 'Flow', 'mic'], ['read', 'Read', 'book'], ['notes','Notes','note'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
+  ['train', 'Flow', 'mic'], ['read', 'Read', 'book'], ['notes','Drop','note'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
 ] as const
 
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`

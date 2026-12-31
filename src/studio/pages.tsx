@@ -307,7 +307,7 @@ export function SettingsPage() {
         <DeviceCheck/>
       </div>
       <h2>Read</h2><div className="settings-group"><VoiceSettings/></div>
-      <h2>Notes</h2><div className="settings-group">
+      <h2>Drop</h2><div className="settings-group">
         <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts &amp; summary</summary>
           <div className="space-y-2 text-sm">
             <label className={toggleClass}><input className={checkClass} type="checkbox" checked={taskAlerts} onChange={async e=>{

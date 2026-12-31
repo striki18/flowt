@@ -145,7 +145,7 @@ async function run() {
     await page.getByLabel('Device check playback').waitFor()
     await page.getByText(/Cached shell · Found/).waitFor()
     console.log('Offline device diagnostics and microphone playback passed')
-    await switchTo('Notes')
+    await switchTo('Drop')
     const note = 'Offline cedar forest'
     await page.getByLabel('Capture a memory').fill(note)
     await page.getByRole('button',{name:'Send'}).click()
@@ -157,7 +157,7 @@ async function run() {
     await page.getByLabel('Search all memories').fill('cedar')
     await page.getByRole('button',{name:/Offline cedar/}).first().waitFor()
     const button = name => page.getByRole('button',{name,exact:true})
-    await button('Notes').click()
+    await button('Drop').click()
     for (let i=0;i<2;i++){
       await button('Speak').click()
       await button('Stop recording').waitFor()
@@ -177,7 +177,7 @@ async function run() {
     await button('Download audio').first().waitFor()
     assert.equal(await button('Download audio').count(),1)
     console.log('Two offline recordings, restart, download and selective removal passed')
-    await button('Notes').click()
+    await button('Drop').click()
     const capture=()=>page.getByLabel('Capture a memory')
     const original='Salary negotiation practice with the recruiter'
     await capture().fill(original)
@@ -190,7 +190,7 @@ async function run() {
     await page.getByLabel('Reminder time').fill('next Friday at 3 pm')
     await button('Set reminder').click()
     await button('Add to calendar').waitFor()
-    await button('Notes').click()
+    await button('Drop').click()
     await capture().fill(original)
     await page.getByText(/Already saved/).first().waitFor()
     await capture().fill(original+' tomorrow')
@@ -209,7 +209,7 @@ async function run() {
     await button('Expand').click();await button('Close').click()
     await button('Dismiss').click()
     await button('Dismiss').waitFor({state:'detached'})
-    await button('Notes').click()
+    await button('Drop').click()
     await button('Import / export').click()
     const backup=page.waitForEvent('download')
     await button('Download backup').click()
@@ -224,7 +224,7 @@ async function run() {
     restored.setDefaultTimeout(15000)
     await restored.goto(url+'/studio/notes')
     await restored.getByRole('button',{name:'Import / export'}).click()
-    await restored.getByLabel('Import bookmarks or Notes backup').setInputFiles({name:'restore.json',mimeType:'application/json',buffer})
+    await restored.getByLabel('Import bookmarks or Drop backup').setInputFiles({name:'restore.json',mimeType:'application/json',buffer})
     await restored.getByText(/3 memories restored/).waitFor()
 
     await restored.getByLabel('Search all memories').fill('compensation')
@@ -266,7 +266,7 @@ async function run() {
       await restored.getByText(/Drive disconnected/).waitFor()
       console.log('Simulated Drive app-data grant, upload, idempotent restore and disconnect passed')
     }
-    await restored.getByRole('button',{name:'Notes',exact:true}).click()
+    await restored.getByRole('button',{name:'Drop',exact:true}).click()
     for(const term of ['espresso','arabica']){
       await restored.getByLabel('Capture a memory').fill(term+' beans roast grinder')
       await restored.getByRole('button',{name:'Send'}).click()
@@ -292,7 +292,7 @@ async function run() {
     assert.match(await restored.getByLabel('Memory body').inputValue(),/Synthetic mountain lesson/)
     console.log('PDF extraction passed')
     await restored.setViewportSize({width:320,height:720})
-    await restored.getByRole('button',{name:'Notes',exact:true}).click()
+    await restored.getByRole('button',{name:'Drop',exact:true}).click()
     await restored.getByLabel('Attach a book').setInputFiles({name:'Linked.pdf',mimeType:'application/pdf',buffer:samplePdf('Shared shelf')})
     await restored.getByRole('button',{name:'Send',exact:true}).click()
     await restored.getByRole('link',{name:/Open in Read/}).click()
@@ -306,7 +306,7 @@ async function run() {
     await click('Add to bookshelf')
     await restored.locator('article').filter({hasText:'A passage pasted'}).waitFor()
     await restored.route('https://article.example/test',r=>r.fulfill({contentType:'text/html',headers:{'Access-Control-Allow-Origin':'*'},body:'<article>A sample article that is long enough to be extracted and read here on this device.</article>'}))
-    await click('Save passage to Notes')
+    await click('Save passage to Drop')
     await restored.getByRole('link',{name:'Practise in Flow'}).click()
     assert(!restored.url().includes('pasted'))
     await restored.getByText('Compare with saved source').click()
@@ -327,9 +327,9 @@ async function run() {
     assert.equal(await restored.evaluate(()=>window.pronounced),'passage')
     await click('Close dictionary')
     await definition.waitFor({state:'hidden'})
-    await click('Save selection to Notes')
-    await restored.getByText('Saved in Notes',{exact:true}).waitFor()
-    console.log('Private Read to Notes and Flow recall, selection and navigation passed')
+    await click('Save selection to Drop')
+    await restored.getByText('Saved in Drop',{exact:true}).waitFor()
+    console.log('Private Read to Drop and Flow recall, selection and navigation passed')
     await restored.evaluate(()=>localStorage.setItem('flowt.gemini-key.v1','mock-key'))
     let sent=[]
     await restored.route('https://generativelanguage.googleapis.com/**',route=>{

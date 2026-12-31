@@ -46,7 +46,7 @@ function Profile(){
  try{localStorage.setItem('flowt.name'+scope,n);setName(n);if(!navigator.onLine)throw Error();await sync();status('Saved')}catch{status('Check your connection and sync again.')}}}>
  <input key={name} name="name" defaultValue={name} maxLength={50} className="min-w-0 flex-1 rounded-xl border bg-background px-2" placeholder="Display name" aria-label="Display name" required/><button className={secondary}>Save</button></form>}
  <p className="my-2">{workspace.sessions.length} sessions · {workspace.sessions.filter(s=>s.score.status==='scored').length} scored</p>
- <p>Notes · Books · Reading progress · Reviews</p>
+ <p>Drop · Books · Reading progress · Reviews</p>
  <p className="text-muted">{last?'Last sync · '+new Date(last).toLocaleString():'Awaiting sync'}</p><p role="status">{message}</p></details>
 }
 export function Account(){

@@ -21,8 +21,8 @@ const sections = [
       "Jump to a sentence, look up a word or test your recall on the pages you’ve already covered.",
   },
   {
-    name: "Notes",
-    action: "Open Notes",
+    name: "Drop",
+    action: "Open Drop",
     path: "/studio/notes",
     title: "Write it down once.",
     text: "Send a thought, link or voice note to yourself. When you mention a task and a time, confirm the reminder or keep it as a note.",
@@ -32,7 +32,7 @@ const sections = [
 const questions = [
   [
     "How do I get started?",
-    "Open Studio to start in Notes. Choose Flow for speaking practice or Read to add your first book.",
+    "Open Studio to start in Drop. Choose Flow for speaking practice or Read to add your first book.",
   ],
   [
     "What do I need for speaking practice?",
@@ -44,7 +44,7 @@ const questions = [
   ],
   [
     "Do reminders need calendar sync?",
-    "No. Confirm the time in Notes. On Android, allow notifications for alerts 30 minutes before, 10 minutes before and at the scheduled time.",
+    "No. Confirm the time in Drop. On Android, allow notifications for alerts 30 minutes before, 10 minutes before and at the scheduled time.",
   ],
 ];
 const pill =
@@ -136,7 +136,7 @@ export default function App() {
   const item = sections[index];
   return (
     <div className="mx-auto max-w-5xl px-5 sm:px-8">
-      <title>Flowt — Flow, Read and Notes</title>
+      <title>Flowt — Flow, Read and Drop</title>
       <header className="flex items-center justify-between gap-3 border-b border-border py-4">
         <Link to="/home" className="flex items-center gap-2 font-display text-2xl font-semibold">
           <img src="/flowt-icon.svg" alt="" width="36" height="36" />
@@ -155,7 +155,7 @@ export default function App() {
         <h1 className="mt-10 max-w-3xl font-display text-4xl leading-tight tracking-tight sm:mt-16 sm:text-6xl">
           Turn what you read into what you say.
         </h1>
-        <p className="mt-4 max-w-xl text-lg text-muted">Read something useful. Save the idea in Notes, rehearse it out loud in Flow and use it in your next call or interview.</p>
+        <p className="mt-4 max-w-xl text-lg text-muted">Read something useful. Save the idea in Drop, rehearse it out loud in Flow and use it in your next call or interview.</p>
         <div
           className="my-7 flex gap-1 rounded-full border border-border bg-card p-1 sm:w-fit"
           role="group"

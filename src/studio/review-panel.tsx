@@ -31,9 +31,9 @@ function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:num
       try{
         const item=makeMemory('note',plan.skill.correction||'',plan.skill.name+' · Practice correction')
         await insertTranscript(db,{...item,id:'playbook:'+plan.baseline.id+':'+plan.key})
-        setMessage('Saved in Notes on this device.')
+        setMessage('Saved in Drop on this device.')
       }finally{db.close()}
-    }catch{setMessage('Could not save to Notes.')}
+    }catch{setMessage('Could not save to Drop.')}
     finally{setSaving(false)}
   }
   async function log(kind:JournalEntry['kind'],result:JournalEntry['result']){
@@ -58,7 +58,7 @@ function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:num
       <button className={secondary} onClick={()=>setRevealed(!revealed)}>{revealed?'Hide correction':'Compare with correction'}</button>
       {revealed&&<div className="space-y-2 rounded-xl bg-accent p-3">
         <p>{plan.skill.correction}</p>
-        <button className={secondary} disabled={saving} onClick={()=>void saveCorrection()}>Save correction to Notes</button>
+        <button className={secondary} disabled={saving} onClick={()=>void saveCorrection()}>Save correction to Drop</button>
         <button className={secondary} disabled={saving} onClick={()=>void log('explanation','explained')}>I can explain this</button>
         {clip&&<div className="flex flex-wrap gap-2">
           <button className={secondary} disabled={saving} onClick={()=>void log('recall','remembered')}>I recalled it</button>

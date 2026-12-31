@@ -149,8 +149,8 @@ assert.equal(await page.getByText('State your point and a concrete example.',{ex
 await page.getByText('Recall the correction, then reveal the tip',{exact:true}).click();assert(await page.getByText('State your point and a concrete example.',{exact:true}).isVisible());
 await page.getByText(/Personal playbook · Structure/).click();
 await page.getByRole('button',{name:'Compare with correction'}).click()
-await page.getByRole('button',{name:'Save correction to Notes'}).click()
-await page.getByText('Saved in Notes on this device.').waitFor()
+await page.getByRole('button',{name:'Save correction to Drop'}).click()
+await page.getByText('Saved in Drop on this device.').waitFor()
 await page.getByLabel('Mission reflection').fill('A colleague restated my proposal.');
 await page.getByRole('button',{name:'Save reflection'}).click();
 await page.getByText(/Self-reported · A colleague/).waitFor();

@@ -90,7 +90,7 @@ export function DriveBackup({data,open,disabled,connection,onRestore}:{
     const query=new URLSearchParams({spaces:'appDataFolder',q:"name='flowt-nexus.json' and trashed=false",fields:'files(id,createdTime,size)',orderBy:'createdTime desc',pageSize:'100'})
     const result=await (await driveRequest(api+'?'+query,token)).json()
     setFiles(result.files);setFile(result.files[0]?.id||'')
-    if(!result.files.length)setMessage('No Notes backups in this Drive account.')
+    if(!result.files.length)setMessage('No Drop backups in this Drive account.')
   }
   async function restore(){
     if(!file||!window.confirm('Merge this backup with local memories? Conflicting versions will be kept separately.'))return
@@ -100,10 +100,10 @@ export function DriveBackup({data,open,disabled,connection,onRestore}:{
     onRestore(await loadNexus(db))
     setMessage('Restored '+result.added+' memories, including '+result.copies+' conflict copies.')
   }
-  if(!open)return auto?<p className="text-xs text-muted">Drive backup enabled while Notes stays open.</p>:message&&token?<p className="text-xs text-muted">{message}</p>:null
+  if(!open)return auto?<p className="text-xs text-muted">Drive backup enabled while Drop stays open.</p>:message&&token?<p className="text-xs text-muted">{message}</p>:null
   return <details className="rounded-xl border border-border p-4 text-sm">
     <summary className="cursor-pointer font-medium">Google Drive backup</summary>
-    <p className="my-3 text-xs text-muted">Optional · Only Notes app data. Includes saved memories and connections. Excludes audio and keys. Each backup creates a new copy.</p>
+    <p className="my-3 text-xs text-muted">Optional · Only Drop app data. Includes saved memories and connections. Excludes audio and keys. Each backup creates a new copy.</p>
     {!token?<div className="space-y-2">
       {!import.meta.env.VITE_GOOGLE_CLIENT_ID&&<label className="block">Google OAuth web client ID
         <input aria-label="Google OAuth web client ID" className="mt-1 w-full rounded-lg border border-border bg-background p-2" placeholder="Public client ID ending in .apps.googleusercontent.com" value={client} onChange={e=>setClient(e.target.value)}/>
@@ -115,7 +115,7 @@ export function DriveBackup({data,open,disabled,connection,onRestore}:{
         <button className={style} disabled={disabled||busy} onClick={()=>void run(list)}>Find backups</button>
         <button className={style} disabled={busy} onClick={disconnect}>Disconnect</button>
       </div>
-      <label className="block"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Back up after edits while Notes is open and authorized</label>
+      <label className="block"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/> Back up after edits while Drop is open and authorized</label>
       {files.length>0&&<div className="flex flex-wrap gap-2"><select aria-label="Drive backup" value={file} onChange={e=>setFile(e.target.value)} className="max-w-full bg-background">{files.map(f=><option key={f.id} value={f.id}>{new Date(f.createdTime).toLocaleString()} · {f.size} bytes</option>)}</select>
         <button className={style} disabled={disabled||busy} onClick={()=>void run(restore)}>Restore backup</button></div>}
     </div>}

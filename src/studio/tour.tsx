@@ -18,7 +18,7 @@ export function showTour() {
 const slides = [
   ["Flow", "Rehearse an idea out loud, then apply it in a call, interview or presentation."],
   ["Read", "Read out loud or listen. Recall a passage and explain it in your own words."],
-  ["Notes", "Save what sticks. Turn a thought into a task or confirm a reminder."],
+  ["Drop", "Save what sticks. Turn a thought into a task or confirm a reminder."],
 ];
 function Wave({ small = false }: { small?: boolean }) {
   return (
@@ -99,7 +99,7 @@ function Scene({ index }: { index: number }) {
           {(["mic", "book", "note"] as const).map((k, i) => (
             <span key={k}>
               <Icon name={k} size={26} />
-              {["Flow", "Read", "Notes"][i]}
+              {["Flow", "Read", "Drop"][i]}
             </span>
           ))}
         </div>

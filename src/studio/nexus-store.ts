@@ -44,13 +44,13 @@ function request<T>(r: IDBRequest<T>): Promise<T> { return new Promise((resolve,
 function transactionDone(tx: IDBTransaction): Promise<void> { return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error || new Error('Storage failed')); tx.onabort = () => reject(tx.error || new Error('Storage aborted')) }) }
 export function openNexus(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (!('indexedDB' in window)) { reject(new Error('This browser cannot save Notes data.')); return }
+    if (!('indexedDB' in window)) { reject(new Error('This browser cannot save Drop data.')); return }
     const req = indexedDB.open(DB_NAME+scope, 1)
     req.onupgradeneeded = () => {
       const db = req.result
       for (const name of [STORE_ITEMS, STORE_EDGES, STORE_META]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
     }
-    req.onerror = () => reject(req.error || new Error('Unable to open Notes'))
+    req.onerror = () => reject(req.error || new Error('Unable to open Drop'))
     req.onsuccess = () => resolve(req.result)
   })
 }
@@ -59,13 +59,13 @@ export const legacyNotesKey = 'flowt.notes.v1'+scope
 export function parseLegacyNotes(raw: string | null): MemoryItem[] {
   if (raw === null) return []
   const entries: unknown = JSON.parse(raw)
-  if (!Array.isArray(entries)) throw new Error('The original Notes data is invalid.')
+  if (!Array.isArray(entries)) throw new Error('The original Drop data is invalid.')
   const ids = new Set<string>()
   return entries.map(entry => {
     if (!entry || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id)
       || typeof entry.title !== 'string' || typeof entry.body !== 'string'
       || typeof entry.category !== 'string' || !Number.isFinite(entry.updatedAt)) {
-      throw new Error('The original Notes data contains invalid or duplicate records.')
+      throw new Error('The original Drop data contains invalid or duplicate records.')
     }
     ids.add(entry.id)
     const item: MemoryItem = {
@@ -186,7 +186,7 @@ export function parseImport(json: string): NexusData {
   const obj: unknown = JSON.parse(json)
   if (!obj || typeof obj !== 'object') throw new Error('Invalid backup file')
   const value = obj as Record<string, unknown>
-  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Notes backup')
+  if (value.format !== 'flowt-nexus' || value.version !== 1 || !Array.isArray(value.items) || !Array.isArray(value.edges)) throw new Error('This is not a Drop backup')
   const ids = new Set<string>()
   const items = value.items.map((entry: unknown): MemoryItem => {
     const item = entry as Partial<MemoryItem> | null

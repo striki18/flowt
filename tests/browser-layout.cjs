@@ -18,7 +18,7 @@ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-inne
 {
 const nav=page.getByRole('navigation',{name:width<768?'Studio mobile navigation':'Studio',exact:true})
 const labels=await nav.getByRole('link').allTextContents()
-if(labels.map(x=>x.trim()).join('|')!=='Flow|Read|Notes|Track|Settings')throw Error('Navigation '+width+' '+labels)
+if(labels.map(x=>x.trim()).join('|')!=='Flow|Read|Drop|Track|Settings')throw Error('Navigation '+width+' '+labels)
 }
 if(route==='train'){
 const skills=page.locator('.flow-index .settings-group a')

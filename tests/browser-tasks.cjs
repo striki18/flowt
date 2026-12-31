@@ -31,7 +31,7 @@ const assert = require("node:assert/strict");
     await p.locator("[data-task=done]").waitFor();
     await check.tap();
     await p.getByRole("checkbox",{name:/Complete Buy groceries/i}).waitFor();
-    await click("Notes");
+    await click("Drop");
     assert.equal(await p.locator(".library-message").count(), 1);
     await click("The garden looks good.");
     await click("Make task");

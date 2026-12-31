@@ -87,14 +87,14 @@ async function run() {
     const capture = page.getByRole('textbox', { name: 'Capture a memory' })
     const search = page.getByRole('searchbox', { name: 'Search all memories' })
     async function saveUrl(url) {
-      await button('Notes').click()
+      await button('Drop').click()
       await capture.fill(url)
       await button('Send').click()
       await page.getByRole('button',{name:new RegExp(url.split('/').pop().split('#')[0])}).last().click()
       await page.getByRole('link', { name: url, exact: true }).waitFor()
     }
     await button('Import / export').click()
-    await page.getByLabel('Import bookmarks or Notes backup').setInputFiles({
+    await page.getByLabel('Import bookmarks or Drop backup').setInputFiles({
       name: 'bookmarks.html', mimeType: 'text/html', buffer: Buffer.from(`<a href="${pages}/metadata">Saved bookmark</a>`),
     })
     await page.getByText('1 bookmarks imported.').waitFor()
@@ -127,7 +127,7 @@ async function run() {
     await page.reload()
     await button(/My personal annotation/).waitFor()
     await context.setOffline(true)
-    await button('Notes').click()
+    await button('Drop').click()
     const beforeSearch = external.length
     for (const query of ['Glacial Science', 'alpine field', 'permafrost valley']) {
       await search.fill(query)
@@ -177,7 +177,7 @@ async function run() {
     releaseTimeout.resolve()
     assert(!external.includes('/subresource'), 'Untrusted subresources and redirect targets must not load')
     assert.deepEqual(errors, [])
-    console.log('Notes browser checks passed for safe extraction, offline search and failure recovery.')
+    console.log('Drop browser checks passed for safe extraction, offline search and failure recovery.')
   } finally {
     await browser?.close()
     server.kill()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import ts from 'typescript'
 
-// Compile the browser-independent Notes domain helpers as a standalone module.
+// Compile the browser-independent Drop domain helpers as a standalone module.
 const source = await fs.readFile(new URL('../src/studio/nexus-store.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -31,13 +31,13 @@ test('indexes contents and associates related memories without external AI', () 
   assert.deepEqual(related(one, [two, three]).map(r => r.item.id), [two.id])
 })
 
-test('round trips a Notes backup and rejects corrupted backups', () => {
+test('round trips a Drop backup and rejects corrupted backups', () => {
   const item = makeMemory('note', 'Keep this safe', 'Remember')
   const source = { items: [item], edges: [] }
   const restored = parseImport(exportNexus(source))
   assert.equal(restored.items[0].id, item.id)
   assert.equal(restored.items[0].body, 'Keep this safe')
-  assert.throws(() => parseImport('{"items":[]}'), /not a Notes backup/)
+  assert.throws(() => parseImport('{"items":[]}'), /not a Drop backup/)
 })
 
 test('preserves original note fields and rejects an incomplete legacy migration', () => {

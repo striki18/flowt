@@ -260,9 +260,9 @@ export function MemoryPractice({onRecording}:{onRecording:(active:boolean)=>void
   if(!id)return null
   if(!memory||memory.id!==id)return <p>{error||'Opening this memory…'}</p>
   return <section className={panel}>
-    <h2 className="font-semibold">From Notes · Speak from memory</h2>
+    <h2 className="font-semibold">From Drop · Speak from memory</h2>
     <p className="my-2 text-xs text-muted">Your saved text stays out of AI sessions.</p>
-    <SoloPractice onRecording={onRecording} title="Notes recall" prompt="Explain the main idea in 30 seconds, then give a concrete example of how you could use it."/>
+    <SoloPractice onRecording={onRecording} title="Drop recall" prompt="Explain the main idea in 30 seconds, then give a concrete example of how you could use it."/>
     <details className="mt-3 text-sm"><summary className="cursor-pointer">Compare with saved source</summary>
       <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words">
         <strong>{memory.title}</strong>

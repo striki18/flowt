@@ -11,10 +11,10 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   await p.goto(origin+'/')
   await p.getByRole('button',{name:'Skip',exact:true}).click()
-  await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
+  await p.getByRole('heading',{name:'Drop',exact:true}).waitFor()
   await p.getByRole('link',{name:'Flowt home'}).click()
   await p.getByRole('button',{name:'Open Studio'}).click()
-  await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
+  await p.getByRole('heading',{name:'Drop',exact:true}).waitFor()
   assert(!/nexus/i.test(await p.locator('body').innerText()))
   const click=name=>p.getByRole('button',{name,exact:true}).click()
   await click('Import / export')
@@ -27,7 +27,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
       if(base&&Number(id)===base)edges.push({a:id,b:String(base-10),id:'link'+id,manual:true})
     }
   }
-  await p.getByLabel('Import bookmarks or Notes backup').setInputFiles({buffer:Buffer.from(JSON.stringify({format:'flowt-nexus',version:1,items,edges})),name:'graph.json',mimeType:'application/json'})
+  await p.getByLabel('Import bookmarks or Drop backup').setInputFiles({buffer:Buffer.from(JSON.stringify({format:'flowt-nexus',version:1,items,edges})),name:'graph.json',mimeType:'application/json'})
   await p.getByText(/80 memories restored/).waitFor()
   await click('Graph')
   const map=p.getByRole('group',{name:'Knowledge graph'})

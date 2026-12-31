@@ -88,7 +88,7 @@ export async function fetchPageSnapshot(input: string, signal: AbortSignal, purp
       response = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: request.signal })
     } catch {
       request.signal.throwIfAborted()
-      throw new Error('Notes could not read this page. The site may block browser access, or you may be offline.')
+      throw new Error('Drop could not read this page. The site may block browser access, or you may be offline.')
     }
     if (response.status === 401 || response.status === 403) throw new Error('This page requires access before its text can be saved.')
     if (!response.ok) throw new Error('This page is unavailable.')

@@ -52,7 +52,7 @@ type View = "notes" | "tasks" | "home" | "links" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
   { id: "home", label: "All" },
-  { id: "notes", label: "Notes" },
+  { id: "notes", label: "Drop" },
   { id: "links", label: "Links" },
   { id: "favourites", label: "Favourites" },
   { id: "tasks", label: "Tasks" },
@@ -267,7 +267,7 @@ export function NotesPage() {
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    if (window.confirm("Leave Notes with unsaved changes?")) blocker.proceed();
+    if (window.confirm("Leave Drop with unsaved changes?")) blocker.proceed();
     else blocker.reset();
   }, [blocker]);
 
@@ -282,10 +282,10 @@ export function NotesPage() {
   }, [unsaved]);
 
   function report(e: unknown) {
-    setError(e instanceof Error ? e.message : "Notes could not save your changes.");
+    setError(e instanceof Error ? e.message : "Drop could not save your changes.");
   }
   function connection() {
-    if (!db.current || !writable) throw new Error("Notes storage is unavailable.");
+    if (!db.current || !writable) throw new Error("Drop storage is unavailable.");
     return db.current;
   }
   function enqueue(fn: () => Promise<void>) {
@@ -324,7 +324,7 @@ export function NotesPage() {
         } catch {
           if (!cancelled)
             setError(
-              "Could not migrate the original Notes. Download a copy under Import / export before reloading Notes.",
+              "Could not migrate the original Drop. Download a copy under Import / export before reloading Drop.",
             );
         }
         const saved = await loadNexus(opened);
@@ -486,7 +486,7 @@ export function NotesPage() {
         }
       });
     } catch (error) {
-      text = error instanceof Error ? error.message : "Notes could not save this page.";
+      text = error instanceof Error ? error.message : "Drop could not save this page.";
     } finally {
       pageRequest.current = null;
       if (!controller.signal.aborted) setPageStatus({ id: item.id, text, pending: false });
@@ -704,7 +704,7 @@ export function NotesPage() {
   function downloadOriginalNotes() {
     try {
       const raw = localStorage.getItem(legacyNotesKey);
-      if (raw === null) throw new Error("No original Notes data was found in this browser.");
+      if (raw === null) throw new Error("No original Drop data was found in this browser.");
       download("flowt-original-notes.json", raw);
     } catch (e) {
       report(e);
@@ -816,9 +816,9 @@ export function NotesPage() {
           : "mx-auto max-w-4xl space-y-4 pb-12"
       }
     >
-      <title>Notes — Flowt</title>
+      <title>Drop — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-4xl">{view==="home"?"Notes":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
+        <h1 className="font-display text-4xl">{view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
         <div className="flex items-center gap-4">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
             <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>
@@ -869,12 +869,12 @@ export function NotesPage() {
                   setSearch(e.target.value);
                   setLimit(80);
                 }}
-                placeholder="Search notes, links & tasks…"
+                placeholder="Search thoughts, links & tasks…"
                 className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
               />
       )}
       <nav
-        aria-label="Notes sections"
+        aria-label="Drop sections"
         className="flex items-center gap-1 border-b border-border pb-2"
       >
         {tabs.map((tab) => (
@@ -965,7 +965,7 @@ export function NotesPage() {
             <summary>Restore on another device</summary>
             <p>
               Choose Import file to merge a backup. Conflicting edits stay as copies. You can also
-              import original Notes JSON or browser bookmarks in HTML.
+              import original Drop JSON or browser bookmarks in HTML.
             </p>
           </details>
           <div className="flex flex-wrap items-center gap-3">
@@ -977,12 +977,12 @@ export function NotesPage() {
               Download backup
             </button>
             <button className={quiet} onClick={downloadOriginalNotes}>
-              Download original Notes
+              Download original Drop
             </button>
             <label className={quiet}>
               Import file{" "}
               <input
-                aria-label="Import bookmarks or Notes backup"
+                aria-label="Import bookmarks or Drop backup"
                 type="file"
                 disabled={disabled || hasDrafts}
                 accept=".html,.htm,.json"
@@ -1064,7 +1064,7 @@ export function NotesPage() {
                             : displayDate(createdAt)}
                         </p>
                       )}
-                    <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none" data-task={item?.task} data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
+                    <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none drop-card" data-task={item?.task} data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
                       {view==='favourites'&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
                       {item?.task&&<button type="button" role="checkbox" aria-checked={item.task==="done"} aria-label={(item.task==="done"?"Reopen ":"Complete ")+titleFor(item)} className="task-check" disabled={disabled} onClick={()=>setTask(item,item.task==="open"?"done":"open")}>
                         <span aria-hidden="true">{item.task==="done"?"✓":""}</span>
@@ -1186,7 +1186,7 @@ export function NotesPage() {
                           </div>
                         </div>
                       )}
-                      <div className="mt-1 flex items-center justify-end gap-2 text-[11px] text-muted">
+                      <div className="drop-meta flex items-center justify-end gap-2 text-[11px] text-muted">
                         {item?.favourite && <span>★</span>}
                         <time>
                           {new Date(createdAt).toLocaleString(undefined, {
@@ -1195,6 +1195,9 @@ export function NotesPage() {
                             minute: "2-digit",
                           })}
                         </time>
+                        {item&&<button type="button" className="drop-more" aria-label="More actions"
+                          disabled={disabled||recording||transcribing||!!voiceDraft}
+                          onClick={()=>{showMenu(item);sheet.current?.showModal()}}>•••</button>}
                       </div>
                     </div>
                   </div>
@@ -1481,7 +1484,7 @@ export function NotesPage() {
               id="nexus-capture"
               value={capture}
               onChange={(e) => changeCapture(e.target.value)}
-              placeholder={recording ? "Recording…" : "Thought or link…"}
+              placeholder={recording ? "Recording…" : "Drop something…"}
               rows={1}
               className="min-w-0 flex-1 resize-none bg-transparent text-base leading-6 outline-none"
               onKeyDown={(e) => {

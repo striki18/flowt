@@ -107,7 +107,7 @@ export function PassageActions({
         db.close();
       }
     } catch {
-      warn("Could not save to Notes. Check browser storage and retry.");
+      warn("Could not save to Drop. Check browser storage and retry.");
     } finally {
       lock(false);
     }
@@ -180,7 +180,7 @@ export function PassageActions({
       {saved?.text === text ? (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status" className="text-sm">
-            Saved in Notes
+            Saved in Drop
           </span>
           {!disabled && (
             <Link className={secondary} to="/studio/train" state={{ recallMemory: saved.id }}>
@@ -190,7 +190,7 @@ export function PassageActions({
         </div>
       ) : (
         <button className={secondary} disabled={disabled || busy} onClick={() => void save()}>
-          {selection ? "Save selection to Notes" : "Save passage to Notes"}
+          {selection ? "Save selection to Drop" : "Save passage to Drop"}
         </button>
       )}
       <Study key={text} source={text} disabled={disabled} />
