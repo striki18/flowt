@@ -4,6 +4,7 @@ import {Link} from 'react-router'
 import {comparableScores} from '../src/studio/comparison'
 import {learnable as trusted} from '../src/studio/comparison'
 import {trends,progress,recurring} from './recent.mjs'
+import './activity-grid.css'
 
 function Grid({spoken,dateKey}){
   const [now,refresh]=useState(()=>new Date())
@@ -25,13 +26,18 @@ function Grid({spoken,dateKey}){
   })
   return <div className="my-3">
     <small>{grid.filter(d=>d.count&&!d.future).length} active days · last 13 weeks</small>
-    <div style={{display:'grid',gridTemplateRows:'repeat(7,1fr)',gridAutoFlow:'column',gap:4,marginTop:12}}>
+    <div className="activity-grid">
       {grid.map(({key,count,future})=>{
-        const style={aspectRatio:'1',borderRadius:4,background:count?'var(--color-primary)':'var(--color-accent)',opacity:future?0:count?Math.min(1,.28+.18*count):1}
-        return count&&!future?<Link key={key} style={style} aria-label={key+' · '+count+' sessions'} to={history+'&day='+key}/>:<span key={key} style={style}/>
+        const intensity=count===0?0:count<=2?1:count<=4?2:count<=7?3:4
+        return count&&!future
+          ? <Link key={key} className="activity-cell" data-intensity={intensity}
+              aria-label={key+' · '+count+(count===1?' session':' sessions')} to={history+'&day='+key}/>
+          : <span key={key} className="activity-cell" data-intensity={0} data-future={future||undefined}/>
       })}
     </div>
-    <div className="flex justify-between text-xs mt-2"><span>{grid[0].key}</span><span>Today</span></div>
+    <div className="activity-legend" aria-label="Activity colour scale">
+      <span>Less</span>{[0,1,2,3,4].map(level=><span key={level} aria-hidden="true" className="activity-cell" data-intensity={level}/>)}<span>More</span>
+    </div>
   </div>
 }
 

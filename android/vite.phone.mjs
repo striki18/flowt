@@ -63,6 +63,8 @@ export default defineConfig(async env=>{
     swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(verifiedAttempt))')
    }
    if(file==='practice.tsx'){
+    swap('(sales||interview||!!practice.result&&isFlow)', '(sales||!!practice.result&&isFlow&&!interview)')
+    code=code.replaceAll('>‹ Apply</Link>', '>Back</Link>')
     swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat }')
     swap('  const sameCoverage = previous && comparableScores(previous,result)',`  useChecks()
   const allRows=useStudio().workspace.sessions

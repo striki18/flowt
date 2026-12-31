@@ -42,6 +42,8 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   const [position,setPosition]=useState('')
   const [site,setSite]=useState('')
   const [company,setCompany]=useState('')
+  const [detailsAdded,setDetailsAdded]=useState(!onPhone)
+  const [quick,setQuick]=useState(false)
   const [scenario,setScenario]=useState<typeof saasRoles[number]>()
   const [role,setRole]=useState(roles[0])
   const [error,fail]=useState('')
@@ -52,13 +54,15 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
     try{
       const text=await resumeText(file)
       if(!text.trim())throw Error('No readable text found.')
-      setProfile(text);setManual(false);go(5)
+      setProfile(text);setManual(false);setQuick(false);setDetailsAdded(!onPhone);go(5)
     }catch(e){fail(e instanceof Error?e.message:'Choose a different file.')}
     finally{wait(false)}
   }
   function next(){
     if(step===4)setProfile(questions.map((q,i)=>q+'\n'+answers[i]).join('\n\n'))
-    consent(false);go(!onPhone&&step===5&&jobOK?7:step+1)
+    consent(false)
+    if(onPhone&&step===6)setDetailsAdded(true)
+    go(step===5&&(onPhone||jobOK)?7:step+1)
   }
   const siteUrl=site.trim().replace(/^(?!https?:\/\/)/i,'https://')
   const siteOK=(()=>{
@@ -73,8 +77,9 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   const [problem,report]=useState('')
   const [skip,skipFacts]=useState(false)
   const [attempt,retry]=useState(0)
+  const researchCompany=detailsAdded&&!!company.trim()&&!!position.trim()
   useEffect(()=>{
-    if(step!==7||scenario||!geminiConfigured||!connected)return
+    if(step!==7||scenario||!researchCompany||!geminiConfigured||!connected)return
     const controller=new AbortController()
     const timer=setTimeout(()=>controller.abort(),55000)
     let current=true
@@ -87,25 +92,16 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
         if(current)report(controller.signal.aborted?'Research timed out.':e instanceof Error?e.message:'Research unavailable.')
       }).finally(()=>{clearTimeout(timer);if(current)searchingNow(false)})
     return ()=>{current=false;clearTimeout(timer);controller.abort()}
-  },[step,company,position,site,siteUrl,attempt,geminiConfigured,connected,scenario])
+  },[step,company,position,site,siteUrl,attempt,geminiConfigured,connected,scenario,researchCompany])
   const jobOK=!!position.trim()&&!!company.trim()&&job.trim().length>=20&&siteOK
-  const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?jobOK:!!answers[step-1]?.trim()
+  const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?(onPhone?siteOK&&!!(position.trim()||company.trim()||job.trim()):jobOK):!!answers[step-1]?.trim()
   return <section className={panel+" interview-card"} data-step={step} aria-label="Interview Preparation">
     <div className="mb-5 flex items-center justify-between gap-2">
       <h2 className={h2}>Interview Preparation</h2>
-      <Link className="p-2 text-sm text-primary" to="/studio/flow">Close</Link>
+      {(!onPhone||step===0)&&<Link className="p-2 text-sm text-primary" to="/studio/flow">{onPhone?"Back":"Close"}</Link>}
     </div>
-    {onPhone&&step===0&&<details className="mb-5 rounded-xl border border-border p-3">
-      <summary className="cursor-pointer font-medium">SaaS sales interviews</summary>
-      <div className="mt-2 grid gap-2">{saasRoles.map(item=><button key={item.id} className={secondary} onClick={()=>{
-        setScenario(item);setCompany(item.company);setPosition(item.position);setRole("Hiring manager");
-        setJob("Fictional SaaS interview. The hiring manager is the "+item.interviewer+". Product and customers: "+item.product+" Hiring responsibilities and evaluation: "+item.duties);
-        setProfile("No résumé supplied. Ask for examples and use hypothetical scenarios when needed.");
-        setSite("");skipFacts(true);consent(false);go(7)
-      }}>{item.interviewer} · {item.position}</button>)}</div>
-    </details>}
     {((step===0&&!onPhone)||step===6)&&<div className="mb-5 grid gap-3 text-sm">
-      {onPhone&&<h3 className="text-base font-semibold">Job details</h3>}
+      {onPhone&&<h3 className="text-base font-semibold">Job details <span className="text-muted font-normal">· optional</span></h3>}
       <label>Role you’re interviewing for<input className={field+' mt-1'} placeholder="Job title" maxLength={120} value={position} onChange={e=>setPosition(e.target.value)}/></label>
       <label>Company<input className={field+' mt-1'} placeholder="Company name" maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
       <label>Job description<textarea className={field+' mt-1'} placeholder="Paste the job description" rows={4} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
@@ -114,26 +110,40 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
         <input type="url" inputMode="url" aria-label="Company website or LinkedIn" className={field+' mt-2'} placeholder="Website or LinkedIn URL" maxLength={1000} value={site} onChange={e=>setSite(e.target.value)} aria-invalid={!siteOK}/>
         {!siteOK&&<p role="alert">Enter a valid company link.</p>}
       </details>
-      {step===6&&!jobOK&&<p className="text-xs text-muted">Add the role, company and at least 20 characters of job description.</p>}
+      {!onPhone&&step===6&&!jobOK&&<p className="text-xs text-muted">Add the role, company and at least 20 characters of job description.</p>}
     </div>}
     {!step&&<div className="grid gap-3">
+      {onPhone&&<p className="text-sm text-muted">Practise for any role or company.</p>}
       <label className={button+' relative'}>{busy?'Reading…':'Upload résumé'}<input className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Upload résumé" type="file" accept=".pdf,.txt,.docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f)}}/></label>
       <p className="text-center text-xs text-muted">PDF · DOCX · TXT</p>
-      <button className={secondary} disabled={busy} onClick={()=>{setManual(true);fail('');go(1)}}>Enter manually</button>
+      <button className={secondary} disabled={busy} onClick={()=>{setManual(true);setQuick(false);setDetailsAdded(!onPhone);fail('');go(1)}}>Enter manually</button>
+      {onPhone&&<button className={secondary} disabled={busy} onClick={()=>{
+        setQuick(true);setDetailsAdded(false);consent(false);go(7)
+      }}>Choose an interviewer</button>}
       {error&&<p role="alert">{error}</p>}
     </div>}
+    {onPhone&&step===0&&<details className="mt-5 rounded-xl border border-border p-3">
+      <summary className="cursor-pointer font-medium">SaaS sales presets</summary>
+      <div className="mt-2 grid gap-2">{saasRoles.map(item=><button key={item.id} className={secondary} onClick={()=>{
+        setScenario(item);setCompany(item.company);setPosition(item.position);setRole("Hiring manager");
+        setJob("Fictional SaaS interview. The hiring manager is the "+item.interviewer+". Product and customers: "+item.product+" Hiring responsibilities and evaluation: "+item.duties);
+        setProfile("No résumé supplied. Ask for examples and use hypothetical scenarios when needed.");
+        setSite("");skipFacts(true);consent(false);go(7)
+      }}>{item.interviewer} · {item.position}</button>)}</div>
+    </details>}
     {step>0&&step<5&&<label key={step} className="block"><span className="kicker">{step} of 4</span><progress className="wizard-progress" max={4} value={step}/><span className="wizard-question">{questions[step-1]}</span>
       <textarea className={field} rows={5} maxLength={2500} value={answers[step-1]} onChange={e=>setAnswers(answers.map((a,i)=>i===step-1?e.target.value:a))}/></label>}
     {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}
 
     {step===7&&<>
-      <h3 className="company-heading">{company}</h3><p className="text-muted">{position}</p>
+      {(scenario||detailsAdded)&&<><h3 className="company-heading">{company}</h3><p className="text-muted">{position}</p></>}
+      {onPhone&&!scenario&&<button className={secondary} onClick={()=>go(6)}>{detailsAdded?"Edit job details":"Add job details (optional)"}</button>}
       {scenario&&<div className="my-3 rounded-xl bg-accent p-3 text-sm">
         <p className="font-medium">Fictional scenario · {scenario.interviewer}</p>
         <p className="mt-1">{scenario.product}</p>
         <p className="mt-1">{scenario.duties}</p>
       </div>}
-      {!scenario&&<div data-research="" aria-live="polite" className="mt-4 space-y-2 break-words text-sm">
+      {!scenario&&researchCompany&&<div data-research="" aria-live="polite" className="mt-4 space-y-2 break-words text-sm">
         {searching&&!skip&&<p role="status">Researching {company}…</p>}
         {problem&&!skip&&<p>{problem} <button className="min-h-11 font-medium text-primary underline" onClick={()=>retry(n=>n+1)}>Retry</button></p>}
         {research&&!skip&&<>
@@ -152,13 +162,21 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       {!geminiConfigured&&<Link className="text-primary underline" to="/studio/settings">Set up voice in Settings</Link>}
     </>}
     {step>0&&<div className="mt-5 flex justify-between gap-2">
-      <button className={secondary} onClick={()=>{if(scenario){setScenario(undefined);setJob("");setProfile("");setCompany("");setPosition("");go(0)}else go(step===5&&!manual?0:step-1)}}>Back</button>
+      <button className={secondary} onClick={()=>{if(scenario){setScenario(undefined);setJob("");setProfile("");setCompany("");setPosition("");go(0)}else if(onPhone&&step===6)go(7)
+        else if(onPhone&&step===7)go(quick?0:5)
+        else go(step===5&&!manual?0:step-1)}}>Back</button>
       {step===7&&<Goals id="interview" level={level}/>}
       {step<7?<button className={button} disabled={!valid} onClick={next}>Continue</button>:
-      <button className={button} disabled={(!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
+      <button className={button} disabled={(researchCompany&&!scenario&&!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
         track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role),other:role,
         scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
-      },JSON.stringify({position,company,companyFacts:skip?undefined:research?.facts.map(f=>f.text),job,profile}))}>Start interview</button>}
+      },JSON.stringify({
+        position:scenario||detailsAdded?position.trim()||"General interview":"General interview",
+        company:scenario||detailsAdded?company.trim()||"Practice interview":"Practice interview",
+        companyFacts:skip||!researchCompany||scenario?undefined:research?.facts.map(f=>f.text),
+        job:(scenario||detailsAdded)&&job.trim()?job:"General interview. Ask about past work, strengths and decisions. Use the candidate's background if available and ask what type of role they are targeting.",
+        profile:quick?"No résumé provided. Ask for examples directly.":profile
+      }))}>Start interview</button>}
     </div>}
   </section>
 }
