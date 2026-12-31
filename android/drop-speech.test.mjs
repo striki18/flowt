@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs'
 import ts from 'typescript'
 const source=readFileSync(new URL('../src/studio/drop-speech.ts',import.meta.url),'utf8')
 const code=ts.transpileModule(source.replace(/^import .*$/gm,'').replaceAll('export async','async'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText
-function recognize(samples,decode) {
+function recognize(samples,decode,structured=false) {
  const mock=class {
    constructor(channels,frames,rate){assert.equal(channels,1);assert.equal(rate,16000)}
    async decodeAudioData(){return {getChannelData:()=>samples}}
  }
- const run=new Function('OfflineAudioContext','registerPlugin','Capacitor',code+';return transcribeDrop')(mock,name=>{
+ const run=new Function('OfflineAudioContext','registerPlugin','Capacitor',code+(structured?';return recognizeDrop':';return transcribeDrop'))(mock,name=>{
    assert.equal(name,'DropSpeech')
    return {decode}
  },{getPlatform:()=> 'android'})
@@ -58,4 +58,16 @@ test('a timed request with a garbled opening needs a second command match',async
    assert.equal(p.commandOnly,false)
    return reply(ordinary,.5)
  })).toLowerCase(),ordinary)
+})
+
+test('recovers a time inside unclear speech and leaves reminder intent for review',async()=>{
+ const reply=(text,confidence)=>({text,words:text.split(' ').map((word,i)=>({word,start:i*.3,end:i*.3+.2,conf:confidence}))})
+ const ordinary='also learn to model at five pm it is urgent'
+ const decode=clock=>p=>p.commandOnly?reply('[unk]',1):
+   p.timeOnly?reply(clock,.9):reply(ordinary,.61)
+ const samples=new Float32Array(31000)
+ const hint=await recognize(samples,decode('[unk] tomorrow at five pm [unk]'),true)
+ assert.deepEqual(hint,{text:'Also learn to model at five pm it is urgent',timeHint:'tomorrow at five pm',uncertain:true})
+ const conflict=await recognize(samples,decode('tomorrow at five pm [unk] friday at five pm'),true)
+ assert.equal(conflict.timeHint,undefined)
 })

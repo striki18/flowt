@@ -17,7 +17,13 @@ const assert=require('node:assert/strict')
   await page.addInitScript(()=>{
     window.CapacitorCustomPlatform={name:'android'}
     window.Capacitor={PluginHeaders:[{name:'DropSpeech',methods:[{name:'decode',rtype:'promise'}]}],
-      nativePromise:async(name,method,packet)=>name==='DropSpeech'?{text:packet.last?window.mockSpeech:''}:{}}
+      nativePromise:async(name,method,packet)=>{
+        if(name!=='DropSpeech')return {}
+        if(!packet.last)return {text:''}
+        if(!window.clockTest)return {text:window.mockSpeech}
+        const text=packet.commandOnly?'[unk]':packet.timeOnly?'[unk] tomorrow at five pm [unk]':window.mockSpeech
+        return {text,words:text.split(' ').map((word,i)=>({word,start:i*.06,end:i*.06+.04,conf:packet.timeOnly?.95:.62}))}
+      }}
   })
   await page.goto(origin+'/studio/notes')
   await page.getByLabel('Capture a memory').waitFor()
@@ -64,6 +70,19 @@ const assert=require('node:assert/strict')
   await page.getByRole('group',{name:'Reminder suggestion'}).getByRole('button',{name:'Dismiss',exact:true}).click()
   assert.equal(await page.getByLabel('Scheduled reminder').count(),1)
   console.log('Unclear reminder supports transcript editing and dismissal')
+  await page.evaluate(()=>{window.mockSpeech='also learn to model at five pm';window.clockTest=true})
+  await press(false)
+  const useTime=page.getByRole('button',{name:'Use tomorrow at five pm for reminder',exact:true})
+  await useTime.waitFor()
+  assert.equal(await page.getByRole('group',{name:'Reminder suggestion'}).count(),0)
+  await useTime.click()
+  const suggestion=page.getByRole('group',{name:'Reminder suggestion'})
+  await suggestion.waitFor()
+  await suggestion.getByRole('button',{name:'Change time'}).click()
+  assert.match(await suggestion.getByLabel('Reminder date and time').inputValue(),/T17:00$/)
+  await suggestion.getByRole('button',{name:'Dismiss'}).click()
+  assert.equal(await page.getByLabel('Scheduled reminder').count(),1)
+  console.log('Recovered time requires an explicit choice and confirmation')
   console.log('Voice task with simulated transcription passed')
   assert.equal(uploads,0)
   console.log('Voice recording with simulated transcript: immediate confirmation and 18:30 schedule passed')

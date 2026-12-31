@@ -36,35 +36,50 @@ export async function recognizeDrop(audio:Blob){
   }
   const result=(value:string)=>({
     text:value,
+    timeHint:undefined as string|undefined,
     uncertain:first.tokens.length>0&&(
       first.tokens.filter(w=>w.conf<.75).length>=Math.max(1,first.tokens.length*.2)||
       first.tokens.some(w=>w.conf<.45)
     ),
   })
-  // For explicit requests with no reliable clock phrase, listen again using
-  // a small time vocabulary. Keep the original words if the match is weak.
-  if(!/^(?:please )?(?:remind me|set a reminder|reminder to)\b/i.test(text)||
-    /\b(?:[ap]\s*m|in the (?:morning|afternoon|evening)|minutes?|hours?|noon|midnight)\b/i.test(text)||
-    !first.tokens.length||samples.length>16000*45)return result(text)
+  const initial=result(text)
+  const explicit=/^(?:(?:please|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder to)\b/i.test(text)
+  const timeWords=/\b(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|[ap]\s*m|minutes?|hours?|noon|midnight)\b/i
+  if(!first.tokens.length||samples.length>16000*45||
+    (!explicit&&!(initial.uncertain&&timeWords.test(text))))return initial
   try{
     const timing=await decode(samples,true)
-    const fix=clockSuffix(first.tokens,timing.tokens)
-    return result(fix?fix[0].toUpperCase()+fix.slice(1):text)
-  }catch{return result(text)}
+    const hint=clockPhrase(timing.tokens)
+    if(!hint||text.toLowerCase().includes(hint.text))return initial
+    const before=first.tokens.filter(w=>(w.start+w.end)/2<hint.start)
+    const after=first.tokens.filter(w=>(w.start+w.end)/2>hint.end)
+    // Keep any words after the time, including qualifiers and instructions.
+    // Only rewrite clear commands whose first pass had no readable time.
+    if(explicit&&before.length>=4&&!timeWords.test(text)){
+      const fixed=[...before.map(w=>w.word),hint.text,...after.map(w=>w.word)].join(' ')
+      return result(fixed[0].toUpperCase()+fixed.slice(1))
+    }
+    return {...initial,timeHint:hint.text}
+  }catch{return initial}
 }
 
-function clockSuffix(original:Word[],timing:Word[]){
-  const day=/^(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/
-  for(let i=0;i<timing.length;i++){
-    const tokens=timing.slice(i)
-    if(!day.test(tokens[0].word))continue
-    const phrase=tokens.map(w=>w.word).join(' ').replace(/\b([ap]) m\b/g,'$1m')
-    if(!/^\w+ (?:at )?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: thirty)? (?:am|pm|in the morning|in the evening|in the afternoon)$/.test(phrase))continue
-    if(tokens[0].conf<.65||tokens.some(w=>w.conf<.45))continue
-    const prefix=original.filter(w=>(w.start+w.end)/2<tokens[0].start)
-    if(prefix.length<4||prefix.some(w=>day.test(w.word)))continue
-    return prefix.map(w=>w.word).join(' ')+' '+phrase
+const clockDay='(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)'
+const clockNumber='(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)'
+const absoluteClock=new RegExp('^'+clockDay+' (?:at )?(?:noon|midnight|'+clockNumber+
+  '(?: (?:ten|fifteen|twenty|thirty|forty|fifty))? (?:am|pm|in the morning|in the evening|in the afternoon))$')
+const relativeClock=/^in (?:one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty) (?:minutes?|hours?)$/
+function clockPhrase(tokens:Word[]){
+  const candidates=new Map<string,{text:string;start:number;end:number}>()
+  for(let start=0;start<tokens.length;start++){
+    for(let end=start+2;end<=Math.min(start+10,tokens.length);end++){
+      const span=tokens.slice(start,end)
+      if(span[0].conf<.65||span.some(w=>w.conf<.55))continue
+      const text=span.map(w=>w.word).join(' ').replace(/\b([ap]) m\b/g,'$1m')
+      if(!absoluteClock.test(text)&&!relativeClock.test(text))continue
+      candidates.set(text,{text,start:span[0].start,end:span[span.length-1].end})
+    }
   }
+  return candidates.size===1?candidates.values().next().value:undefined
 }
 
 // Both Drop and Flow share a single native recognizer. Serialize whole clips.

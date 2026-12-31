@@ -218,6 +218,7 @@ export function NotesPage() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null);
+  const [draftTime, setDraftTime] = useState<string>()
   const [draftAudio, setDraftAudio] = useState<string>()
   useEffect(()=>()=>{if(draftAudio)URL.revokeObjectURL(draftAudio)},[draftAudio])
   const [status, setStatus] = useState("");
@@ -513,13 +514,14 @@ export function NotesPage() {
         setStatus("Recording expired or already processed.");
         return;
       }
-      const {text,uncertain} = await recognizeDrop(pending.audio);
+      const {text,uncertain,timeHint} = await recognizeDrop(pending.audio);
       if (!text) throw new Error("No words were detected.");
       const item = { ...makeMemory("note", text), id: pending.id, createdAt: pending.createdAt };
       setVoiceDraft(item);
+      setDraftTime(timeHint)
       setStatus("");
       const missingTime=captureKind(text)==="reminder"&&reminderTime(text,new Date(item.createdAt))===undefined
-      if(uncertain||missingTime){
+      if(uncertain||missingTime||timeHint){
         setDraftAudio(URL.createObjectURL(pending.audio))
         sent()
         return
@@ -534,18 +536,21 @@ export function NotesPage() {
       setTranscribing(false);
     }
   }
-  function saveVoiceDraft(item: MemoryItem) {
+  function saveVoiceDraft(item: MemoryItem, recoveredTime?:string) {
     return runAction(async () => {
-      if(captureKind(item.body)==="task")requestTaskAlerts()
-      showSavedItem(await insertTranscript(connection(), captureKind(item.body)==="task"?{...item,task:"open"}:item));
+      const kind=captureKind(item.body)
+      if(!recoveredTime&&kind==="task")requestTaskAlerts()
+      showSavedItem(await insertTranscript(connection(), !recoveredTime&&kind==="task"?{...item,task:"open"}:item));
       await markTranscribed(item.id);
       await refreshAudio();
       setVoiceDraft(null);
       setDraftAudio(undefined);
+      setDraftTime(undefined)
       const recorded = new Date(item.createdAt)
-      const due = reminderTime(item.body, recorded)
-      const when = captureKind(item.body) !== "reminder" ? undefined
-        : due && due > Date.now() ? suggestedTime(item.body, recorded) : ""
+      const clock = recoveredTime ?? item.body
+      const due = reminderTime(clock, recorded)
+      const when = !recoveredTime && kind !== "reminder" ? undefined
+        : due && due > Date.now() ? localDate(due) : ""
       propose(when===undefined?null:{id:item.id,when})
       sent();
       setStatus(when===undefined?"Voice note saved.":"Confirm reminder time");
@@ -1456,10 +1461,14 @@ export function NotesPage() {
                 />
               </label>
               {draftAudio&&<audio className="w-full" controls preload="none" src={draftAudio}/>}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button className={quiet} disabled={disabled||!voiceDraft.body.trim()}
                   onClick={()=>void saveVoiceDraft({...voiceDraft,body:voiceDraft.body.trim()})}>Continue</button>
-                <button className={quiet} onClick={()=>{setVoiceDraft(null);setDraftAudio(undefined);setStatus("Recording saved.")}}>Close</button>
+                {draftTime&&<button className={quiet} disabled={disabled||!voiceDraft.body.trim()}
+                  onClick={()=>void saveVoiceDraft({...voiceDraft,body:voiceDraft.body.trim()},draftTime)}>
+                  Use {draftTime} for reminder
+                </button>}
+                <button className={quiet} onClick={()=>{setVoiceDraft(null);setDraftAudio(undefined);setDraftTime(undefined);setStatus("Recording saved.")}}>Close</button>
               </div>
             </div>
           )}
