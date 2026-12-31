@@ -143,7 +143,12 @@ test('local reminder dates, calendar escaping and backup recovery',async()=>{
  assert.equal(reminderSuggestion('Remind me to call John tomorrow at 5 pm',now),'2026-12-29T17:00')
  assert.equal(reminderSuggestion('Call John tomorrow 17:30',now),'2026-12-29T17:30')
  assert.equal(reminderSuggestion('Pay electricity bill on Friday',now),'2027-01-01T09:00')
- assert.equal(reminderSuggestion('Remind me to call',now),'')
+ assert.equal(reminderSuggestion('Remind me to call',now),'2026-12-28T17:00')
+ assert.equal(reminderSuggestion('Please remind me in fifteen minutes.',now),'2026-12-28T16:15')
+ assert.equal(reminderSuggestion('Remind me at five thirty p.m. tomorrow.',now),'2026-12-29T17:30')
+ assert.equal(reminderSuggestion('Remind me to call at noon',now),'2026-12-29T12:00')
+ assert.equal(reminderSuggestion('Call John 6pm',now),'2026-12-28T18:00')
+ assert.equal(reminderSuggestion('Remind me to pay on January 3 at nine in the morning.',now),'2027-01-03T09:00')
  for(const text of ['I met John yesterday','I will see John tomorrow','https://example.org/tomorrow','Review of yesterday’s work'])assert.equal(reminderSuggestion(text,now),undefined)
  const item={...makeMemory('note','testing'),remindAt:+now}
  assert.equal(parseImport(exportNexus({items:[item],edges:[]})).items[0].remindAt,+now)

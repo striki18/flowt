@@ -1,0 +1,30 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'})
+  page.setDefaultTimeout(9000)
+  const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5398'
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await page.route('**/*',r=>{
+   if(r.request().url().startsWith(origin+'/'))return r.continue()
+   if(r.request().url().endsWith('/flowt-api')&&r.request().postDataBuffer()?.includes('transcribeNote'))
+    return r.fulfill({json:{text:'Remind me tomorrow at six thirty p.m. to pick up my book.'}})
+   return r.abort()
+  })
+  await page.goto(origin+'/studio/notes')
+  await page.evaluate(()=>localStorage.setItem('flowt.gemini-key.v1','fixture'))
+  await click('Speak')
+  await page.waitForTimeout(850)
+  await click('Stop recording')
+  await page.getByRole('group',{name:'Reminder suggestion'}).waitFor()
+  assert.equal(await page.getByLabel('Reminder date and time').count(),0)
+  await click('Confirm')
+  await page.getByLabel('Scheduled reminder').waitFor()
+  await click('Reminders')
+  await click('Scheduled reminder')
+  assert.match(await page.getByLabel('Reminder date and time').inputValue(),/T18:30$/)
+  console.log('Voice recording with simulated transcript: immediate confirmation and 18:30 schedule passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

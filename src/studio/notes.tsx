@@ -7,7 +7,7 @@ import { MemoryMap } from "./memory-map";
 import { Study } from "./study";
 import { extractReading } from "./reading";
 import { DriveBackup } from "./nexus-drive";
-import { calendarFile, reminderSuggestion, reminderTime } from "./nexus-reminders";
+import { calendarFile, reminderSuggestion, suggestedTime } from "./nexus-reminders";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
 import { cloud, getGeminiKey } from "./services";
@@ -111,7 +111,7 @@ export function NotesPage() {
     }
   }
   const [clock, setClock] = useState(Date.now);
-  const [when, setWhen] = useState("");
+
   const [alerts, setAlerts] = useState(() => {
     try {
       return localStorage.getItem("nexus.notify") === "on";
@@ -180,7 +180,7 @@ export function NotesPage() {
       }));
       if (saved) showSavedItem(saved);
       propose(null)
-      setWhen("");
+
       setClock(Date.now());
     });
   }
@@ -522,6 +522,8 @@ export function NotesPage() {
       await markTranscribed(item.id);
       await refreshAudio();
       setVoiceDraft(null);
+      const when=reminderSuggestion(item.body)
+      propose(when===undefined?null:{id:item.id,when})
       sent();
       setStatus("Voice note saved.");
     });
@@ -883,7 +885,7 @@ export function NotesPage() {
             try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
             catch{setError("Unable to copy this message.")}
           }}>Copy</button>
-          <button className={quiet} onClick={()=>propose({id:menu.id,when:menu.remindAt?localDate(menu.remindAt):''})}>{menu.remindAt?'Edit reminder':'Set reminder'}</button>
+          <button className={quiet} onClick={()=>propose({id:menu.id,when:menu.remindAt?localDate(menu.remindAt):suggestedTime(menu.body)})}>{menu.remindAt?'Edit reminder':'Set reminder'}</button>
           <button className={quiet+' text-red-600'} onClick={()=>removeItem(menu)}>Delete</button>
           <button className={quiet}>Cancel</button>
         </div>}
@@ -1263,28 +1265,15 @@ export function NotesPage() {
                       : "Add reminder"}
                   </summary>
                   <div className="mt-3 space-y-2">
-                    <input
-                      aria-label="Reminder time"
-                      value={when}
-                      onChange={(e) => setWhen(e.target.value)}
-                      placeholder="Tomorrow morning or next Friday at 3 pm"
-                      className="w-full rounded-xl border border-border bg-background p-3"
+                    <Suggestion
+                      key={active.id+":"+active.remindAt}
+                      initial={active.remindAt?localDate(active.remindAt):suggestedTime(active.body)}
+                      existing={!!active.remindAt}
+                      disabled={disabled}
+                      save={at=>schedule(active,at)}
+                      dismiss={()=>setSelected(null)}
                     />
-                    {when && (
-                      <p className="text-xs text-muted">
-                        {reminderTime(when)
-                          ? new Date(reminderTime(when)!).toLocaleString()
-                          : "Try “in three days” or “tomorrow at 9 am”."}
-                      </p>
-                    )}
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        className={action}
-                        disabled={disabled || !reminderTime(when)}
-                        onClick={() => schedule(active, reminderTime(when))}
-                      >
-                        Set reminder
-                      </button>
                       {active.remindAt && (
                         <>
                           <button
@@ -1297,13 +1286,6 @@ export function NotesPage() {
                             }
                           >
                             Add to calendar
-                          </button>
-                          <button
-                            className={quiet}
-                            disabled={disabled}
-                            onClick={() => schedule(active)}
-                          >
-                            Remove reminder
                           </button>
                         </>
                       )}
