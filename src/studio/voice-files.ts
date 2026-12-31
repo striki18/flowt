@@ -14,7 +14,7 @@ export const runtime = "/kokoro-v1/ort-wasm-simd-threaded.jsep.";
 export const engineCache = "flowt-kokoro-v1";
 export const dataUrl = (id: Narrator) => root + "voices/" + id + ".bin";
 export const isNarrator = (v: string): v is Narrator => ids.some((id) => id === v);
-const weights = root + "onnx/model_quantized.onnx";
+export const weights = root + "onnx/model_quantized.onnx";
 const baseFiles = [
   root + "config.json",
   root + "tokenizer.json",

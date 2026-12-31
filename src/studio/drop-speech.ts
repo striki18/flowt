@@ -7,6 +7,10 @@ const speech=registerPlugin<{decode(segment:Segment):Promise<{text:string;words?
 // A saved clip and a fresh recording use the same offline path. Never send
 // audio to a server if the decoder fails or the language is unsupported.
 export async function transcribeDrop(audio:Blob){
+  return (await recognizeDrop(audio)).text
+}
+
+export async function recognizeDrop(audio:Blob){
   if(Capacitor.getPlatform()!=='android')throw Error('Open Drop on Android to transcribe this recording.')
   const decoder=new OfflineAudioContext(1,1,16000)
   const buffer=await decoder.decodeAudioData(await audio.arrayBuffer())
@@ -30,16 +34,23 @@ export async function transcribeDrop(audio:Blob){
       }
     }catch{/* Keep the unconstrained transcript. */}
   }
+  const result=(value:string)=>({
+    text:value,
+    uncertain:first.tokens.length>0&&(
+      first.tokens.filter(w=>w.conf<.75).length>=Math.max(1,first.tokens.length*.2)||
+      first.tokens.some(w=>w.conf<.45)
+    ),
+  })
   // For explicit requests with no reliable clock phrase, listen again using
   // a small time vocabulary. Keep the original words if the match is weak.
   if(!/^(?:please )?(?:remind me|set a reminder|reminder to)\b/i.test(text)||
     /\b(?:[ap]\s*m|in the (?:morning|afternoon|evening)|minutes?|hours?|noon|midnight)\b/i.test(text)||
-    !first.tokens.length||samples.length>16000*45)return text
+    !first.tokens.length||samples.length>16000*45)return result(text)
   try{
     const timing=await decode(samples,true)
     const fix=clockSuffix(first.tokens,timing.tokens)
-    return fix?fix[0].toUpperCase()+fix.slice(1):text
-  }catch{return text}
+    return result(fix?fix[0].toUpperCase()+fix.slice(1):text)
+  }catch{return result(text)}
 }
 
 function clockSuffix(original:Word[],timing:Word[]){

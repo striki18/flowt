@@ -1,6 +1,6 @@
 import {androidRead,androidVoices,speakAndroid} from "./android-read"
 import {catalog,downloaded,isNarrator,type Narrator} from "./voice-files"
-import {speakLocal} from "./local-speech"
+import {speakLocal,warmVoice} from "./local-speech"
 import {BookRecall} from "./book-recall"
 import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
@@ -196,7 +196,7 @@ export function Reader() {
   const localStop=useRef<(()=>void)|undefined>(undefined)
   const tuning=useRef<HTMLDialogElement>(null)
   useEffect(()=>{void downloaded().then(refreshVoices).catch(()=>{})},[])
-  const [voices,setVoices]=useState(installedVoices)
+  const [voices,setVoices]=useState(()=>androidRead?[]:installedVoices())
   useEffect(()=>{
     if(androidRead){
       const refresh=()=>void androidVoices().then(setVoices).catch(()=>setVoices([]))
@@ -252,6 +252,7 @@ export function Reader() {
     voices.find(v=>v.lang.split("-")[0]===navigator.language.split("-")[0]) ?? voices[0]
   const selectedVoice=voices.find(v=>voiceId(v)===prefs.voice) ?? deviceVoice
   const localVoice=savedVoices.find(id=>id===prefs.voice)
+  useEffect(()=>{if(androidRead&&mode===2&&localVoice)warmVoice()},[mode,localVoice])
   const player=full && mode===2;
   const showText=player || inlineText;
   const page = book?.page ?? 0,
@@ -265,7 +266,7 @@ export function Reader() {
     if (!speaking || paused) return;
     run.current++;
     localStop.current?.();
-    window.speechSynthesis?.cancel();
+    if(!androidRead)window.speechSynthesis?.cancel();
     prepare(false)
     pause(true);
   }
@@ -275,7 +276,7 @@ export function Reader() {
     clearInterval(deviceTick.current);
     run.current++;
     localStop.current?.();
-    if (window.speechSynthesis) {
+    if (!androidRead && window.speechSynthesis) {
       speechSynthesis.cancel();
       speechSynthesis.resume();
     }
@@ -306,7 +307,7 @@ export function Reader() {
       localStop.current?.();
       controller.current?.abort();
       clearInterval(deviceTick.current);
-      window.speechSynthesis?.cancel();
+      if(!androidRead)window.speechSynthesis?.cancel();
       recognition.current?.abort();
       clearTimeout(timer.current);
       if (rec.current) {
@@ -611,7 +612,7 @@ export function Reader() {
     const token=++run.current
     clearInterval(deviceTick.current)
     localStop.current?.()
-    window.speechSynthesis?.cancel()
+    if(!androidRead)window.speechSynthesis?.cancel()
     const [i,offset]=position(2)
     speak(i,token,offset,{...prefs,...change})
   }
@@ -1200,7 +1201,7 @@ export function Reader() {
                     } else {
                       if (!paused) pauseNarration();
                       else {
-                        window.speechSynthesis?.cancel();
+                        if(!androidRead)window.speechSynthesis?.cancel();
                         speak(page, ++run.current, Math.max(0, cursor));
                         pause(false);
                       }

@@ -11,7 +11,7 @@ import { DriveBackup } from "./nexus-drive";
 import { calendarFile, captureKind, reminderSuggestion, reminderTime, suggestedTime } from "./nexus-reminders";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
-import { transcribeDrop } from "./drop-speech";
+import { recognizeDrop } from "./drop-speech";
 import { Icon } from "./layout";
 import { descriptiveQuery, conceptLinks, duplicateOf, indexMemories } from "./nexus-search";
 import { canPreview, fetchPageSnapshot } from "./nexus-link-extraction";
@@ -218,12 +218,22 @@ export function NotesPage() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null);
+  const [draftAudio, setDraftAudio] = useState<string>()
+  useEffect(()=>()=>{if(draftAudio)URL.revokeObjectURL(draftAudio)},[draftAudio])
   const [status, setStatus] = useState("");
   const [pageStatus, setPageStatus] = useState<{ id: string; text: string; pending: boolean }>();
   const pageRequest = useRef<AbortController | null>(null);
   const [edgeTarget, setEdgeTarget] = useState("");
   const db = useRef<IDBDatabase | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
+  const gesture = useRef<{pointer:number;x:number;at:number;cancel:boolean}|null>(null)
+  const micPending = useRef(false)
+  const discardClip = useRef(false)
+  function finishVoice(cancel=false){
+    discardClip.current=cancel
+    if(rec.current?.state==="recording")rec.current.stop()
+    else if(micPending.current)discardClip.current=true
+  }
   const stream = useRef<MediaStream | null>(null);
   const [audioRows, setAudioRows] = useState<PendingVoice[]>([]);
   async function refreshAudio() {
@@ -353,6 +363,8 @@ export function NotesPage() {
       pageRequest.current?.abort();
       opened?.close();
       db.current = null;
+      gesture.current=null
+      if(micPending.current)discardClip.current=true
       if (rec.current?.state === "recording") {
         rec.current.stop();
       }
@@ -501,11 +513,17 @@ export function NotesPage() {
         setStatus("Recording expired or already processed.");
         return;
       }
-      const text = await transcribeDrop(pending.audio);
+      const {text,uncertain} = await recognizeDrop(pending.audio);
       if (!text) throw new Error("No words were detected.");
       const item = { ...makeMemory("note", text), id: pending.id, createdAt: pending.createdAt };
       setVoiceDraft(item);
       setStatus("");
+      const missingTime=captureKind(text)==="reminder"&&reminderTime(text,new Date(item.createdAt))===undefined
+      if(uncertain||missingTime){
+        setDraftAudio(URL.createObjectURL(pending.audio))
+        sent()
+        return
+      }
       await saveVoiceDraft(item);
     } catch (e) {
       setStatus(
@@ -523,6 +541,7 @@ export function NotesPage() {
       await markTranscribed(item.id);
       await refreshAudio();
       setVoiceDraft(null);
+      setDraftAudio(undefined);
       const recorded = new Date(item.createdAt)
       const due = reminderTime(item.body, recorded)
       const when = captureKind(item.body) !== "reminder" ? undefined
@@ -533,11 +552,18 @@ export function NotesPage() {
     });
   }
   async function startRecording() {
-    if (recording || transcribing || rec.current) return;
+    if (recording || transcribing || rec.current || micPending.current) return;
+    micPending.current=true
+    discardClip.current=false
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined")
         throw new Error("Microphone is unavailable in this browser.");
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if(discardClip.current||!db.current){
+        mic.getTracks().forEach(t=>t.stop())
+        setStatus("Recording cancelled.")
+        return
+      }
       stream.current = mic;
       const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((m) =>
         MediaRecorder.isTypeSupported(m),
@@ -552,6 +578,7 @@ export function NotesPage() {
         rec.current = null;
         stream.current = null;
         setRecording(false);
+        if(discardClip.current){setStatus("Recording cancelled.");return}
         const audio = new Blob(parts, { type: recorder.mimeType });
         if (!audio.size) return;
         const pending = { id: crypto.randomUUID(), audio, createdAt: Date.now() };
@@ -576,11 +603,11 @@ export function NotesPage() {
       rec.current = recorder;
       stream.current = mic;
       setRecording(true);
-      setStatus("Listening…");
+      setStatus(gesture.current?"Release to send · Slide left to cancel":"Listening…");
     } catch (e) {
       stream.current?.getTracks().forEach((t) => t.stop());
       setStatus(e instanceof Error ? e.message : "Unable to record.");
-    }
+    } finally {micPending.current=false}
   }
   function removeItem(item: MemoryItem) {
     if (!window.confirm("Delete this memory and its connections?")) return;
@@ -1420,19 +1447,20 @@ export function NotesPage() {
         <div className="library-dock">
           {voiceDraft && !busy && (
             <div>
-              <textarea
-                readOnly
-                aria-label="Unsaved voice transcript"
-                className="w-full rounded-xl border border-border p-2"
-                value={voiceDraft.body}
-              />
-              <button
-                className={quiet}
-                disabled={disabled}
-                onClick={() => void saveVoiceDraft(voiceDraft)}
-              >
-                Retry saving voice note
-              </button>
+              <label className="block text-sm font-medium">Check transcript
+                <textarea
+                  aria-label="Unsaved voice transcript"
+                  className="w-full rounded-xl border border-border p-2"
+                  value={voiceDraft.body}
+                  onChange={e=>setVoiceDraft({...voiceDraft,body:e.target.value})}
+                />
+              </label>
+              {draftAudio&&<audio className="w-full" controls preload="none" src={draftAudio}/>}
+              <div className="flex gap-3">
+                <button className={quiet} disabled={disabled||!voiceDraft.body.trim()}
+                  onClick={()=>void saveVoiceDraft({...voiceDraft,body:voiceDraft.body.trim()})}>Continue</button>
+                <button className={quiet} onClick={()=>{setVoiceDraft(null);setDraftAudio(undefined);setStatus("Recording saved.")}}>Close</button>
+              </div>
             </div>
           )}
           {attachment && (
@@ -1503,7 +1531,38 @@ export function NotesPage() {
             <button
               type="button"
               aria-label={recording ? "Stop recording" : transcribing ? "Transcribing…" : "Speak"}
-              onClick={recording ? () => rec.current?.stop() : () => void startRecording()}
+              style={onPhone?{touchAction:"none",userSelect:"none"}:undefined}
+              onContextMenu={e=>{if(onPhone)e.preventDefault()}}
+              onPointerDown={e=>{
+                if(!onPhone||e.pointerType!=="touch"||!e.isPrimary||gesture.current)return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                if(recording||micPending.current){finishVoice();return}
+                gesture.current={pointer:e.pointerId,x:e.clientX,at:performance.now(),cancel:false}
+                void startRecording()
+              }}
+              onPointerMove={e=>{
+                const g=gesture.current
+                if(!g||g.pointer!==e.pointerId)return
+                const cancel=e.clientX<g.x-58
+                if(cancel!==g.cancel){g.cancel=cancel;setStatus(cancel?"Release to cancel":"Release to send · Slide left to cancel")}
+              }}
+              onPointerUp={e=>{
+                const g=gesture.current
+                if(!g||g.pointer!==e.pointerId)return
+                gesture.current=null
+                if(g.cancel||e.clientX<g.x-58)finishVoice(true)
+                else if(performance.now()-g.at>=300)finishVoice()
+                else if(recording)setStatus("Listening…")
+              }}
+              onLostPointerCapture={e=>{
+                if(gesture.current?.pointer===e.pointerId){gesture.current=null;finishVoice(true)}
+              }}
+              onClick={e=>{
+                if(onPhone&&((e.nativeEvent as PointerEvent).pointerType==="touch"||
+                  (e.nativeEvent as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents))return
+                if(recording)finishVoice()
+                else void startRecording()
+              }}
               disabled={(!recording && disabled) || transcribing || !!voiceDraft}
             >
               {recording ? <span className="text-red-300">■</span> : <Icon name="mic" />}

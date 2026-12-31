@@ -1,7 +1,7 @@
 package com.flowt.studio;
 
-import android.os.Handler;
-import android.os.Looper;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -11,7 +11,12 @@ import java.util.*;
 
 @CapacitorPlugin(name="ReadSpeech")
 public class ReadSpeech extends Plugin {
-    private final Handler main = new Handler(Looper.getMainLooper());
+    // Voice enumeration makes Binder calls. Never block WebView rendering.
+    private final ExecutorService speech = Executors.newSingleThreadExecutor();
+    private void dispatch(Runnable task) {
+        try { speech.execute(task); }
+        catch (java.util.concurrent.RejectedExecutionException ignored) { /* destroyed */ }
+    }
     private final Map<String, Voice> available = new TreeMap<>();
     private final List<PluginCall> waiting = new ArrayList<>();
     private TextToSpeech engine;
@@ -19,11 +24,11 @@ public class ReadSpeech extends Plugin {
     private String session;
 
     @PluginMethod public void voices(PluginCall call) {
-        main.post(() -> {
+        dispatch(() -> {
             if (ready) { list(call); return; }
             waiting.add(call);
             if (engine != null) return;
-            engine = new TextToSpeech(getContext(), status -> main.post(() -> {
+            engine = new TextToSpeech(getContext(), status -> dispatch(() -> {
                 if (engine == null) return;
                 ready = status == TextToSpeech.SUCCESS;
                 if (ready) engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -50,13 +55,14 @@ public class ReadSpeech extends Plugin {
                 available.put(v.getName(), v);
         }
         JSArray out = new JSArray();
+        Voice defaultVoice = engine.getDefaultVoice();
         for (Voice v : available.values()) {
             JSObject item = new JSObject();
             item.put("voiceURI", v.getName());
             item.put("name", v.getName().replace("-local", ""));
             item.put("lang", v.getLocale().toLanguageTag());
             item.put("localService", true);
-            item.put("default", v.equals(engine.getDefaultVoice()));
+            item.put("default", v.equals(defaultVoice));
             out.put(item);
         }
         call.resolve(new JSObject().put("voices", out));
@@ -71,7 +77,7 @@ public class ReadSpeech extends Plugin {
     }
 
     @PluginMethod public void enqueue(PluginCall c) {
-        main.post(() -> {
+        dispatch(() -> {
             String key = c.getString("session");
             if (!ready || key == null) { c.reject("Voice unavailable"); return; }
             if (c.getBoolean("first", false)) {
@@ -93,7 +99,7 @@ public class ReadSpeech extends Plugin {
     }
 
     @PluginMethod public void stop(PluginCall c) {
-        main.post(() -> {
+        dispatch(() -> {
             if (session != null && session.equals(c.getString("session"))) {
                 session = null;
                 engine.stop();
@@ -103,10 +109,11 @@ public class ReadSpeech extends Plugin {
     }
 
     @Override protected void handleOnDestroy() {
-        main.post(() -> {
+        dispatch(() -> {
             if (engine != null) { engine.stop(); engine.shutdown(); engine = null; }
             ready = false;
             waiting.clear();
+            speech.shutdown();
         });
     }
 }

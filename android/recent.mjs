@@ -35,3 +35,32 @@ export function trends(rows){
     return [{name,delta,direction:delta>.3?'Up':delta<-.3?'Down':'Steady'}]
   })
 }
+
+// Never average different exercises or levels into a change score.
+export function progress(rows,verify,comparable){
+  const seen=new Set()
+  const valid=rows.filter(r=>{
+    if(!r.id||seen.has(r.id)||!Number.isFinite(r.finishedAt)||r.finishedAt>Date.now()||
+       !Number.isFinite(r.score.overall)||!verify(r))return false
+    seen.add(r.id)
+    return true
+  }).sort((a,b)=>b.finishedAt-a.finishedAt)
+  const current=valid[0]
+  const series=current?[current,...valid.slice(1).filter(r=>r.finishedAt<current.finishedAt&&comparable(current,r))]:[]
+  return {valid,series,current,prior:series[1]}
+}
+
+export function recurring(rows){
+  const counts=new Map()
+  for(const row of rows.slice(0,5)){
+    const skills=new Map(row.score.skills.map(s=>[s.name,s.value]))
+    for(const [name,value] of skills){
+      if(!Number.isFinite(value))continue
+      const item=counts.get(name)||{name,total:0,low:0}
+      item.total++
+      if(value<7)item.low++
+      counts.set(name,item)
+    }
+  }
+  return [...counts.values()].filter(v=>v.low>=2).sort((a,b)=>b.low-a.low)
+}

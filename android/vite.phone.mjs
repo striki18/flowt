@@ -28,40 +28,51 @@ export default defineConfig(async env=>{
     swap('· {id[1] === "f" ? "Female" : "Male"}','· {id[1] === "f" ? "Female" : "Male"}{ready.includes(id)?" · Downloaded":""}')
    }
    if(file==='pages.tsx'){
-    swap('export function TrackPage() {',`export function TrackPage() {
+    code="import {learnable as verifiedAttempt} from './comparison'\n"+code
+    swap('export function TrackPage() {',`function historyLabel(item,sessions){
+      if(checking(item))return 'Checking…'
+      if(!verifiedAttempt(item))return 'Unverified'
+      const previous=previousComparable(sessions.filter(verifiedAttempt),item)
+      const score=item.score.overall.toFixed(1)+' / 10'
+      if(!previous)return score
+      const diff=Math.round((item.score.overall-previous.score.overall)*10)/10
+      return score+' · '+(diff>0?'+':'')+diff.toFixed(1)
+    }
+    export function TrackPage() {
       useChecks()`)
-    swap("item.score.overall.toFixed(1) + ' / 10'", "checking(item)?'Checking…':trusted(item)?item.score.overall.toFixed(1) + ' / 10':'Unverified'")
-    swap('!track || validScoredAttempt(item)', '!track || trusted(item) && validScoredAttempt(item)')
-    swap('item.config.track === track && !item.config.benchmark','trusted(item) && item.config.track === track && !item.config.benchmark')
-    swap('<SpeechPatterns sessions={sessions}/>','<SpeechPatterns sessions={sessions.filter(trusted)}/>')
+    swap("item.score.overall.toFixed(1) + ' / 10'", "historyLabel(item,sessions)")
+    swap('<VocabularyPractice sessions={sessions}/>','<VocabularyPractice sessions={sessions.filter(verifiedAttempt)}/>')
+    swap('const flowSessions=sessions.filter(s=>s.config.track', 'const flowSessions=sessions.filter(s=>verifiedAttempt(s)&&s.config.track')
+    swap('const training=sessions.find(s=>s.finishedAt', 'const training=sessions.find(s=>verifiedAttempt(s)&&s.finishedAt')
+    swap('!track || validScoredAttempt(item)', '!track || verifiedAttempt(item) && validScoredAttempt(item)')
+    swap('item.config.track === track && !item.config.benchmark','verifiedAttempt(item) && item.config.track === track && !item.config.benchmark')
+    swap('<SpeechPatterns sessions={sessions}/>','<SpeechPatterns sessions={sessions.filter(verifiedAttempt)}/>')
    }
    if(file==='growth.tsx'){
-    swap("['Speaking progress','Skill profile','Activity','Speech habits','Retention']", "['Weekly benchmark','Benchmark skills','Activity','Speech habits','Retention','Latest skills']")
-    swap("const score=(r?:Result)=>r?.score", "const score=(r?:Result)=>r&&!trusted(r)?'Unverified':r?.score")
-    swap('const {latest,first,series,prior,label}=benchmarkState(sessions)',`const {latest,first,series,prior}=benchmarkState(sessions.filter(trusted))
- const {label}=benchmarkState(sessions)
- const recent=spoken.slice().sort((a,b)=>b.finishedAt-a.finishedAt)
- const habits=recent.filter(r=>trusted(r)&&r.score.analytics?.fillers>0&&fillers(r)!=null).reverse()
-`)
-    swap('<section className="growth-slide"', '<Recent spoken={spoken} dateKey={dateKey}/><section className="growth-slide"')
-    code="import {Recent,SkillSnapshot} from '../../android/recent.jsx'\n"+code
-    swap('const [i,show]=useState(0)', 'const [i,show]=useState(5)')
-    swap('show((i+(dx>0?1:4))%5)','show((i+(dx>0?1:5))%6)')
-    swap('show((i+4)%5)','show((i+5)%6)')
-    swap('show((i+1)%5)','show((i+1)%6)')
-    swap('{i===2?<Calendar','{i===5?<SkillSnapshot recent={recent}/>:i===2?<Calendar')
-    swap("'trends','retention'][i]", "'trends','retention','history'][i]")
+    const start=code.indexOf(' const empty=',code.indexOf('export function Growth('))
+    const end=code.indexOf('<nav className="settings-group" aria-label="Track details"',start)
+    if(start<0||end<0)throw Error('Track layout changed')
+    code=code.slice(0,start)+` return <div className="growth">
+      <TrackInsights spoken={spoken} dateKey={dateKey} sessions={sessions} Plot={Plot} Retained={Retained} read={phoneRead}/>
+    `+code.slice(end)
+    code="import {TrackInsights} from '../../android/recent.jsx'\nimport {read as phoneRead} from '../../android/phone-evidence.jsx'\n"+code
+    swap("['calendar','history','Session history','']", "['calendar','history','Session history',''],['trend','activity','Activity',''],['trend','skills','Skill breakdown',''],['trend','trends','Performance trends','']")
     swap('Complete reviews to see retention.', 'Retention needs verified practice and a later review.')
-    swap('!latest?empty:i===0?',`i===3?(habits.length?<><small>Confirmed fillers per speaking minute</small><Plot bars series={habits}/></>:<p>No verified filler counts yet.</p>):!latest?(benchmarkState(sessions).latest?<p>Baseline saved. No verified benchmark for comparison yet.</p>:empty):i===0?`)
-    swap(`i===1?<Radar first={first} last={latest}/>:<><small>Detected fillers per speaking minute</small><Plot bars series={series}/><small>Speaking pace · {latest.score.analytics?.wordsPerMinute??'—'} words/min</small></>`, '<Radar first={first} last={latest}/>')
-    swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(trusted))')
+    swap("const score=(r?:Result)=>r?.score", "const score=(r?:Result)=>r&&!verifiedAttempt(r)?'Unverified':r?.score")
+    code="import {learnable as verifiedAttempt} from './comparison'\n"+code
+    swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(verifiedAttempt))')
    }
    if(file==='practice.tsx'){
-    swap('  const change = sameCoverage',`  useChecks()
+    swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat }')
+    swap('  const sameCoverage = previous && comparableScores(previous,result)',`  useChecks()
+  const allRows=useStudio().workspace.sessions
+  const previous=previousComparable(allRows.filter(learnable),result)??(providedPrevious&&learnable(providedPrevious)?providedPrevious:undefined)
+  const sameCoverage=previous&&learnable(result)&&comparableScores(previous,result)`)
+    swap('  const change = sameCoverage',`
   const change = trusted(result) && previous && trusted(previous) && sameCoverage`)
     swap('{previous&&sameCoverage&&','{previous&&trusted(previous)&&trusted(result)&&sameCoverage&&')
     swap('previous?.score.goals?.length&&sameCoverage?', 'previous?.score.goals?.length&&sameCoverage&&trusted(result)&&trusted(previous)?')
-    swap('    {score.breakdown&&<div', '      <SkillChange row={result} previous={previous} comparable={sameCoverage}/>{score.breakdown&&<div')
+    swap('    {score.breakdown&&<div', '      <SkillChange row={result} previous={previous} comparable={sameCoverage} verified={learnable(result)}/>{score.breakdown&&<div')
     swap('<ScoreGauge score={score.overall}/>','{trusted(result)?<ScoreGauge score={score.overall}/>:<small>{checking(result)?"Checking…":"Estimate · "+score.overall.toFixed(1)+" / 10"}</small>}')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
     swap('    {score.analytics&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>

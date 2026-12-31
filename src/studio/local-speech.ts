@@ -1,4 +1,27 @@
-import { downloaded, type Narrator } from "./voice-files";
+import {Capacitor,registerPlugin} from "@capacitor/core";
+const useNative=Capacitor.getPlatform()==="android";
+const bookVoice=registerPlugin<{
+  ready():Promise<{ready:boolean}>;
+  stage(chunk:{offset:number;data:string}):Promise<void>;
+  render(args:{ids:number[];style:number[];speed:number}):Promise<{pcm:string}>;
+}>("BookVoice");
+let staged:Promise<void>|undefined;
+function prepareNative(){
+  return staged??=(async()=>{
+    if((await bookVoice.ready()).ready)return;
+    const model=await (await caches.open(engineCache)).match(weights);
+    if(!model)throw Error("Download a voice in Settings first.");
+    const blob=await model.blob();
+    for(let offset=0;offset<blob.size;offset+=1048576){
+      const bytes=new Uint8Array(await blob.slice(offset,offset+1048576).arrayBuffer());
+      let data="";
+      for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      await bookVoice.stage({offset,data:btoa(data)});
+    }
+    if(!(await bookVoice.ready()).ready)throw Error("Voice setup incomplete.");
+  })().finally(()=>{staged=undefined});
+}
+import { downloaded, weights, engineCache, type Narrator } from "./voice-files";
 import { sentenceAt } from "./listen";
 
 let worker: Worker | undefined;
@@ -10,16 +33,30 @@ function release() {
   worker?.terminate();
   worker = undefined;
 }
+// Android Listen can prepare the downloaded model while the user chooses a passage.
+function getWorker(){
+  return worker??=new Worker(new URL("./voice-worker.ts",import.meta.url),{type:"module"})
+}
+export function warmVoice(){
+  if(worker)return
+  try{
+    const w=getWorker()
+    w.onerror=()=>{if(worker===w)release()}
+    if(useNative)void prepareNative().catch(()=>{})
+    w.postMessage({warm:true,native:useNative})
+    idle=window.setTimeout(release,60000)
+  }catch{release()}
+}
 function render(text: string, voice: Narrator, speed: number, signal: AbortSignal) {
-  const result = queue.then(() => {
+  const result = queue.then(async () => {
     signal.throwIfAborted();
     const key = JSON.stringify([voice, speed, text]);
     const hit = recent.get(key);
     if (hit) return hit;
     clearTimeout(idle);
-    const engine = (worker ??= new Worker(new URL("./voice-worker.ts", import.meta.url), {
-      type: "module",
-    }));
+    if(useNative)await prepareNative();
+    signal.throwIfAborted();
+    const engine = getWorker();
     return new Promise<Clip>((resolve, reject) => {
       const cancel = () => fail("Stopped")
       const fail = (message: string) => {
@@ -30,7 +67,18 @@ function render(text: string, voice: Narrator, speed: number, signal: AbortSigna
       };
       const timeout = setTimeout(() => fail("Voice timed out. Try a device voice."), 90000);
       signal.addEventListener("abort",cancel,{once:true});
-      engine.onmessage = ({ data }) => {
+      engine.onmessage = async ({ data }) => {
+        if(data.native){
+          try {
+            const {pcm}=await bookVoice.render({ids:data.ids,style:data.style,speed:data.speed});
+            if(signal.aborted||worker!==engine)return;
+            const samples=new Float32Array(Uint8Array.from(atob(pcm),c=>c.charCodeAt(0)).buffer);
+            engine.postMessage({id:data.id,pcm:samples},[samples.buffer]);
+          }catch{
+            if(!signal.aborted&&worker===engine)engine.postMessage({id:data.id,error:"Voice unavailable"});
+          }
+          return;
+        }
         clearTimeout(timeout);
         signal.removeEventListener("abort",cancel);
         if (data.error || !data.pcm?.length) fail(data.error || "No sound generated.");
@@ -48,7 +96,7 @@ function render(text: string, voice: Narrator, speed: number, signal: AbortSigna
         clearTimeout(timeout);
         fail("Voice unavailable. Try a device voice.");
       };
-      engine.postMessage({ text, voice, speed });
+      engine.postMessage({ text, voice, speed, native:useNative });
     });
   });
   queue = result.then(

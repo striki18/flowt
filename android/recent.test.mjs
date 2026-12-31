@@ -26,3 +26,14 @@ test('per-skill trends use equal windows and avoid missing or tiny changes',()=>
  rows[0].score.skills=[]
  assert.deepEqual(trends(rows),[])
 })
+
+import {progress,recurring} from './recent.mjs'
+test('one change per matching attempt, skips newer unverified or unrelated results',()=>{
+ const rows=[1,2,3,4].map(id=>({id,finishedAt:id,score:{overall:id,skills:[{name:'Clarity',value:id}]}}))
+ const m=progress(rows,r=>r.id!==3,(a,b)=>b.id!==2)
+ assert.equal(m.current.id,4)
+ assert.equal(m.prior.id,1)
+ assert.equal(progress(rows,()=>false,()=>true).current,undefined)
+ assert.deepEqual(recurring(m.valid),[{name:'Clarity',low:3,total:3}])
+ assert.deepEqual(recurring(m.valid.slice(0,1)),[])
+})

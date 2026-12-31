@@ -1,46 +1,38 @@
 import React,{useEffect,useState} from 'react'
+import {buildReviewPlans,languageReviews} from '../src/studio/retention'
 import {Link} from 'react-router'
 import {comparableScores} from '../src/studio/comparison'
-import {trusted} from './phone-evidence.jsx'
-import {recentDays,trends} from './recent.mjs'
+import {learnable as trusted} from '../src/studio/comparison'
+import {trends,progress,recurring} from './recent.mjs'
 
-export function Recent({spoken,dateKey}){
-  const [today,set]=useState(()=>dateKey(new Date()))
+function Grid({spoken,dateKey}){
+  const [now,refresh]=useState(()=>new Date())
   useEffect(()=>{
-    const tick=()=>set(dateKey(new Date()))
+    const tick=()=>refresh(old=>dateKey(old)===dateKey(new Date())?old:new Date())
     const timer=setInterval(tick,30000)
     document.addEventListener('visibilitychange',tick)
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)}
   },[dateKey])
-  const {days,change}=recentDays(spoken,new Date(),dateKey,trusted,comparableScores)
-  const week=Array.from({length:7},(_,i)=>{
-    const date=new Date()
-    date.setDate(date.getDate()-6+i)
-    const key=dateKey(date)
-    const seconds=spoken.reduce((sum,r)=>sum+(dateKey(new Date(r.finishedAt))===key?r.duration:0),0)
-    return {key,seconds,day:date.toLocaleDateString(undefined,{weekday:'short'})}
+  const counts=new Map()
+  for(const row of spoken){
+    const key=dateKey(new Date(row.finishedAt))
+    counts.set(key,(counts.get(key)||0)+1)
+  }
+  const grid=Array.from({length:91},(_,i)=>{
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-84-(now.getDay()+6)%7+i)
+    const key=dateKey(d)
+    return {key,count:counts.get(key)||0,future:d>now}
   })
-  const max=Math.max(1,...week.map(d=>d.seconds))
-  return <section aria-label="Recent progress" key={today} className="rounded-2xl border border-border bg-card p-4 mb-3">
-    <div className="grid grid-cols-2 gap-3">{days.map(({date,count,seconds,verified},i)=>
-      <Link key={date} to={'/studio/track?section=history&day='+date}>
-        <strong>{i?'Yesterday':'Today'} ›</strong>
-        <div className="text-2xl font-display my-1">{Math.floor(seconds/60)}m {seconds%60}s</div>
-        <small>{count} {count===1?'session':'sessions'} · {verified.length} verified</small>
-      </Link>)}</div>
-    <div className="mt-3 border-t border-border pt-2 text-sm">Practice &amp; Apply · last 7 days</div>
-    <div className="flex mt-2" aria-label="Session time by day">{week.map(d=>
-      <Link className="flex-1 flex flex-col items-center justify-end text-xs" key={d.key}
-        aria-label={d.key+' · '+Math.round(d.seconds)+' seconds'} to={'/studio/track?section=history&day='+d.key}>
-        <span>{!d.seconds?'—':d.seconds<60?Math.round(d.seconds)+'s':Math.round(d.seconds/60)+'m'}</span>
-        <div className="rounded my-1 bg-primary" style={{width:'55%',height:d.seconds?Math.max(4,Math.round(54*d.seconds/max)):2,opacity:d.seconds?1:.15}}/>
-        <span>{d.day}</span>
-      </Link>)}</div>
-    <div className="border-t border-border mt-3 pt-2 text-sm">
-      {change?<p>{change.title} · {change.delta>0?'+':''}{change.delta.toFixed(1)} vs yesterday</p>:null}
-      <Link className="flex justify-between" to="/studio/track?section=history">Session history <span>{spoken.length} total ›</span></Link>
+  return <div className="my-3">
+    <small>{grid.filter(d=>d.count&&!d.future).length} active days · last 13 weeks</small>
+    <div style={{display:'grid',gridTemplateRows:'repeat(7,1fr)',gridAutoFlow:'column',gap:4,marginTop:12}}>
+      {grid.map(({key,count,future})=>{
+        const style={aspectRatio:'1',borderRadius:4,background:count?'var(--color-primary)':'var(--color-accent)',opacity:future?0:count?Math.min(1,.28+.18*count):1}
+        return count&&!future?<Link key={key} style={style} aria-label={key+' · '+count+' sessions'} to={history+'&day='+key}/>:<span key={key} style={style}/>
+      })}
     </div>
-  </section>
+    <div className="flex justify-between text-xs mt-2"><span>{grid[0].key}</span><span>Today</span></div>
+  </div>
 }
 
 // SkillBar adapted from RepTrainer analytics. See assets/PROGRESS-LICENSES.txt.
@@ -56,17 +48,77 @@ function SkillBar({label,score,trend}){
   </div>
 }
 
-export function SkillSnapshot({recent}){
-  const row=recent.find(r=>r.score.status==='scored'&&r.score.skills.some(s=>Number.isFinite(s.value)))
-  if(!row)return <p>Finish a scored exercise to see your skills.</p>
-  const matches=trusted(row)?recent.filter(r=>trusted(r)&&comparableScores(row,r)).slice(0,8):[]
-  const compared=trends(matches)
-  const skills=row.score.skills.filter(s=>Number.isFinite(s.value)).sort((a,b)=>a.value-b.value)
-  const visible=skills.length>4?[...skills.slice(0,2),...skills.slice(-2)]:skills
-  const size=Math.floor(matches.length/2)
-  return <div className="mt-2">
-    <Link className="block truncate font-medium" to={'/studio/track?section=history&session='+row.id}>{row.config.title} ›</Link>
-    <small>{trusted(row)?size?'Last '+size+' vs previous '+size+' matching attempts':'No earlier verified match':'Estimates only · no verified trend'}</small>
-    {visible.map(s=><SkillBar key={s.name} label={s.name} score={s.value} trend={compared.find(c=>c.name===s.name)}/>)}
+const titles=['Overall progress','Skill growth','Speech habits','Recurring weaknesses','Retention','Activity']
+const history='/studio/track?section=history'
+const date=r=>new Date(r.finishedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})
+function Metric({label,value,before,unit=''}){
+  const show=n=>Number.isFinite(n)?n+unit:'—'
+  return <div className="flex justify-between gap-2 py-2 text-sm border-b border-border">
+    <span>{label}</span><strong>{before!=null&&show(before)+' → '}{show(value)}</strong>
   </div>
+}
+function Speech({row,prior,read}){
+  const now=read(row),prev=prior&&read(prior)
+  const rate=m=>m?.active>0&&m?.acoustic?.length?+(60000*m.acoustic.length/m.active).toFixed(1):undefined
+  return <>
+    <small>{prior?'Previous → latest · same exercise':'Latest verified attempt'}</small>
+    <Metric label="Pace" value={now.pace} before={prev?.pace} unit=" wpm"/>
+    <Metric label="Pauses ≥ 0.36s" value={now.pauseCount} before={prev?.pauseCount}/>
+    <Metric label="Adjacent repeats" value={now.repeats} before={prev?.repeats}/>
+    <Metric label="Um / uh per speaking min" value={rate(now)} before={rate(prev)}/>
+    {!rate(now)&&<small>No verified filler rate.</small>}
+  </>
+}
+
+export function TrackInsights({sessions,spoken,dateKey,Plot,Retained,read}){
+  const [selected,set]=useState(null)
+  const touch=React.useRef(null)
+
+  const {valid,series,current,prior}=progress(sessions,trusted,comparableScores)
+  const diff=prior?Math.round((current.score.overall-prior.score.overall)*10)/10:null
+  const weak=recurring(valid)
+  const compare=trends(series.slice(0,8))
+  const tabs=[]
+  if(current)tabs.push(0)
+  if(prior&&compare.length)tabs.push(1)
+  if(current)tabs.push(2)
+  if(weak.length)tabs.push(3)
+  if(buildReviewPlans(valid).length||languageReviews(valid).length)tabs.push(4)
+  tabs.push(5)
+  const index=tabs.includes(selected)?selected:tabs[0]
+  const move=n=>set(tabs[(tabs.indexOf(index)+n+tabs.length)%tabs.length])
+  const detail=current?history+'&session='+encodeURIComponent(current.id):history
+  const href=[detail,detail,detail,history,'/studio/track?section=retention','/studio/track?section=activity'][index]
+
+  function view(){
+    if(index===4)return <Retained sessions={valid}/>
+    if(index===5)return <Grid spoken={spoken} dateKey={dateKey}/>
+    if(index===3)return <>
+      <small>Below 7/10 at least twice in the last {Math.min(5,valid.length)} verified sessions</small>
+      {weak.length?weak.map(w=><Metric key={w.name} label={w.name} value={w.low} unit={' of '+w.total}/>):<p className="mt-5">{valid.length<2?'One more verified session is needed.':'No repeated low scores.'}</p>}
+    </>
+    return <>
+      <p className="truncate font-medium">{current.config.title} · {date(current)}</p>
+      {index===0?<><h2>{current.score.overall.toFixed(1)} <small>/ 10</small></h2>
+        <p className="text-sm">{prior?(diff===0?'Unchanged':(diff>0?'+':'')+diff.toFixed(1))+' vs previous matching attempt':'First verified result for these conditions'}</p>
+        {prior&&<Plot series={series.slice(0,7).reverse()}/>}</>:
+       index===1?<><small>{prior?'Change between two groups of '+Math.floor(Math.min(8,series.length)/2)+' matching attempts':'Repeat under the same conditions to measure change.'}</small>
+         {current.score.skills.map(s=><SkillBar key={s.name} label={s.name} score={s.value} trend={compare.find(c=>c.name===s.name)}/>)}</>:
+       <Speech row={current} prior={prior} read={read}/>}
+    </>
+  }
+  return <section className="growth-slide" aria-label="Progress charts"
+    onTouchStart={e=>{const t=e.touches[0];touch.current=[t.clientX,t.clientY]}}
+    onTouchEnd={e=>{if(!touch.current)return
+      const [x,y]=touch.current,t=e.changedTouches[0],dx=x-t.clientX
+      if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(t.clientY-y))move(dx>0?1:-1)
+      touch.current=null}}>
+    <div className="flex items-center justify-between"><strong aria-live="polite">{titles[index]}</strong>
+      {tabs.length>1&&<div className="shrink-0"><button aria-label="Previous chart" onClick={()=>move(-1)}>‹</button><button aria-label="Next chart" onClick={()=>move(1)}>›</button></div>}
+    </div>
+    {view()}
+    <footer><Link to={href}>{index===5?'Activity details':index===4?'Review':href===history?'Session history':'Scorecard'} ›</Link>
+      {tabs.length>1&&<div>{tabs.map(i=><button key={i} aria-label={titles[i]} aria-pressed={index===i} onClick={()=>set(i)}><i/></button>)}</div>}
+    </footer>
+  </section>
 }
