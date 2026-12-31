@@ -1,3 +1,4 @@
+import {Capacitor} from "@capacitor/core";
 import {showTour,Tour} from '../studio/tour'
 import {useState} from 'react'
 import {flowPath} from '../studio/flow-tabs'
@@ -11,6 +12,7 @@ import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
 function Entry(){
+  if(!Capacitor.isNativePlatform()&&!matchMedia("(display-mode: standalone)").matches)return <Marketing/>
   if(showTour())return <Tour/>
   return <Navigate replace to={'/studio/notes'+window.location.search+window.location.hash}/>
 }
