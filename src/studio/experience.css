@@ -270,18 +270,30 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
   }
 }
 .reader-deck .speech-settings{
-  grid-area:3/1/4/-1;display:grid;grid-template-columns:54px minmax(0,1fr) 85px;
+  grid-area:3/1/4/-1;display:grid;grid-template-columns:60px minmax(0,1fr) 60px;
   gap:4px;align-items:center;width:100%;
 }
-.reader-deck .speech-settings select{
-  appearance:none;grid-row:1;overflow:hidden;text-overflow:ellipsis;
-  text-align:center;font-size:13px;padding:0 3px;
-}
-.reader-deck .speech-settings [aria-label=Speed]{text-align:left}
 .reader-deck [aria-label="Sleep timer"]{grid-area:4/1/5/3}
 [data-reader=listen][data-full=true] .reader-deck .speech-settings{
-  grid-area:5/1/6/-1;grid-template-columns:44px minmax(0,1fr) 76px;padding-right:62px;
+  grid-area:5/1/6/-1;grid-template-columns:60px minmax(0,1fr) 60px;
 }
 [data-reader=listen][data-full=true] .reader-deck .stop-playback{
   grid-area:5/4/6/6;justify-self:end;display:flex;align-items:center;gap:3px;width:60px;padding:0;
 }
+.reader-deck .speech-settings>button[aria-label]{grid-row:1;margin:0;justify-self:start;font-size:14px;border-radius:10px}
+.reader-deck .voice-picker{position:relative;display:grid;place-items:center;min-width:0;height:44px;font-weight:600;font-size:14px}
+.voice-picker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+[data-reader=listen] .reader-deck .voice-picker select{position:absolute;inset:0;grid-row:auto;opacity:0;width:100%;height:100%;cursor:pointer}
+.voice-picker:focus-within{outline:2px solid currentColor;border-radius:12px}
+.reader-deck .voice-tuning{width:min(300px,88vw);margin:auto;background:var(--color-card);color:var(--color-foreground);border-radius:20px;padding:16px 22px}
+.voice-tuning::backdrop{background:#10204055}
+.voice-tuning label{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--color-border)}
+.reader-deck .voice-tuning select{width:90px;text-align:center;appearance:auto}
+.reader-deck .voice-tuning button{width:100%;border-radius:30px;background:#19305b;color:white;margin:14px 0 0}
+.voice-row{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:15px}
+.voice-row+.voice-row{border-top:1px solid var(--color-border)}
+.voice-row div{flex:1;font-weight:600}
+.voice-row small{display:block;font-weight:400;opacity:.72}
+.voice-row button{min-width:44px;min-height:44px;font-size:13px;font-weight:600}
+.voice-row button:first-child{border-radius:50%;background:var(--color-accent)}
+.voice-row button:disabled{opacity:.66}

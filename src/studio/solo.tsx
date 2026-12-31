@@ -1,3 +1,6 @@
+import {get as readPreference} from "./library-store"
+import {isNarrator} from "./voice-files"
+import {speakLocal} from "./local-speech"
 import {topic,variations} from './experiment'
 import {recordingVariation} from './retention'
 import type {SessionConfig} from './services'
@@ -70,6 +73,20 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
   }
   useEffect(()=>{onRecording?.(recording||busy);return ()=>onRecording?.(false)},[busy,recording,onRecording])
   const recorder=useRef<MediaRecorder|null>(null)
+  const promptStop=useRef<(()=>void)|undefined>(undefined)
+  const [narrator,setNarrator]=useState("")
+  useEffect(()=>{
+    void readPreference<{voice?:string}>("reader-style").then(style=>setNarrator(style?.voice||"")).catch(()=>{})
+    return ()=>promptStop.current?.()
+  },[])
+  function readPrompt(){
+    promptStop.current?.()
+    window.speechSynthesis?.cancel()
+    if(!isNarrator(narrator)){speechSynthesis.speak(new SpeechSynthesisUtterance(prompt));return}
+    try{
+      promptStop.current=speakLocal(narrator,[prompt],0,0,1,1,()=>{},()=>{},e=>{if(e)setError(e.message)})
+    }catch{setError("Voice unavailable.")}
+  }
   const alive=useRef(true)
   useEffect(()=>{
     alive.current=true
@@ -137,8 +154,8 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     {constraint&&<p className="text-sm">{constraint}</p>}{!title.startsWith("Replay · ")&&<Goals id={kind} level={level} round={kind==="remix"||freestyle?title.split(" · ")[1]:undefined}/> }
     <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
-      {!impromptu&&'speechSynthesis' in window&&<button className={secondary} disabled={recording||disabled} onClick={()=>{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(prompt))}}>Read prompt aloud</button>}
-      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop recording · '+elapsed+'s':'Record answer'}</button>
+      {!impromptu&&(isNarrator(narrator)||'speechSynthesis' in window)&&<button className={secondary} disabled={recording||disabled} onClick={readPrompt}>Read prompt aloud</button>}
+      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{promptStop.current?.();window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop recording · '+elapsed+'s':'Record answer'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>

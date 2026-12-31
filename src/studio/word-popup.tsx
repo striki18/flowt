@@ -1,3 +1,5 @@
+import type {Narrator} from "./voice-files"
+import {speakLocal} from "./local-speech"
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 type Sense = [string, ...string[]];
@@ -74,10 +76,12 @@ type Lookup = {
   error?: string;
 };
 export function WordPopup({
+  voice,
   article,
   beforeSpeak,
   recording,
 }: {
+  voice?:Narrator;
   article: RefObject<HTMLElement | null>;
   beforeSpeak: () => void;
   recording: boolean;
@@ -85,7 +89,9 @@ export function WordPopup({
   const [audioError, warn] = useState("");
   const [playing, play] = useState(false);
   const speech = useRef<SpeechSynthesisUtterance | null>(null);
+  const localStop=useRef<(()=>void)|undefined>(undefined)
   function silence() {
+    localStop.current?.()
     if (!speech.current) return;
     speech.current = null;
     window.speechSynthesis?.cancel();
@@ -93,6 +99,15 @@ export function WordPopup({
   function pronounce(word: string) {
     if (recording) return;
     warn("");
+    if(voice){
+      beforeSpeak()
+      silence()
+      play(true)
+      try{
+        localStop.current=speakLocal(voice,[word],0,0,0.9,1,()=>{},()=>{},e=>{play(false);if(e)warn(e.message)})
+      }catch{play(false);warn("Pronunciation unavailable.")}
+      return
+    }
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       warn("Speech is unavailable in this browser.");
       return;

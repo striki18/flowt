@@ -1,3 +1,5 @@
+import {catalog,downloaded,isNarrator,type Narrator} from "./voice-files"
+import {speakLocal} from "./local-speech"
 import {BookRecall} from "./book-recall"
 import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
@@ -188,6 +190,11 @@ function Glyph({name,fill=false}:{name:keyof typeof symbols,fill?:boolean}){
 export function Reader() {
   const [following,follow] = useState(true)
   const deviceTick=useRef<number|undefined>(undefined)
+  const [savedVoices,refreshVoices]=useState<Narrator[]>([])
+  const [preparing,prepare]=useState(false)
+  const localStop=useRef<(()=>void)|undefined>(undefined)
+  const tuning=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{void downloaded().then(refreshVoices).catch(()=>{})},[])
   const [voices,setVoices]=useState(installedVoices)
   useEffect(()=>{
     const synth=window.speechSynthesis
@@ -237,6 +244,7 @@ export function Reader() {
     voices.find(v=>v.lang===navigator.language) ??
     voices.find(v=>v.lang.split("-")[0]===navigator.language.split("-")[0]) ?? voices[0]
   const selectedVoice=voices.find(v=>voiceId(v)===prefs.voice) ?? deviceVoice
+  const localVoice=savedVoices.find(id=>id===prefs.voice)
   const player=full && mode===2;
   const showText=player || inlineText;
   const page = book?.page ?? 0,
@@ -249,13 +257,17 @@ export function Reader() {
     clearInterval(deviceTick.current);
     if (!speaking || paused) return;
     run.current++;
+    localStop.current?.();
     window.speechSynthesis?.cancel();
+    prepare(false)
     pause(true);
   }
   function stop() {
+    prepare(false)
     follow(true);
     clearInterval(deviceTick.current);
     run.current++;
+    localStop.current?.();
     if (window.speechSynthesis) {
       speechSynthesis.cancel();
       speechSynthesis.resume();
@@ -284,6 +296,7 @@ export function Reader() {
     return () => {
       alive.current = false;
       run.current++;
+      localStop.current?.();
       controller.current?.abort();
       clearInterval(deviceTick.current);
       window.speechSynthesis?.cancel();
@@ -590,14 +603,20 @@ export function Reader() {
     if(!speaking || paused)return
     const token=++run.current
     clearInterval(deviceTick.current)
-    window.speechSynthesis.cancel()
+    localStop.current?.()
+    window.speechSynthesis?.cancel()
     const [i,offset]=position(2)
     speak(i,token,offset,{...prefs,...change})
   }
   function speak(n: number, token: number, from = 0, options=prefs) {
     if (!book || !alive.current || token !== run.current) return;
+    prepare(false)
     const voice=voices.find(v=>voiceId(v)===options.voice) ?? deviceVoice
-    if(!voice || !window.SpeechSynthesisUtterance){
+    if(isNarrator(options.voice)&&!savedVoices.includes(options.voice)){
+      warn("Download this voice again in Settings or choose a device voice.")
+      return
+    }
+    if(!isNarrator(options.voice) && (!voice || !window.SpeechSynthesisUtterance)){
       warn("No local voice available. Install a speech voice on this device.")
       return
     }
@@ -605,8 +624,10 @@ export function Reader() {
     follow(true);
     play(true);
     let current=page;
+    let lastOffset=-1
     const update=(i:number,offset:number)=>{
-      if(token!==run.current)return;
+      if(token!==run.current || (i===current && offset===lastOffset))return;
+      lastOffset=offset
       if(i!==current){current=i;save({...book,page:i})}
       remember(i,offset);
       highlight(offset);
@@ -617,13 +638,21 @@ export function Reader() {
       stop();
       if(e)warn(e.message);
     };
+    if(isNarrator(options.voice)){
+      try{
+        prepare(true)
+        localStop.current=speakLocal(options.voice,pages,n,from,options.rate,options.pitch,
+          (i,at)=>{if(token===run.current){prepare(false);update(i,at)}},(i,at)=>{if(token===run.current)heard(book.id,pages,i,at)},finish)
+      }catch{finish(Error("Could not start audio. Try a device voice."))}
+      return
+    }
     // Keep a second utterance queued so the device need not wait for a React render.
     const enqueue=(i:number)=>{
       if(i>=pages.length||token!==run.current)return;
       const offset=i===n?from:0;
       const u=new SpeechSynthesisUtterance(pages[i].slice(offset));
-      u.voice=voice;
-      u.lang=voice.lang;
+      u.voice=voice!;
+      u.lang=voice!.lang;
       u.rate=options.rate;
       u.pitch=options.pitch;
       u.onstart=()=>{
@@ -1090,6 +1119,7 @@ export function Reader() {
               />
             </div>
             <WordPopup
+              voice={localVoice}
               beforeSpeak={pauseNarration}
               recording={recording}
               key={book.id + ":" + page + ":" + mode + ":" + full}
@@ -1097,7 +1127,7 @@ export function Reader() {
             />
             <div className="reader-deck">
               {player && <>
-                <div className="audio-meta"><span className="truncate">{chapter || "Listening"}</span><span>Page {page+1}</span></div>
+                <div className="audio-meta"><span className="truncate">{preparing?"Preparing audio…":chapter || "Listening"}</span><span>{chapter && /^page\s+\d+/i.test(chapter) ? "" : "Page "+(page+1)}</span></div>
                 <div className="audio-times" title="Estimated time at selected speed"><span>≈ {estimate(elapsed)}</span><span>−{estimate(lengths[lengths.length-1]-elapsed)}</span></div>
               </>}
               <button aria-label="Previous passage" title="Previous passage" className="nav-previous"
@@ -1125,26 +1155,25 @@ export function Reader() {
             {mode === 2 && (
               <div className="listen-controls">
                 <div className="speech-settings">
-                  <select aria-label="Speed" title="Speed" className={field}
-                    value={prefs.rate} onChange={e=>changeSpeech({rate:+e.target.value})}>
-                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
-                    <option key={v} value={v}>
-                      {v}×
-                    </option>
-                  ))}
-                </select>
-                  <select aria-label="Voice" className={field} disabled={!selectedVoice}
-                    value={selectedVoice ? voiceId(selectedVoice) : ""}
-                    title={selectedVoice?.name || "No local voice"}
-                    onChange={e=>changeSpeech({voice:e.target.value})}>
-                    {!selectedVoice && <option value="">No local voice</option>}
-                    {voices.map(v=><option key={voiceId(v)} value={voiceId(v)}>{v.name} · {v.lang}</option>)}
-                  </select>
-                  <select aria-label="Pitch" title="Pitch" className={field} value={prefs.pitch}
-                    onChange={e=>changeSpeech({pitch:+e.target.value})}>
-                    {[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>
-                      <option key={v} value={v}>Pitch {v}</option>)}
-                  </select>
+                  <button aria-label="Playback settings" onClick={()=>tuning.current?.showModal()}>{prefs.rate}×</button>
+                  <label className="voice-picker">
+                    <span aria-hidden="true">{localVoice?catalog[localVoice]:selectedVoice?.name.replace(/^Microsoft /,"").split(" - ")[0] || "Voices"}</span>
+                    <select aria-label="Voice" disabled={!selectedVoice&&!savedVoices.length}
+                      value={localVoice || (selectedVoice ? voiceId(selectedVoice) : "")}
+                      onChange={e=>changeSpeech({voice:e.target.value})}>
+                      {savedVoices.map(id=><option key={id} value={id}>{catalog[id]}</option>)}
+                      {voices.map(v=><option key={voiceId(v)} value={voiceId(v)}>{v.name} · {v.lang}</option>)}
+                    </select>
+                  </label>
+                  <dialog className="voice-tuning" ref={tuning} aria-label="Playback settings">
+                    <label>Speed<select aria-label="Speed" value={prefs.rate} onChange={e=>changeSpeech({rate:+e.target.value})}>
+                      {[0.5,0.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}×</option>)}
+                    </select></label>
+                    <label>Pitch<select aria-label="Pitch" value={prefs.pitch} onChange={e=>changeSpeech({pitch:+e.target.value})}>
+                      {[0.5,0.75,1,1.25,1.5,1.75,2].map(v=><option key={v} value={v}>{v}</option>)}
+                    </select></label>
+                    <button onClick={()=>tuning.current?.close()}>Done</button>
+                  </dialog>
                 </div>
                 <button
                   className={button}

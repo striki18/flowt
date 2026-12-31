@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react";
+import { catalog, downloaded, downloadVoice, ids, type Narrator } from "./voice-files";
+import { get, update } from "./library-store";
+
+export function VoiceSettings() {
+  const [ready, list] = useState<Narrator[]>([]);
+  const [choice, choose] = useState("");
+  const [preview, playing] = useState("");
+  const [busy, loading] = useState("");
+  const [status, progress] = useState("");
+  const [error, warn] = useState("");
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    void downloaded()
+      .then(list)
+      .catch(() => warn("Allow storage to download voices."));
+    void get<{ voice?: string }>("reader-style").then((p) => choose(p?.voice || ""));
+    return () => {
+      audio.current?.pause();
+      abort.current?.abort();
+    };
+  }, []);
+  function sample(id: Narrator) {
+    audio.current?.pause();
+    warn("");
+    if (preview === id) {
+      playing("");
+      return;
+    }
+    const clip = new Audio("/voice-samples/" + id + ".wav");
+    audio.current = clip;
+    playing(id);
+    clip.onended = () => {
+      if (audio.current === clip) playing("");
+    };
+    void clip.play().catch(() => {
+      if (audio.current === clip) {
+        playing("");
+        warn("Preview unavailable.");
+      }
+    });
+  }
+  async function useVoice(id: Narrator) {
+    warn("");
+    try {
+      await update<Record<string, unknown>>("reader-style", (p) => ({ ...p, voice: id }));
+      choose(id);
+    } catch {
+      warn("Could not save this voice.");
+    }
+  }
+  async function install(id: Narrator) {
+    const controller = new AbortController();
+    abort.current = controller;
+    loading(id);
+    progress("Saving…");
+    warn("");
+    try {
+      await downloadVoice(id, progress, controller.signal);
+      list(await downloaded());
+      if (!ready.length) await useVoice(id);
+    } catch (e) {
+      if (!controller.signal.aborted)
+        warn(
+          e instanceof Error && e.name === "QuotaExceededError"
+            ? "Free some space and retry."
+            : "Download failed. Check your connection and retry.",
+        );
+    } finally {
+      loading("");
+    }
+  }
+  return (
+    <details
+      name="preferences"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) {
+          audio.current?.pause();
+          playing("");
+        }
+      }}
+    >
+      <summary>
+        <svg
+          width="19"
+          height="19"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M3 14v-2a9 9 0 0118 0v2M3 14h4v7H5a2 2 0 01-2-2zM21 14h-4v7h2a2 2 0 002-2z" />
+        </svg>
+        Voices
+      </summary>
+      <p className="text-xs text-muted mb-2">
+        {ready.length
+          ? "Additional voices · 0.5 MB each"
+          : "First download · 115 MB including the speech engine"}
+      </p>
+      {ids.map((id) => (
+        <div className="voice-row" key={id}>
+          <button
+            aria-label={(preview === id ? "Stop " : "Preview ") + catalog[id]}
+            onClick={() => sample(id)}
+          >
+            {preview === id ? "Ⅱ" : "▶"}
+          </button>
+          <div>
+            {catalog[id]}
+            <small>
+              {id[0] === "a" ? "US" : "UK"} · {id[1] === "f" ? "Female" : "Male"}
+            </small>
+          </div>
+          {ready.includes(id) ? (
+            <button disabled={choice === id} onClick={() => void useVoice(id)}>
+              {choice === id ? "✓ Selected" : "Use"}
+            </button>
+          ) : (
+            <button
+              disabled={!!busy && busy !== id}
+              onClick={() => (busy ? abort.current?.abort() : void install(id))}
+            >
+              {busy === id ? status + " ×" : "Download"}
+            </button>
+          )}
+        </div>
+      ))}
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}
