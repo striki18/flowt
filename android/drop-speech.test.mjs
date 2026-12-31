@@ -45,3 +45,17 @@ test('second pass only replaces a confident time suffix on explicit reminders',a
  assert.equal(await replay(.99),'Remind me to buy milk tomorrow at five pm')
  assert.equal((await replay(.2)).toLowerCase(),original)
 })
+
+test('a timed request with a garbled opening needs a second command match',async()=>{
+ const text='we really to buy bread tomorrow at three pm'
+ const reply=(text,conf)=>({text,words:text.split(' ').map((word,i)=>({word,start:i*.25,end:i*.25+.22,conf}))})
+ const run=confidence=>recognize(new Float32Array(31000),async p=>p.commandOnly?
+   reply('remind me to',confidence):reply(text,.72))
+ assert.equal(await run(.96),'Remind me to buy bread tomorrow at three pm')
+ assert.equal((await run(.4)).toLowerCase(),text)
+ const ordinary='i wanted to buy bread tomorrow at three pm'
+ assert.equal((await recognize(new Float32Array(31000),async p=>{
+   assert.equal(p.commandOnly,false)
+   return reply(ordinary,.5)
+ })).toLowerCase(),ordinary)
+})

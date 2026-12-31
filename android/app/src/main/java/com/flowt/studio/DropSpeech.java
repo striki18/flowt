@@ -97,7 +97,12 @@ public class DropSpeech extends Plugin {
                 if (index==0) {
                     end();
                     if (model==null) model=loadModel();
-                    recognizer=call.getBoolean("timeOnly",false)
+                    recognizer=call.getBoolean("commandOnly",false)
+                            ?new Recognizer(model,16000f,new org.json.JSONArray()
+                                .put("remind me to").put("please remind me to")
+                                .put("set a reminder to").put("set reminder to")
+                                .put("[unk]").toString())
+                            :call.getBoolean("timeOnly",false)
                             ?new Recognizer(model,16000f,timeGrammar()):new Recognizer(model,16000f);
                     recognizer.setWords(true);
                     session=id;

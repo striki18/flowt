@@ -529,7 +529,7 @@ export function NotesPage() {
         : due && due > Date.now() ? suggestedTime(item.body, recorded) : ""
       propose(when===undefined?null:{id:item.id,when})
       sent();
-      setStatus("Voice note saved.");
+      setStatus(when===undefined?"Voice note saved.":"Confirm reminder time");
     });
   }
   async function startRecording() {

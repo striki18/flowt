@@ -4,6 +4,10 @@ import {localWords} from '../src/studio/drop-speech'
 import {checkWords} from './word-check.mjs'
 import {scope} from '../src/studio/account-session'
 
+import {registerPlugin} from '@capacitor/core'
+import {acousticCheck,corroborates,changes} from './acoustic.mjs'
+const detector=registerPlugin('FilledPause')
+
 const key=r=>'flowt.phone-measure.v1'+scope+'.'+r.id
 function read(r){
   try{
@@ -35,14 +39,22 @@ async function analyse(r,blob,lost){
 
   const m=await inspect(blob,r,lost)
   m.lost=lost
-  try{m.words=checkWords(r,await localWords(blob))}catch{m.words=null}
   m.finished=r.finishedAt;m.duration=r.duration
+  if(m.ok&&!m.reconstructed){
+    try{m.acoustic=await acousticCheck(blob,r,args=>detector.frames(args))}
+    catch{m.acoustic=null}
+    if(m.acoustic){
+      try{localStorage.setItem(key(r),JSON.stringify(m))}catch{}
+      window.dispatchEvent(new Event('flowt:checked'))
+    }
+  }
+  try{m.words=checkWords(r,await localWords(blob))}catch{m.words=null}
   try{localStorage.setItem(key(r),JSON.stringify(m))}catch{}
   return m
 }
 export function trusted(r){
   const m=read(r)
-  return !checking(r)&&agrees(r,m)&&!!m.words?.consistent&&r.score.status==='scored'&&
+  return !checking(r)&&agrees(r,m)&&!!m.words?.consistent&&corroborates(m.acoustic,r.score.coverage?.events)&&r.score.status==='scored'&&
     !!r.score.audioAnalyzed&&!!r.score.coverage&&!r.score.coverage.uncertain
 }
 export function PhoneEvidence({row,recording}){
@@ -65,16 +77,45 @@ export function PhoneEvidence({row,recording}){
   }
   const seek=ms=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:row.id,time:Math.max(0,ms/1000-.75)}}))
   const stamp=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')
-  if(checking(row))return <p role="status">Checking speech on device…</p>
-  const retry=row.recording?<button className="min-h-11 text-sm underline" disabled={state==='Checking…'} onClick={scan}>{state||'Check recording on phone'}</button>:null
-  if(!m?.words)return <>{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
+  if(checking(row)&&!m?.acoustic)return <p role="status">Checking speech on device…</p>
+  const retry=row.recording&&!checking(row)?<button className="min-h-11 text-sm underline" disabled={state==='Checking…'} onClick={scan}>{state||'Check recording on phone'}</button>:null
+  if(!m?.words&&!m?.acoustic)return <>{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
   if(!m.ok)return <p className="text-sm mt-3">Phone check inconclusive. Excluded from adaptive practice.</p>
   return <details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check · {m.pauseCount} pauses · ≈ {m.pace} words/min</summary>
-    <p>{m.words.matched} of {m.words.total} transcript words matched on device. {trusted(row)?'':'Inconclusive · excluded from adaptive practice.'}</p>
-    {m.words.review.length>0&&<><p>Possible hesitations · unscored</p>{m.words.review.map(t=><button key={t} className="min-h-11 px-2 underline" disabled={!row.recording} onClick={()=>seek(t)}>{stamp(t)}</button>)}</>}
+    {m.acoustic?<div className="my-2">
+      <strong>Possible um / uh sounds · {m.acoustic.length}</strong>
+      <p>For review only. Missed sounds and false alarms are possible.</p>
+      <div className="flex flex-wrap gap-x-3">{m.acoustic.map(({at,label})=>
+        <button key={at} disabled={!row.recording} className="min-h-11 underline" onClick={()=>seek(at)}>{label} · {stamp(at)}</button>)}</div>
+    </div>:retry}
+    {!m.words?<p>{checking(row)?"Checking transcript…":<>Transcript check unavailable. {retry}</>}</p>:<p>{m.words.matched} of {m.words.total} transcript words matched on device. {trusted(row)?'':'Inconclusive · excluded from adaptive practice.'}</p>}
+    {m.words?.review.length>0&&<><p>Possible hesitations · unscored</p>{m.words.review.map(t=><button key={t} className="min-h-11 px-2 underline" disabled={!row.recording} onClick={()=>seek(t)}>{stamp(t)}</button>)}</>}
     <p>Estimated from the recording and transcript, including pauses. {m.reconstructed?'Reconstructed timing. Excluded from adaptive practice.':''}</p>
     <p className="my-2">{(m.active/1000).toFixed(1)}s active · {m.repeats} adjacent repeats{m.span!=null?' · Pitch range '+m.span+' semitones':''}</p>
     {m.gaps.length>0&&<><strong>Longest pauses</strong><div className="flex flex-wrap gap-2">{m.gaps.slice(0,3).map(g=><button key={g.at} className="min-h-11 underline" disabled={!row.recording} onClick={()=>seek(g.at)}>{stamp(g.at)} · {(g.length/1000).toFixed(1)}s</button>)}</div></>}
-    {row.recording&&m.sounds.length>0&&<><p>Isolated sounds · unclassified</p><div className="flex gap-3 flex-wrap">{m.sounds.slice(0,8).map(t=><button key={t} className="min-h-11 underline" onClick={()=>seek(t)}>{stamp(t)}</button>)}</div></>}
+    {!m.acoustic&&row.recording&&m.sounds.length>0&&<><p>Isolated sounds · unclassified</p><div className="flex gap-3 flex-wrap">{m.sounds.slice(0,8).map(t=><button key={t} className="min-h-11 underline" onClick={()=>seek(t)}>{stamp(t)}</button>)}</div></>}
   </details>
+}
+
+export function SkillChange({row,previous,comparable}){
+  if(row.score.status!=='scored')return null
+  if(checking(row)||checking(previous||row))return <p role="status">Checking the recording before comparing skills…</p>
+  const reason=!trusted(row)?'This recording could not be verified.':
+    row.config.itemId==='interview'?'Interview questions vary between sessions.':
+    !previous||!comparable?'Repeat the same exercise at this level for a comparison.':
+    !trusted(previous)?'The earlier recording was not verified.':''
+  if(reason)return <p className="text-sm mt-3 text-muted">No skill comparison yet. {reason}</p>
+  const diff=changes(row.score.skills,previous.score.skills)
+  return <section className="my-3" aria-label="Skill changes">
+    <strong>Since {new Date(previous.finishedAt).toLocaleDateString()}</strong>
+    {!diff.length&&<p>All skill scores held steady.</p>}
+    {[true,false].map(up=>{
+      const group=diff.filter(d=>(d.delta>0)===up)
+      return group.length?<div className="mt-2 text-sm" key={String(up)}>
+        <strong>{up?'Improved':'Lower this time'}</strong>
+        {group.map(d=><div key={d.name} className="flex justify-between gap-2">
+          <span>{d.name}</span><span>{d.before.toFixed(1)} → {d.value.toFixed(1)} ({up?'+':''}{d.delta.toFixed(1)})</span></div>)}
+      </div>:null
+    })}
+  </section>
 }

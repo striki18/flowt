@@ -1,10 +1,10 @@
 // Bundled, versioned English model. No runtime fetch or Internet dependency.
-def archive = file("$buildDir/drop-model/drop-en.zip")
-tasks.register('prepareDropModel') {
+def offlineAsset = { taskName, filename, url, expected ->
+def archive = file("$buildDir/drop-model/$filename")
+tasks.register(taskName) {
     outputs.file(archive)
     outputs.upToDateWhen { false }
     doLast {
-        def expected = '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498'
         def matches = { File input ->
             if (!input.isFile()) return false
             def sha = java.security.MessageDigest.getInstance('SHA-256')
@@ -17,10 +17,10 @@ tasks.register('prepareDropModel') {
         }
         if (matches(archive)) return
         if (gradle.startParameter.offline)
-            throw new GradleException("Missing offline voice model. Run :app:prepareDropModel once online.")
+            throw new GradleException("Missing offline voice model. Run :app:$taskName once online.")
         archive.parentFile.mkdirs()
-        def temp = file("$buildDir/drop-en.partial")
-        def connection = new URL('https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip').openConnection()
+        def temp = file("$buildDir/${filename}.partial")
+        def connection = new URL(url).openConnection()
         connection.connectTimeout = 20000
         connection.readTimeout = 60000
         connection.inputStream.withCloseable { stream -> temp.withOutputStream { it << stream } }
@@ -28,4 +28,9 @@ tasks.register('prepareDropModel') {
         java.nio.file.Files.move(temp.toPath(),archive.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
-tasks.named('preBuild').configure { dependsOn('prepareDropModel') }
+tasks.named('preBuild').configure { dependsOn(taskName) }
+}
+offlineAsset('prepareDropModel','drop-en.zip','https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip','30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498')
+offlineAsset('prepareFillerModel','filler.onnx',
+    'https://huggingface.co/FrameHold/filler-3class-v3-onnx/resolve/b4300d44bd9449f94b0a5c484f5c82cb540dc5a4/filler_3class_v3_fp16.onnx',
+    'e162afb5e9e16852e6c981135e8b50024ba64e97b6a479f42fec9668696115aa')

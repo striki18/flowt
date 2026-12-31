@@ -15,3 +15,14 @@ test('only reports change for equivalent verified tasks',()=>{
  assert.equal(check([session(1,8),session(0,7.4)]).change.delta,.6)
  assert.equal(check([]).days[0].seconds,0)
 })
+
+import {trends} from './recent.mjs'
+test('per-skill trends use equal windows and avoid missing or tiny changes',()=>{
+ const rows=[8,7,7,6,2].map(value=>({score:{skills:[{name:'Pace',value}]}}))
+ assert.deepEqual(trends(rows),[{name:'Pace',delta:1,direction:'Up'}])
+ assert.deepEqual(trends(rows.slice(0,1)),[])
+ rows[0].score.skills[0].value=7.3
+ assert.equal(trends(rows.slice(0,2))[0].direction,'Steady')
+ rows[0].score.skills=[]
+ assert.deepEqual(trends(rows),[])
+})

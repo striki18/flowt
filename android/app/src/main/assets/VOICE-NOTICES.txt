@@ -4,3 +4,8 @@ https://alphacephei.com/vosk/models
 Java Native Access 5.13.0
 https://github.com/java-native-access/jna
 Distributed under Apache License, Version 2.0. See public/kokoro-v1/LICENSE.txt in the APK assets for the full license.
+
+FrameHold filler-3class-v3-onnx, DistilHuBERT, FP16, unmodified (Apache 2.0)
+https://huggingface.co/FrameHold/filler-3class-v3-onnx
+See public/kokoro-v1/LICENSE.txt for Apache 2.0.
+ONNX Runtime 1.22.0 (Microsoft) — see ONNX-LICENSE.txt.
