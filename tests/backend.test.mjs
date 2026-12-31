@@ -18,6 +18,7 @@ const goodSkill={name:'Structure',value:8,evidence:['I walk each morning'],issue
 const goodResponse=(skills=[goodSkill])=>({feedback:'State the benefit more specifically.',exercise:'Try a clear closing line.',quote:'I walk each morning',repeated:[],alternatives:['I go for a brisk walk'],skills})
 let researchFixture
 let audioRow
+let transientFailures=0
 let requests=[], finalization, inserted, modelResponse, quota=false, sessionStatus='in_progress', storedConfig=config
 const row=()=>({id,workspace_id:w,config:storedConfig,finished_at:new Date().toISOString(),duration_ms:finalization?.p_duration_ms??0,status:sessionStatus,flowt_session_turns:finalization?.p_turns.map((x,ordinal)=>({speaker:x.speaker,text:x.text,start_ms:x.startMs,end_ms:x.endMs,ordinal}))||[],flowt_assessments:finalization?{...finalization.p_score,rubric_version:'flowt-v2',details:finalization.p_score,flowt_assessment_scores:finalization.p_score.skills.map(x=>({skill_label:x.name,score:x.value,evidence:x.evidence}))}:null,flowt_recordings:[]})
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})
@@ -27,6 +28,7 @@ globalThis.fetch=async(input,init={})=>{
   if(url.hostname==='generativelanguage.googleapis.com'){
     assert.equal(init.headers['x-goog-api-key'],geminiKey)
     if(body.tools&&researchFixture)return reply({candidates:[researchFixture(body.tools[0])]})
+    if(transientFailures>0){transientFailures--;return reply({error:'busy'},503)}
     if(quota)return reply({error:'rate-limit'},429)
     if(url.pathname.endsWith('/auth_tokens'))return reply({name:'auth_tokens/test-ephemeral'})
     return reply({candidates:[{content:{parts:[{text:JSON.stringify(typeof modelResponse==="function"?modelResponse(body):modelResponse)}]}}]})
@@ -130,6 +132,7 @@ test('acoustic-only drills require audio rather than guessing articulation score
 test('Gemini assessment failure still saves transcript without a score',async()=>{
   reset();quota=true;const res=await finish();assert.equal(res.status,200)
   const v=await res.json();assert.equal(v.result.score.status,'failed');assert.equal(v.result.score.overall,null);assert.equal(v.result.score.audioAnalyzed,false)
+  assert.equal(v.result.score.coverage.uncertain,true);assert.equal(geminiCalls().length,1)
 })
 test('repeated finish calls return the stored result without regrading',async()=>{
   reset();assert.equal((await finish()).status,200);const count=geminiCalls().length
@@ -570,4 +573,11 @@ test('pauses contribute to elapsed pace and repeats do not cross turn boundaries
   assert.equal(a.elapsedPace,40)
   assert.equal(a.wordsPerMinute,60)
   assert.deepEqual(a.repeatedWords,[{word:'yes',count:1}])
+})
+
+test('temporary scoring outages retry without asking the learner to record again',async()=>{
+  reset();transientFailures=1
+  const res=await finish()
+  assert.equal((await res.json()).result.score.status,'scored')
+  assert.ok(geminiCalls().length>=2)
 })
