@@ -5,7 +5,7 @@
 @media(min-width:760px){.insights{grid-template-columns:1.2fr 1fr;gap:38px;align-items:center}}
 .periods{display:flex;border:1px solid var(--color-border);border-radius:12px;padding:3px;background:var(--color-card)}
 .periods button{min-height:40px;min-width:43px;border-radius:9px;font-size:13px;cursor:pointer}
-.periods button[aria-pressed=true],.studio-main .role-list button[aria-pressed=true],.studio-main .skill-strip button[aria-pressed=true],.studio-main .interview-entry{background:var(--navy);color:white}
+.periods button[aria-pressed=true],.studio-main .skill-strip button[aria-pressed=true],.studio-main .interview-entry{background:var(--navy);color:white}
 .heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:4px;margin:13px 0 6px}
 .heat i{border-radius:3px;aspect-ratio:1.25;display:block}
 .metric{flex:1;height:8px;background:var(--color-accent);border-radius:9px;overflow:hidden;min-width:50px}
@@ -43,7 +43,7 @@
 .wizard-question,.company-heading{display:block;font:600 clamp(25px,6vw,35px)/1.2 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere;margin-bottom:12px}
 .interview-card textarea,.interview-card input:not([type=checkbox],[type=file]){background:var(--color-card)}
 .role-list button{border-radius:0;border:0;justify-content:space-between;min-height:52px}
-.role-list button[aria-pressed=true]:after{content:'✓'}
+
 [data-research]{border-block:1px solid var(--color-border);padding:12px 0}
 [data-research] a{display:inline-block}
 .studio-main .skill-strip button[aria-pressed=true] span{color:white}
@@ -341,3 +341,26 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
 .drop-card .drop-more:active{background:var(--color-accent)}
 .drop-card:has(.task-bell) .drop-meta{margin-right:-28px}
 .drop-card .link-story,.drop-card .link-story>*{min-width:0;max-width:100%}
+
+.interview-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.interview-header h2{margin:0}
+.interview-back,.interview-text-action{display:inline-flex;align-items:center;min-height:44px;color:var(--color-primary);font-weight:600;font-size:14px}
+.interview-fields{display:grid;gap:14px;margin-bottom:12px;color:var(--color-foreground);font-size:14px}
+.interview-fields>label{display:grid;gap:3px;font-weight:550}
+.interview-fields :is(input,textarea){width:100%;max-width:100%;font-weight:400}
+.interview-detail-row{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--color-border);font-size:14px}
+.interview-personas{min-width:0;margin-top:16px}
+.interview-personas legend{font-size:14px;font-weight:650}
+.interview-personas .role-list{margin-top:7px}
+.interview-role{width:100%;display:flex;align-items:center;gap:8px;padding:8px 12px;text-align:left;background:var(--color-card);color:var(--color-foreground)}
+.interview-role strong,.interview-role small{display:block}
+.interview-role strong{font-size:14px;font-weight:600}
+.interview-role small{font-size:12px;color:var(--color-muted)}
+.interview-role[aria-pressed=true]{background:var(--hero);color:white}
+.interview-role[aria-pressed=true] small{color:#edf4ff}
+.interview-role[aria-pressed=true]::after{content:'✓';color:white}
+.interview-consent{display:flex;align-items:flex-start;gap:9px;margin:14px 0;font-size:13px;color:var(--color-muted)}
+.interview-consent input{width:18px;height:18px;margin-top:1px;flex-shrink:0;accent-color:var(--navy)}
+.interview-actions{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 12px;margin-top:12px}
+.interview-goals{grid-column:1/-1;grid-row:1}
+.interview-actions>:last-child{min-width:0}

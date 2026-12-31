@@ -23,7 +23,7 @@ import {sessionVariation,spokenTargets} from './retention'
 import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
-import { connectLive, type VoiceConnection } from './gemini'
+import { prepareCapture, connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { excluded, toggleExcluded, learnable, comparableScores, nextDifficulty, previousComparable } from './comparison'
@@ -418,6 +418,8 @@ function usePractice(track:Track) {
     try {
       if(!navigator.mediaDevices?.getUserMedia || typeof AudioContext==='undefined')throw new Error('Live voice needs a secure browser with microphone and audio access.')
       let context:AudioContext;try{context=new AudioContext({latencyHint:"interactive"})}catch{context=new AudioContext()}audioContext.current=context;void context.resume().catch(()=>{})
+      // Load the local capture worklet while the microphone and session open.
+      void prepareCapture(context).catch(()=>{})
       input.current={last:0,loud:0,started:0}
       mic=await practiceMic()
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}

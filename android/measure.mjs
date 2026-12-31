@@ -85,14 +85,22 @@ export function measure(samples,turns,duration,lost=0){
   })
   pitch.sort((a,b)=>a-b)
   const span=pitch.length>=30?Math.round(12*Math.log2(pitch[Math.floor(.9*pitch.length)]/pitch[Math.floor(.1*pitch.length)])):null
-  const elapsed=active+gaps.reduce((v,g)=>v+g.length,0)
+  // Count the full utterance window, including short gaps that are too
+  // brief to report as pauses. Never include time between learner turns.
+  const bounds=new Map()
+  for(const frame of frames){
+    const seen=bounds.get(frame.group)
+    if(seen)seen.end=frame.end
+    else bounds.set(frame.group,{start:frame.start,end:frame.end})
+  }
+  const elapsed=[...bounds.values()].reduce((total,{start,end})=>total+(end-start)*20,0)
   const words=users.map(t=>t.text.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu)||[])
   const count=users.reduce((a,t)=>a+t.text.trim().split(/\s+/).filter(Boolean).length,0)
   const repeats=words.reduce((s,row)=>s+row.filter((w,i)=>i&&w.toLowerCase()===row[i-1].toLowerCase()).length,0)
   const pace=elapsed>=3000&&count?Math.round(count*60000/elapsed):null
   const ok=active>=1600&&pitch.length>=20&&peak>.006&&noise<peak*.35&&clipped/samples.length<.01&&lost<500&&
     Math.abs(duration*1000-n*20)<Math.max(2200,duration*60)&&(!dialogue||windows.length===users.length)&&pace>=25&&pace<=275
-  return {version:1,reconstructed,ok,active,pace,span,repeats,count,dialogue,first:frames[0]?.start*20,
+  return {version:2,reconstructed,ok,active,elapsed,pace,span,repeats,count,dialogue,first:frames[0]?.start*20,
     gaps:gaps.sort((a,b)=>b.length-a.length).slice(0,6),pauseCount:gaps.length,
     sounds:sounds.slice(0,40),seconds:n/50}
 }
@@ -109,6 +117,8 @@ export function agrees(r,m){
   const a=r.score.analytics
   if(!a?.words||Math.abs(a.words-m.count)>Math.max(3,m.count*.15))return false
   if(a.speakingSeconds&&Math.abs(a.speakingSeconds-m.active/1000)>Math.max(2,a.speakingSeconds*.3))return false
+  const pauseCount=a.pauses?.count
+  if(Number.isFinite(pauseCount)&&Math.abs(pauseCount-m.pauseCount)>Math.max(3,m.pauseCount*.25))return false
   if(a.elapsedPace&&Math.abs(a.elapsedPace-m.pace)>Math.max(15,m.pace*.2))return false
   // Never treat a clean caption alone as evidence of a filler-free run.
   if(r.config.itemId==='no-fillers'){

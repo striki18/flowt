@@ -925,7 +925,7 @@ export function NotesPage() {
             onClick={()=>openSection(tab.id)}
             className={
               view === tab.id
-                ? "rounded-full px-3 py-2 text-sm bg-[#19305b] text-white"
+                ? "rounded-full px-3 py-2 text-sm bg-[var(--navy)] text-white"
                 : "rounded-full px-3 py-2 text-sm text-muted hover:bg-card"
             }
           >
@@ -1580,7 +1580,7 @@ export function NotesPage() {
             <button
               type="submit"
               disabled={(!capture.trim() && !attachment) || disabled || recording || transcribing}
-              className="rounded-full bg-white px-3 text-sm font-medium text-[#13244a]"
+              className="rounded-full bg-white px-3 text-sm font-medium text-[var(--navy)]"
             >
               {busy ? "…" : "Send"}
             </button>

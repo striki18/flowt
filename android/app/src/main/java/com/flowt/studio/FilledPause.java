@@ -47,6 +47,7 @@ public class FilledPause extends Plugin {
     // At most six seconds of mono 16 kHz PCM. No recording is written to disk.
     @PluginMethod public void frames(PluginCall call) {
         worker.execute(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             if (idle != null) idle.cancel(false);
             try {
                 String data = call.getString("pcm","");

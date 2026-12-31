@@ -1,5 +1,5 @@
 import React,{useState,useEffect} from 'react'
-import {inspect,agrees} from './measure.mjs'
+import {agrees} from './measure.mjs'
 import {localWords} from '../src/studio/drop-speech'
 import {checkWords} from './word-check.mjs'
 import {scope} from '../src/studio/account-session'
@@ -12,7 +12,7 @@ const key=r=>'flowt.phone-measure.v1'+scope+'.'+r.id
 export function read(r){
   try{
     const v=JSON.parse(localStorage.getItem(key(r)))
-    if(v?.version===1&&v.finished===r.finishedAt&&v.duration===r.duration)return v
+    if(v?.version===2&&v.finished===r.finishedAt&&v.duration===r.duration)return v
   }catch{}
 }
 export function useChecks(){
@@ -24,6 +24,15 @@ export function useChecks(){
   },[])
 }
 const pending=new Map()
+let live=false
+const resumeChecks=new Set()
+export function setLivePractice(active){
+  live=active
+  if(!active){for(const resume of resumeChecks)resume();resumeChecks.clear()}
+}
+async function afterLivePractice(){
+  while(live)await new Promise(resolve=>resumeChecks.add(resolve))
+}
 export function checking(r){return pending.has(key(r))}
 export function capture(r,blob,lost=0){
   const k=key(r)
@@ -35,19 +44,34 @@ export function capture(r,blob,lost=0){
   pending.set(k,job)
   return job
 }
+async function inspectInWorker(blob,row,lost){
+  const decoder=new OfflineAudioContext(1,1,8000)
+  const audio=await decoder.decodeAudioData(await blob.arrayBuffer())
+  const samples=audio.getChannelData(0).slice()
+  const worker=new Worker(new URL('./measure-worker.mjs',import.meta.url),{type:'module'})
+  try{
+    return await new Promise((resolve,reject)=>{
+      const timer=window.setTimeout(()=>reject(Error('Speech analysis timed out')),20000)
+      worker.onmessage=({data})=>{clearTimeout(timer);if(data.result)resolve(data.result);else reject(Error('Speech analysis failed'))}
+      worker.onerror=()=>{clearTimeout(timer);reject(Error('Speech analysis failed'))}
+      worker.postMessage({samples,turns:row.transcript,duration:row.duration,lost},[samples.buffer])
+    })
+  }finally{worker.terminate()}
+}
 async function analyse(r,blob,lost){
-
-  const m=await inspect(blob,r,lost)
+  await afterLivePractice()
+  const m=await inspectInWorker(blob,r,lost)
   m.lost=lost
   m.finished=r.finishedAt;m.duration=r.duration
   if(m.ok&&!m.reconstructed){
-    try{m.acoustic=await acousticCheck(blob,r,args=>detector.frames(args))}
+    try{m.acoustic=await acousticCheck(blob,r,async args=>{await afterLivePractice();return detector.frames(args)})}
     catch{m.acoustic=null}
     if(m.acoustic){
       try{localStorage.setItem(key(r),JSON.stringify(m))}catch{}
       window.dispatchEvent(new Event('flowt:checked'))
     }
   }
+  await afterLivePractice()
   try{m.words=checkWords(r,await localWords(blob))}catch{m.words=null}
   try{localStorage.setItem(key(r),JSON.stringify(m))}catch{}
   return m
@@ -81,7 +105,7 @@ export function PhoneEvidence({row,recording}){
   const retry=row.recording&&!checking(row)?<button className="min-h-11 text-sm underline" disabled={state==='Checking…'} onClick={scan}>{state||'Check recording on phone'}</button>:null
   if(!m?.words&&!m?.acoustic)return <>{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
   if(!m.ok)return <p className="text-sm mt-3">Phone check inconclusive. Excluded from adaptive practice.</p>
-  return <details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check · {m.pauseCount} pauses · ≈ {m.pace} words/min</summary>
+  return <details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check · {m.pauseCount} pauses{m.words?.aligned?' · ≈ '+m.pace+' words/min':''}</summary>
     {m.acoustic?<div className="my-2">
       <strong>Possible um / uh sounds · {m.acoustic.length}</strong>
       <p>For review only. Missed sounds and false alarms are possible.</p>
@@ -90,7 +114,8 @@ export function PhoneEvidence({row,recording}){
     </div>:retry}
     {!m.words?<p>{checking(row)?"Checking transcript…":<>Transcript check unavailable. {retry}</>}</p>:<p>{m.words.matched} of {m.words.total} transcript words matched on device. {trusted(row)?'':'Inconclusive · excluded from adaptive practice.'}</p>}
     {m.words?.review.length>0&&<><p>Possible hesitations · unscored</p>{m.words.review.map(t=><button key={t} className="min-h-11 px-2 underline" disabled={!row.recording} onClick={()=>seek(t)}>{stamp(t)}</button>)}</>}
-    <p>Estimated from the recording and transcript, including pauses. {m.reconstructed?'Reconstructed timing. Excluded from adaptive practice.':''}</p>
+    {!m.words?.aligned&&<p>Pace unverified. The recording and transcript do not agree.</p>}
+    <p>Pauses of 0.36 seconds or longer, within learner turns. {m.reconstructed?'Reconstructed timing. Excluded from adaptive practice.':''}</p>
     <p className="my-2">{(m.active/1000).toFixed(1)}s active · {m.repeats} adjacent repeats{m.span!=null?' · Pitch range '+m.span+' semitones':''}</p>
     {m.gaps.length>0&&<><strong>Longest pauses</strong><div className="flex flex-wrap gap-2">{m.gaps.slice(0,3).map(g=><button key={g.at} className="min-h-11 underline" disabled={!row.recording} onClick={()=>seek(g.at)}>{stamp(g.at)} · {(g.length/1000).toFixed(1)}s</button>)}</div></>}
     {!m.acoustic&&row.recording&&m.sounds.length>0&&<><p>Isolated sounds · unclassified</p><div className="flex gap-3 flex-wrap">{m.sounds.slice(0,8).map(t=><button key={t} className="min-h-11 underline" onClick={()=>seek(t)}>{stamp(t)}</button>)}</div></>}

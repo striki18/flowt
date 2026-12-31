@@ -41,3 +41,15 @@ test('retention requires audio, duration and transcript agreement',()=>{
  r.score.coverage.events=[{second:1.4}]
  assert.equal(agrees(r,m),true)
 })
+
+test('short breaks count in elapsed pace without becoming reported pauses',()=>{
+ const pcm=new Float32Array(8*8000)
+ for(const [from,to] of [[.7,2],[2.2,3.5],[3.7,5]])for(let i=from*8000;i<to*8000;i++)
+   pcm[Math.round(i)]=.24*Math.sin(i*Math.PI/32)
+ const result=measure(pcm,[{...user,text:'one two three four five six seven eight'}],8)
+ assert.equal(result.pauseCount,0)
+ assert.ok(result.elapsed>result.active)
+ assert.ok(result.pace<Math.round(480000/result.active))
+ const row={config:{itemId:'solo'},score:{coverage:{},analytics:{words:8,speakingSeconds:result.active/1000,elapsedPace:result.pace,pauses:{count:8}}}}
+ assert.equal(agrees(row,result),false)
+})

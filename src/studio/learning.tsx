@@ -64,7 +64,7 @@ export function Suggested({sessions}:{sessions:Result[]}){
  return <Link className="my-3 flex min-h-12 items-center justify-between gap-2 px-1" state={{repeatId:next.repeatId,customConfig:sessions.find(r=>r.id===next.repeatId&&r.config.itemId==='custom-conversation')?.config}} to={next.url}><span><small className="block text-muted">{next.reason}</small><strong>{next.label}</strong></span><span aria-hidden>›</span></Link>
 }
 function Choices({names,set}:{names:string[],set:(value:string[])=>void}){
- return <div className="grid grid-cols-2 gap-2">{priorities.map(p=><button key={p.name} aria-pressed={names.includes(p.name)} className="rounded-xl border border-border px-3 py-2.5 text-left text-sm font-medium bg-card aria-pressed:bg-[#19305b] aria-pressed:text-white" onClick={()=>set(names.includes(p.name)?names.filter(n=>n!==p.name):[...names.slice(-1),p.name])}>{p.name}<span className="block text-xs font-normal opacity-80">{p.hint}</span></button>)}</div>
+ return <div className="grid grid-cols-2 gap-2">{priorities.map(p=><button key={p.name} aria-pressed={names.includes(p.name)} className="rounded-xl border border-border px-3 py-2.5 text-left text-sm font-medium bg-card aria-pressed:bg-[var(--navy)] aria-pressed:text-white" onClick={()=>set(names.includes(p.name)?names.filter(n=>n!==p.name):[...names.slice(-1),p.name])}>{p.name}<span className="block text-xs font-normal opacity-80">{p.hint}</span></button>)}</div>
 }
 export function FocusSettings(){
  const [names,set]=useState(chosen)
@@ -80,7 +80,7 @@ export function Welcome({done}:{done:()=>void}){
     <p className="mt-3 mb-5 text-muted">Choose up to two. You can change them later.</p>
     <Choices names={names} set={set}/>
    </section>
-   <footer><button className="min-h-12 w-full rounded-full bg-[#19305b] text-white font-semibold" onClick={()=>finish(names)}>Get started</button></footer>
+   <footer><button className="min-h-12 w-full rounded-full bg-[var(--navy)] text-white font-semibold" onClick={()=>finish(names)}>Get started</button></footer>
  </main>
 }
 function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string}){

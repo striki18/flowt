@@ -1,3 +1,4 @@
+import {Capacitor} from "@capacitor/core";
 import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 
 // The caller owns the microphone, recording and active clock. A socket can
@@ -13,7 +14,15 @@ export type VoiceConnection = {
   finish:()=>Promise<VoiceSnapshot>
   close:()=>void
 }
-const workletLoaded=new WeakSet<AudioContext>()
+const worklets=new WeakMap<AudioContext,Promise<void>>()
+export function prepareCapture(context:AudioContext){
+  const active=worklets.get(context)
+  if(active)return active
+  const ready=context.audioWorklet.addModule(new URL(import.meta.env.BASE_URL+'flowt-mic.js',location.origin).href)
+    .catch(error=>{worklets.delete(context);throw error})
+  worklets.set(context,ready)
+  return ready
+}
 function encode(bytes:Uint8Array) { let s='';for(let i=0;i<bytes.length;i+=0x4000)s+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(s) }
 export function pcm16(input:Float32Array,rate:number) {
   const count=Math.floor(input.length*16000/rate), data=new Uint8Array(count*2),view=new DataView(data.buffer)
@@ -27,10 +36,7 @@ function playbackBuffer(context:AudioContext,encoded:string,rate:number) {
 }
 export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:AudioContext,readAloud:boolean,events:Events,options:Options):Promise<VoiceConnection> {
   if(options.signal?.aborted)throw new Error('Connection cancelled.')
-  if(!workletLoaded.has(context)){
-    await context.audioWorklet.addModule(new URL(import.meta.env.BASE_URL+'flowt-mic.js',window.location.origin).href)
-    workletLoaded.add(context)
-  }
+  await prepareCapture(context)
   if(options.signal?.aborted)throw new Error('Connection cancelled.')
   const turns:Turn[]=options.initial?.turns.map(t=>({...t}))||[]
   let paused=true,closed=false,ready=false,settled=false,ending=false,begun=false
@@ -48,6 +54,14 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   const ws=new WebSocket(url);ws.binaryType='arraybuffer'
   let rejectSetup:(error:Error)=>void=()=>{}
   let timeout:number|undefined
+  let captionsTimer:number|undefined
+  const android=Capacitor.getPlatform()==="android"
+  let lastArrival=0,lastLength=0,jitter=0
+  function publishTurns(){
+    if(captionsTimer!==undefined)window.clearTimeout(captionsTimer)
+    captionsTimer=undefined
+    events.onTurns(turns.map(t=>({...t})))
+  }
   function accountAudio(node:AudioBufferSourceNode){
     const chunk=playback.get(node);if(!chunk)return
     playback.delete(node)
@@ -56,7 +70,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   }
   function stopAudio(){
     for(const node of [...playback.keys()]){accountAudio(node);try{node.stop()}catch{}}
-    playAt=0
+    playAt=0;lastArrival=0;lastLength=0;jitter=0
   }
   function snapshot():VoiceSnapshot{
     const queued=[...playback.values()].reduce((n,p)=>n+Math.max(0,Math.min(p.duration,context.currentTime-p.start))*1000,0)
@@ -71,7 +85,8 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     }else if(text.startsWith(current.text)){current.text=text;current.endMs=at}
     else {current.text+=text;current.endMs=at}
     if(speaker==='user'&&lastSpeech>=0&&lastSpeech>lastLatencySpeech)awaitingResponse=true
-    events.onTurns(snapshot().turns)
+    if(!android)publishTurns()
+    else if(captionsTimer===undefined)captionsTimer=window.setTimeout(publishTurns,80)
   }
   function failSetup(error:Error){
     if(settled)return
@@ -94,6 +109,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     if(!settled)failSetup(new Error('Connection cancelled.'))
     closed=true;ready=false;stopAudio();finishWaiting?.()
     options.signal?.removeEventListener('abort',close)
+    if(captionsTimer!==undefined)window.clearTimeout(captionsTimer)
     capture.port.onmessage=null
     try{capture.disconnect();source.disconnect();silence.disconnect()}catch{}
     if(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)ws.close(1000)
@@ -127,10 +143,20 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               const rate=Number(p.inlineData.mimeType.match(/rate=(\d+)/)?.[1]||24000)
               if(!Number.isFinite(rate)||rate<8000||rate>96000)continue
               const buffer=playbackBuffer(context,p.inlineData.data,rate),node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination)
-              const start=playAt>context.currentTime?playAt:context.currentTime+.085
+              const now=context.currentTime
+              const arrival=performance.now()/1000
+              if(lastArrival)jitter=.75*jitter+.25*Math.max(0,arrival-lastArrival-lastLength)
+              lastArrival=arrival;lastLength=buffer.duration
+              // Short lead on good connections. Allow extra lead on a bursty stream.
+              const lead=android?Math.min(.14,.045+jitter*1.5):.085
+              const start=playAt>now?playAt:now+lead
               playback.set(node,{start,duration:buffer.duration});node.onended=()=>accountAudio(node);node.start(start);playAt=start+buffer.duration
             }
-            if(sc.turnComplete){if(!options.quiet)current=undefined;finishWaiting?.()}
+            if(sc.turnComplete){
+              if(!options.quiet)current=undefined
+              if(captionsTimer!==undefined)publishTurns()
+              finishWaiting?.()
+            }
           }
           if(msg.goAway&&!ending)events.onError(new Error('Live practice may reconnect shortly. Your captured practice is retained.'))
         }catch{if(!closed)events.onError(new Error('The voice service returned an unreadable message.'))}

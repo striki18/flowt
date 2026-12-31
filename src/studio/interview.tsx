@@ -19,6 +19,8 @@ const saasRoles=[
    duties:'Build and close enterprise pipeline. Probe executive discovery, multithreading, procurement, a security review and mutual action plans. Ask how the candidate would quantify impact without making compliance guarantees.'},
 ] as const
 const roles=['HR','Hiring manager','CEO','Owner']
+const roleName:Record<string,string>={HR:"Recruiter","Hiring manager":"Hiring manager",CEO:"Executive",Owner:"Business owner"}
+const roleFocus:Record<string,string>={HR:"Experience and motivation","Hiring manager":"Skills and decisions",CEO:"Strategy and impact",Owner:"Customers and priorities"}
 const field='mt-3 w-full rounded-xl border border-border bg-background p-3 text-base'
 export async function resumeText(file:File){
   if(!/\.docx$/i.test(file.name))return extractReading(file)
@@ -95,16 +97,16 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
   },[step,company,position,site,siteUrl,attempt,geminiConfigured,connected,scenario,researchCompany])
   const jobOK=!!position.trim()&&!!company.trim()&&job.trim().length>=20&&siteOK
   const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?(onPhone?siteOK&&!!(position.trim()||company.trim()||job.trim()):jobOK):!!answers[step-1]?.trim()
-  return <section className={panel+" interview-card"} data-step={step} aria-label="Interview Preparation">
-    <div className="mb-5 flex items-center justify-between gap-2">
-      <h2 className={h2}>Interview Preparation</h2>
-      {(!onPhone||step===0)&&<Link className="p-2 text-sm text-primary" to="/studio/flow">{onPhone?"Back":"Close"}</Link>}
-    </div>
-    {((step===0&&!onPhone)||step===6)&&<div className="mb-5 grid gap-3 text-sm">
-      {onPhone&&<h3 className="text-base font-semibold">Job details <span className="text-muted font-normal">· optional</span></h3>}
-      <label>Role you’re interviewing for<input className={field+' mt-1'} placeholder="Job title" maxLength={120} value={position} onChange={e=>setPosition(e.target.value)}/></label>
-      <label>Company<input className={field+' mt-1'} placeholder="Company name" maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
-      <label>Job description<textarea className={field+' mt-1'} placeholder="Paste the job description" rows={4} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
+  return <section className={panel+" interview-card"+(onPhone?" interview-phone":"")} data-step={step} aria-label="Interview Preparation">
+    <header className="interview-header">
+      <h2 className={h2}>{onPhone&&step===6?"Job details":onPhone&&step===7?"Interview setup":"Interview Preparation"}</h2>
+      {(!onPhone||step===0)&&<Link className="interview-back" to="/studio/flow">{onPhone?"Back":"Close"}</Link>}
+    </header>
+    {((step===0&&!onPhone)||step===6)&&<div className="interview-fields">
+      {onPhone&&<p className="text-sm text-muted">Add whatever you know about the role.</p>}
+      <label>Job title<input className={field+' mt-1'} placeholder="e.g. Customer Success Manager" maxLength={120} value={position} onChange={e=>setPosition(e.target.value)}/></label>
+      <label>Company<input className={field+' mt-1'} placeholder="e.g. Northwind" maxLength={100} value={company} onChange={e=>setCompany(e.target.value)}/></label>
+      <label>Job description<textarea className={field+' mt-1'} placeholder="Paste the description or key responsibilities" rows={4} maxLength={12000} value={job} onChange={e=>setJob(e.target.value)}/></label>
       <details open={siteOK?undefined:true}>
         <summary className="cursor-pointer text-primary">Company link · optional</summary>
         <input type="url" inputMode="url" aria-label="Company website or LinkedIn" className={field+' mt-2'} placeholder="Website or LinkedIn URL" maxLength={1000} value={site} onChange={e=>setSite(e.target.value)} aria-invalid={!siteOK}/>
@@ -113,17 +115,18 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
       {!onPhone&&step===6&&!jobOK&&<p className="text-xs text-muted">Add the role, company and at least 20 characters of job description.</p>}
     </div>}
     {!step&&<div className="grid gap-3">
-      {onPhone&&<p className="text-sm text-muted">Practise for any role or company.</p>}
-      <label className={button+' relative'}>{busy?'Reading…':'Upload résumé'}<input className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Upload résumé" type="file" accept=".pdf,.txt,.docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f)}}/></label>
-      <p className="text-center text-xs text-muted">PDF · DOCX · TXT</p>
-      <button className={secondary} disabled={busy} onClick={()=>{setManual(true);setQuick(false);setDetailsAdded(!onPhone);fail('');go(1)}}>Enter manually</button>
-      {onPhone&&<button className={secondary} disabled={busy} onClick={()=>{
-        setQuick(true);setDetailsAdded(false);consent(false);go(7)
-      }}>Choose an interviewer</button>}
+      {onPhone&&<>
+        <p className="text-sm text-muted">Practise for any role or company.</p>
+        <button className={button} disabled={busy} onClick={()=>{
+          setQuick(true);setDetailsAdded(false);consent(false);go(7)
+        }}>Set up an interview</button>
+      </>}
+      <label className={secondary+' relative'}>{busy?'Reading…':'Upload résumé'}<input className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Upload résumé" type="file" accept=".pdf,.txt,.docx" disabled={busy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void upload(f)}}/></label>
+      <button className={secondary} disabled={busy} onClick={()=>{setManual(true);setQuick(false);setDetailsAdded(!onPhone);fail('');go(1)}}>Add experience manually</button>
       {error&&<p role="alert">{error}</p>}
     </div>}
     {onPhone&&step===0&&<details className="mt-5 rounded-xl border border-border p-3">
-      <summary className="cursor-pointer font-medium">SaaS sales presets</summary>
+      <summary className="cursor-pointer font-medium">SaaS sales practice scenarios</summary>
       <div className="mt-2 grid gap-2">{saasRoles.map(item=><button key={item.id} className={secondary} onClick={()=>{
         setScenario(item);setCompany(item.company);setPosition(item.position);setRole("Hiring manager");
         setJob("Fictional SaaS interview. The hiring manager is the "+item.interviewer+". Product and customers: "+item.product+" Hiring responsibilities and evaluation: "+item.duties);
@@ -137,7 +140,10 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
 
     {step===7&&<>
       {(scenario||detailsAdded)&&<><h3 className="company-heading">{company}</h3><p className="text-muted">{position}</p></>}
-      {onPhone&&!scenario&&<button className={secondary} onClick={()=>go(6)}>{detailsAdded?"Edit job details":"Add job details (optional)"}</button>}
+      {onPhone&&!scenario&&<div className="interview-detail-row">
+        <span>Job details</span>
+        <button className="interview-text-action" onClick={()=>go(6)}>{detailsAdded?"Edit details":"Add details"}</button>
+      </div>}
       {scenario&&<div className="my-3 rounded-xl bg-accent p-3 text-sm">
         <p className="font-medium">Fictional scenario · {scenario.interviewer}</p>
         <p className="mt-1">{scenario.product}</p>
@@ -155,18 +161,23 @@ export function Interview({start,disabled}:{start:(c:SessionConfig,brief:string)
         </>}
         {geminiConfigured&&<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={skip} onChange={e=>skipFacts(e.target.checked)}/>Use job details only</label>}
       </div>}
-      {!scenario&&<><fieldset className="mt-5"><legend>Interviewer</legend>
-        <div className="role-list">{roles.map(r=><button key={r} aria-pressed={role===r} className={role===r?button:secondary} onClick={()=>setRole(r)}>{r}</button>)}</div>
-      </fieldset></>}
-      <label className="my-5 flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={agree} onChange={e=>consent(e.target.checked)}/>Use my background and job details for this AI interview. The transcript and feedback are saved in the shared workspace.</label>
+      {!scenario&&<fieldset className="interview-personas"><legend>Who’s interviewing you?</legend>
+        <div className="role-list">{roles.map(r=><button type="button" key={r} aria-pressed={role===r} className="interview-role" onClick={()=>setRole(r)}>
+          <span><strong>{roleName[r]}</strong><small>{roleFocus[r]}</small></span>
+        </button>)}</div>
+      </fieldset>}
+      <label className="interview-consent"><input type="checkbox" checked={agree} onChange={e=>consent(e.target.checked)}/>
+        <span>I agree to use these details for this mock interview and save the transcript and feedback.</span>
+      </label>
       {!geminiConfigured&&<Link className="text-primary underline" to="/studio/settings">Set up voice in Settings</Link>}
     </>}
-    {step>0&&<div className="mt-5 flex justify-between gap-2">
+    {step>0&&<div className="interview-actions">
       <button className={secondary} onClick={()=>{if(scenario){setScenario(undefined);setJob("");setProfile("");setCompany("");setPosition("");go(0)}else if(onPhone&&step===6)go(7)
         else if(onPhone&&step===7)go(quick?0:5)
         else go(step===5&&!manual?0:step-1)}}>Back</button>
-      {step===7&&<Goals id="interview" level={level}/>}
-      {step<7?<button className={button} disabled={!valid} onClick={next}>Continue</button>:
+
+      {step===7&&<div className="interview-goals"><Goals id="interview" level={level}/></div>}
+      {step<7?<button className={button} disabled={!valid} onClick={next}>{onPhone&&step===6?"Save details":"Continue"}</button>:
       <button className={button} disabled={(researchCompany&&!scenario&&!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
         track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role),other:role,
         scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']

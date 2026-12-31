@@ -64,6 +64,10 @@ export default defineConfig(async env=>{
     swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(verifiedAttempt))')
    }
    if(file==='practice.tsx'){
+    swap('  function cleanup() {','  function cleanup() {\n    setLivePractice(false)')
+    swap("    phase.current='starting';setRun(", "    setLivePractice(true);phase.current='starting';setRun(")
+    swap('    {score.analytics&&<div', '    {score.analytics&&trusted(result)&&<div')
+
     swap('(sales||interview||!!practice.result&&isFlow)', '(sales||!!practice.result&&isFlow&&!interview)')
     code=code.replaceAll('>‹ Apply</Link>', '>Back</Link>')
     swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat }')
@@ -78,13 +82,13 @@ export default defineConfig(async env=>{
     swap('    {score.breakdown&&<div', '      <SkillChange row={result} previous={previous} comparable={sameCoverage} verified={learnable(result)}/>{score.breakdown&&<div')
     swap('<ScoreGauge score={score.overall}/>','{trusted(result)?<ScoreGauge score={score.overall}/>:<small>{checking(result)?"Checking…":"Estimate · "+score.overall.toFixed(1)+" / 10"}</small>}')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
-    swap('    {score.analytics&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>
-    {score.analytics&&<div`)
+    swap('    {score.analytics&&trusted(result)&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>
+    {score.analytics&&trusted(result)&&<div`)
     swap('score.coverage?.uncertain?(score.analytics.fillers', " !trusted(result)||score.status!=='scored'||!score.audioAnalyzed?'Unverified':score.coverage?.uncertain?(score.analytics.fillers")
     swap("score.analytics.fillers||'None confirmed'","score.analytics.fillers||'No verified count'")
    }
    changed.add(file)
-   return "import {SkillChange,useChecks,capture,trusted,PhoneEvidence,checking} from '../../android/phone-evidence.jsx'\n"+code
+   return "import {SkillChange,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
   },
   buildEnd(error){if(!error&&changed.size!==6)throw Error('Missing Android evidence integration')}
  })
