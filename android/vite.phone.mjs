@@ -8,7 +8,7 @@ export default defineConfig(async env=>{
   name:'phone-evidence', enforce:'pre',
   transform(code,id){
    const file=id.replaceAll('\\','/').split('/src/studio/')[1]
-   if(!['practice.tsx','services.ts','comparison.ts','growth.tsx','pages.tsx','voice-settings.tsx'].includes(file))return
+   if(!['practice.tsx','services.ts','comparison.ts','growth.tsx','pages.tsx','voice-settings.tsx','benchmark.ts'].includes(file))return
    function swap(before,after){
     if(!code.includes(before))throw Error('Android integration changed: '+file+' '+before)
     code=code.replace(before,after)
@@ -48,6 +48,11 @@ export default defineConfig(async env=>{
     swap('item.config.track === track && !item.config.benchmark','verifiedAttempt(item) && item.config.track === track && !item.config.benchmark')
     swap('<SpeechPatterns sessions={sessions}/>','<SpeechPatterns sessions={sessions.filter(verifiedAttempt)}/>')
    }
+   if(file==='benchmark.ts'){
+    const start=code.indexOf('export function fillers(')
+    if(start<0)throw Error('Android benchmark measurements changed')
+    code=code.slice(0,start)+"export {acousticRate as fillers} from '../../android/phone-evidence.jsx'\n"
+   }
    if(file==='growth.tsx'){
     const start=code.indexOf(' const empty=',code.indexOf('export function Growth('))
     const end=code.indexOf('<nav className="settings-group" aria-label="Track details"',start)
@@ -58,6 +63,7 @@ export default defineConfig(async env=>{
     code="import {TrackInsights} from '../../android/recent.jsx'\n"+code
     swap("['book','vocabulary','Active vocabulary',due?due+' due':''],", "")
     swap("['calendar','history','Session history',''],['audio','archive','Recordings','']", "['calendar','history','Session history',''],['book','retention','Retention','']")
+    swap("'Fillers/min'","'Um / uh per speaking min'")
     swap('Complete reviews to see retention.', 'Retention needs verified practice and a later review.')
     swap("const score=(r?:Result)=>r?.score", "const score=(r?:Result)=>r&&!verifiedAttempt(r)?'Unverified':r?.score")
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code
@@ -85,13 +91,14 @@ export default defineConfig(async env=>{
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
     swap('    {score.analytics&&trusted(result)&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording} baseline={baseline}/>
     {score.analytics&&trusted(result)&&<div`)
-    swap('score.coverage?.uncertain?(score.analytics.fillers', " !trusted(result)||score.status!=='scored'||!score.audioAnalyzed?'Unverified':score.coverage?.uncertain?(score.analytics.fillers")
-    swap("score.analytics.fillers||'None confirmed'","score.analytics.fillers||'No verified count'")
+    code=code.split('\n').filter(line=>!line.includes('Filler examples · estimated times')).map(line=>
+      line.replace(/<div><dt>Fillers detected<\/dt>.*?<\/dd><\/div>/,'')
+        .replace(/<p>\{previous.score.coverage\?\.uncertain\?'Uncertain filler count'.*?fillers'\}<\/p>/,'')).join('\n')
    }
    changed.add(file)
    return "import {SkillChange,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
   },
-  buildEnd(error){if(!error&&changed.size!==6)throw Error('Missing Android evidence integration')}
+  buildEnd(error){if(!error&&changed.size!==7)throw Error('Missing Android evidence integration')}
  })
  cfg.build.outDir='android/build/phone/dist'
  return cfg

@@ -1,6 +1,6 @@
 // FrameHold V3 operates at 16 kHz, with one prediction every 20 ms.
 // Keep only the central four seconds per window, then group across seams.
-export async function detect(samples,turns,infer){
+export async function detect(samples,infer){
   const pairs=[]
   const step=64000
   for(let offset=0;offset<samples.length;offset+=step){
@@ -18,19 +18,15 @@ export async function detect(samples,turns,infer){
     const first=(offset-start)/320
     pairs.push(...batch.slice(2*first,2*(first+Math.min(200,Math.ceil((samples.length-offset)/320)))))
   }
-  return decodeFrames(pairs,turns)
+  return decodeFrames(pairs)
 }
 
-export function decodeFrames(pairs,turns){
+export function decodeFrames(pairs){
   const events=[]
-  const user=turns.filter(t=>t.speaker==='user'),other=turns.filter(t=>t.speaker!=='user')
-  const overlap=(t,a,b)=>t.startMs<b&&t.endMs>a
   let start=-1,end=-1
   function flush(){
     if(start<0||end-start<4)return
     const at=start*20,until=end*20
-    if(!user.length||other.some(t=>overlap(t,at,until))||
-       (other.length&&!user.some(t=>t.startMs<=at&&t.endMs>=until)))return
     let uh=0,um=0
     for(let i=start;i<end;i++){uh+=pairs[i*2];um+=pairs[i*2+1]}
     events.push({at,until,label:um>uh?'um':'uh'})
@@ -44,10 +40,19 @@ export function decodeFrames(pairs,turns){
   return events
 }
 
-export async function acousticCheck(blob,row,infer){
+// The count is measured on the mic file alone. Captions, drill metadata
+// and coach scores enter only when verifying the use of that count.
+export async function acousticCheck(blob,infer){
   const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer())
-  if(Math.abs(audio.duration-row.duration)>Math.max(2.2,row.duration*.06))throw Error('Timing mismatch')
-  return detect(audio.getChannelData(0),row.transcript,infer)
+  return detect(audio.getChannelData(0),infer)
+}
+
+export function attributedFillers(events,turns){
+  const others=turns.filter(t=>t.speaker!=='user')
+  if(!others.length)return turns.some(t=>t.speaker==='user')?events:[]
+  const users=turns.filter(t=>t.speaker==='user')
+  return events.filter(({at,until})=>users.some(t=>t.startMs<=at&&t.endMs>=until)&&
+    !others.some(t=>t.startMs<until&&t.endMs>at))
 }
 
 // A mismatch can veto a measurement. It can never promote a provisional one.
