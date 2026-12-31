@@ -440,7 +440,8 @@ export function NotesPage() {
   }
   function addText(value:string){
     const clean = value.trim();
-    if ((!clean && !attachment) || recording || transcribing) return;
+    if ((!clean && !attachment) || recording || transcribing || operation.current || !ready || !writable) return;
+    input.current?.blur();
     void runAction(async () => {
       if (attachment) {
         await addBook(attachment, clean);
@@ -456,6 +457,7 @@ export function NotesPage() {
         await saveItem(item);
         propose(when===undefined?null:{id:item.id,when})
         if(item.url)void preview(item)
+        setStatus(when===undefined?"Saved.":"Saved. Confirm the reminder time.")
       }
       sent();
       try {
@@ -1154,7 +1156,9 @@ export function NotesPage() {
                         </button>
                       )}
 
-                      {item&&proposal?.id===item.id?<Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
+                      {item&&proposal?.id===item.id?
+                        (view==="home"||view==="notes"||view==="tasks")?null:
+                        <Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
                         item?.remindAt?<button className="mt-1 flex min-h-10 items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder" onClick={()=>propose({id:item.id,when:localDate(item.remindAt!)})}>
                           <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
                         </button>:item?.task==="open"?<button className="task-bell" aria-label="Set task time" onClick={()=>propose({id:item.id,when:suggestedTime(item.body)})}><Icon name="bell"/></button>:null}
@@ -1455,6 +1459,12 @@ export function NotesPage() {
       )}
       {(view === "home" || view==="notes" || view==="tasks") && !active && (
         <div className="library-dock">
+          {proposal&&(()=>{
+            const item=data.items.find(entry=>entry.id===proposal.id)
+            if(!item)return null
+            return <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt}
+              disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>
+          })()}
           {voiceDraft && !busy && (
             <div>
               <label className="block text-sm font-medium">Check transcript

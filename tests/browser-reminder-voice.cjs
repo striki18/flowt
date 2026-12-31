@@ -79,6 +79,23 @@ const assert=require('node:assert/strict')
   await suggestion.getByRole('button',{name:'Dismiss'}).click()
   assert.equal(await page.getByLabel('Scheduled reminder').count(),1)
   console.log('Recovered reminder asks for confirmation directly')
+  for(const [text,clock] of [
+    ['remind me to cancel chatgpt on jan 12','09:00'],
+    ['remin me to cancel before...on jan 12','09:00'],
+    ['drop book on wednesday 2 pm','14:00']
+  ]){
+    const input=page.getByLabel('Capture a memory')
+    await input.fill(text)
+    await click('Send')
+    await page.waitForFunction(()=>document.querySelector('[aria-label="Capture a memory"]')?.value==='')
+    const suggestion=page.getByRole('group',{name:'Reminder suggestion'})
+    await suggestion.waitFor()
+    await suggestion.getByRole('button',{name:'Change time'}).click()
+    assert.ok((await suggestion.getByLabel('Reminder date and time').inputValue()).endsWith('T'+clock))
+    await suggestion.getByRole('button',{name:'Dismiss'}).click()
+    assert.equal(await page.getByLabel('Saved messages').getByText(text,{exact:true}).count(),1)
+  }
+  console.log('Three typed reminders save on one Send and offer the right time')
   console.log('Voice task with simulated transcription passed')
   assert.equal(uploads,0)
   console.log('Voice recording with simulated transcript: immediate confirmation and 18:30 schedule passed')

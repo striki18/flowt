@@ -1,8 +1,11 @@
+const months = ['january','february','march','april','may','june','july','august','september','october','november','december']
 const weekdays = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
 const numbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty','thirty','forty','fifty']
 const values = [...Array.from({length:21},(_,i)=>i),30,40,50]
 function normalize(input:string){
   return input.toLowerCase().replace(/https?:\/\/\S+/g,'').replace(/[’]/g,"'")
+    .replace(/\b(jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(?=\d)/g,
+      (_,abbr)=>months.find(month=>month.startsWith(abbr))+' ')
     .replace(/\b([ap])\s*\.?\s*m\b\.?/g,'$1m')
     .replace(/\bhalf an hour\b/g,'30 minutes').replace(/\b(?:an?|one) (hour|minute|day|week)\b/g,'1 $1')
     .replace(new RegExp('\\b('+numbers.join('|')+')\\b','g'),word=>String(values[numbers.indexOf(word)]))
@@ -72,13 +75,13 @@ export function calendarFile(title:string, due:number){
 // Recognise commands conservatively. A date alone is not an instruction.
 export function captureKind(input:string):"note"|"task"|"reminder" {
   const text=normalize(input.trim()).trim()
-  if(/^(?:(?:hey flowt|please|also|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder(?=:|\s+to\b)|don't let me forget)\b/.test(text))return "reminder"
+  if(/^(?:(?:hey flowt|please|also|can you|could you|would you) )*(?:remin[d]? me|set (?:a )?reminder|reminder(?=:|\s+to\b)|don't let me forget)\b/.test(text))return "reminder"
   if(!text || /^(?:note|idea|thought|journal)\s*:/i.test(text))return "note"
   const marked=/^(?:to[ -]?do|task)\s*:\s*\S|^(?:- )?\[ \]\s*\S/.test(text)
   if(!marked && (/[?\n]/.test(input)||/\byesterday\b/.test(text)))return "note"
   const command=text.replace(/^(?:please |can you |could you )/,"")
   const intent=/^(?:i (?:need|have|want) to|i (?:must|should)|remember to|don't forget to|need to|have to)\s+\w/.test(command)
-  const action=/^(?:pay|call|email|text|send|renew|submit|review|book|buy|meet|pick up|collect|finish|check|follow up|visit|attend|take|bring|return|cancel|schedule|order|water|deliver|prepare|update|contact|write|reply|wash|clean|fix|complete|make|organize|organise|arrange|pick|drop off|print|post|upload|download|read|get|do|plan|ask|confirm|sign|file|remind|replace|practice|practise|draft|pack|reschedule|discuss|watch|repair|remove|add|create|find|sort|research|go to|walk|cook|refill|change|charge|apply for|message)\s+\S/.test(command)
+  const action=/^(?:pay|call|email|text|send|renew|submit|review|book|buy|meet|pick up|collect|finish|check|follow up|visit|attend|take|bring|return|cancel|schedule|order|water|deliver|prepare|update|contact|write|reply|wash|clean|fix|complete|make|organize|organise|arrange|pick|drop(?: off)?|print|post|upload|download|read|get|do|plan|ask|confirm|sign|file|remind|replace|practice|practise|draft|pack|reschedule|discuss|watch|repair|remove|add|create|find|sort|research|go to|walk|cook|refill|change|charge|apply for|message)\s+\S/.test(command)
   const description=/^(?:review of|book (?:notes?|reviews?|titles?|summary|recommendations?|club)|call (?:with|from|log)|email (?:from|address)|water (?:is|was|has)|read about|update (?:from|on)|(?:\w+) (?:is|was|has|went|had|seems|feels|can|will|should|looks))\b/.test(command)
   if(!marked && !intent && (!action || description))return "note"
   const dated=/\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at \d{1,2}|in \d+ (?:minute|min|hour|hr|day|week)s?|\d{1,2}(?::\d\d)?\s*[ap]m|\d{1,2}:\d\d|\d{4}-\d\d-\d\d|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b/.test(text)
