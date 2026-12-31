@@ -305,7 +305,7 @@ export function SettingsPage() {
         <FocusSettings/>
         <VoiceSettings/>
           <details name="preferences"><summary><Icon name="theme" size={19}/>Appearance</summary><Themes/></details>
-        <details name="preferences"><summary><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Flow and Train. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
+        <details name="preferences"><summary className="with-info"><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Flow and Train. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
         <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts</summary>

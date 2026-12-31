@@ -294,6 +294,7 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .settings-group summary,.settings-group>a{display:flex;align-items:center;gap:14px;min-height:58px;font-weight:500;cursor:pointer}
 .settings-group summary::-webkit-details-marker{display:none}
 .settings-group summary:after,.settings-group>a:after{content:'';margin-left:auto;width:8px;height:8px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);opacity:.55}
+.settings-group summary.with-info:after{margin-left:0}
 .settings-group details[open]>summary:after{transform:rotate(135deg)}
 .settings-group details[open]{padding-bottom:16px}
 .settings-group .theme-picker{border:0;padding:0}

@@ -68,7 +68,7 @@ function Choices({names,set}:{names:string[],set:(value:string[])=>void}){
 }
 export function FocusSettings(){
  const [names,set]=useState(chosen)
- return <details name="preferences"><summary>Learning goals<Info title="Learning goals">Pick up to two skills to guide practice suggestions. Flowt also considers past attempts and skills due for review.</Info></summary><div className="pb-4"><p className="mb-3 text-sm text-muted">Choose up to two.</p><Choices names={names} set={v=>{remember(v);set(v)}}/></div></details>
+ return <details name="preferences"><summary className="with-info"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>Learning goals<Info title="Learning goals">Pick up to two skills to guide practice suggestions. Flowt also considers past attempts and skills due for review.</Info></summary><div className="pb-4"><p className="mb-3 text-sm text-muted">Choose up to two.</p><Choices names={names} set={v=>{remember(v);set(v)}}/></div></details>
 }
 export function Welcome({done}:{done:()=>void}){
  const [step,move]=useState(0)
