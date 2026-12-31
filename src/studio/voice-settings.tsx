@@ -1,3 +1,4 @@
+import {Info} from "./info"
 import { useEffect, useRef, useState } from "react";
 import { catalog, downloaded, downloadVoice, ids, type Narrator } from "./voice-files";
 import { get, update } from "./library-store";
@@ -108,7 +109,7 @@ export function VoiceSettings() {
         >
           <path d="M3 14v-2a9 9 0 0118 0v2M3 14h4v7H5a2 2 0 01-2-2zM21 14h-4v7h2a2 2 0 002-2z" />
         </svg>
-        Voices
+        Voices<Info title="Voices">Download optional voices for Read. You can also choose an installed voice in the player. Voice accent controls your practice partner.</Info>
       </summary>
       <p className="text-xs text-muted mb-2">
         {ready.length

@@ -16,8 +16,8 @@ function Home() {
       <header className="flex items-center justify-between"><h1 className="font-display text-4xl font-semibold">Flowt</h1>
         <Link className="grid size-11 place-items-center" aria-label="Settings" to="/studio/settings"><Icon name="settings" size={23}/></Link>
       </header>
-      {([['train','Flow','Speaking drills','audio'],['flow','Train','Real conversations','chat'],['read','Read','Books & audio','book'],['notes','Notes','Ideas & links','note']] as const).map(([path,label,hint,icon])=>
-        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="launch-label flex-1"><strong className="block font-display text-2xl">{label}</strong><span className="text-sm">{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
+      {([['train','Flow','Speaking drills','audio'],['flow','Train','Real conversations','chat'],['read','Read','Books & audio','book'],['notes','Notes','Ideas, tasks, reminders, thoughts','note']] as const).map(([path,label,hint,icon])=>
+        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="launch-label flex-1"><strong className="block font-display text-2xl">{label}</strong><span className={path==="notes"?"text-[13px] tracking-tight":"text-sm"}>{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
     </main>
     <div className="hidden md:block"><Marketing /></div>
   </>

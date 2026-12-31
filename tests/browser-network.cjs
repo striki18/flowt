@@ -11,7 +11,7 @@ const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   await p.goto(origin+'/')
   await p.getByRole('button',{name:'Skip',exact:true}).click()
-  await p.getByText('Ideas & links',{exact:true}).click()
+  await p.getByText('Ideas, tasks, reminders, thoughts',{exact:true}).click()
   await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
   assert(!/nexus/i.test(await p.locator('body').innerText()))
   const click=name=>p.getByRole('button',{name,exact:true}).click()

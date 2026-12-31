@@ -1,3 +1,4 @@
+import {androidRead,androidVoices,speakAndroid} from "./android-read"
 import {catalog,downloaded,isNarrator,type Narrator} from "./voice-files"
 import {speakLocal} from "./local-speech"
 import {BookRecall} from "./book-recall"
@@ -197,6 +198,12 @@ export function Reader() {
   useEffect(()=>{void downloaded().then(refreshVoices).catch(()=>{})},[])
   const [voices,setVoices]=useState(installedVoices)
   useEffect(()=>{
+    if(androidRead){
+      const refresh=()=>void androidVoices().then(setVoices).catch(()=>setVoices([]))
+      refresh()
+      window.addEventListener("focus",refresh)
+      return ()=>window.removeEventListener("focus",refresh)
+    }
     const synth=window.speechSynthesis
     if(!synth)return
     const refresh=()=>setVoices(installedVoices())
@@ -616,7 +623,7 @@ export function Reader() {
       warn("Download this voice again in Settings or choose a device voice.")
       return
     }
-    if(!isNarrator(options.voice) && (!voice || !window.SpeechSynthesisUtterance)){
+    if(!isNarrator(options.voice) && (!voice || (!androidRead && !window.SpeechSynthesisUtterance))){
       warn("No local voice available. Install a speech voice on this device.")
       return
     }
@@ -644,6 +651,11 @@ export function Reader() {
         localStop.current=speakLocal(options.voice,pages,n,from,options.rate,options.pitch,
           (i,at)=>{if(token===run.current){prepare(false);update(i,at)}},(i,at)=>{if(token===run.current)heard(book.id,pages,i,at)},finish)
       }catch{finish(Error("Could not start audio. Try a device voice."))}
+      return
+    }
+    if(androidRead && voice){
+      localStop.current=speakAndroid(voice.voiceURI,pages,n,from,options.rate,options.pitch,update,
+        (i,at)=>{if(token===run.current)heard(book.id,pages,i,at)},finish)
       return
     }
     // Keep a second utterance queued so the device need not wait for a React render.

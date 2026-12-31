@@ -1,3 +1,4 @@
+import {Info} from "./info"
 import {taskPermissionMessage,askForTasks,onPhone,exactAllowed,allowExact,syncNotes} from './phone-reminders'
 import {Suggestion,localDate,LinkArt,useHold} from './note-actions'
 import {scope} from './account-session'
@@ -818,7 +819,7 @@ export function NotesPage() {
     >
       <title>Notes — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-4xl">{view==="home"?"Notes":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
+        <h1 className="font-display text-4xl">{view==="home"?"Notes":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}{view==="graph"&&<Info title="Graph">Each dot represents a note. Lines show connections such as shared keywords. Tap a dot to explore.</Info>}</h1>
         <div className="flex items-center gap-2">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
             <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>

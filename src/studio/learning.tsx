@@ -1,3 +1,4 @@
+import {Info} from "./info"
 import {transferFor} from './transfer'
 import {lessonFor} from './lessons'
 import {useState} from 'react'
@@ -67,7 +68,7 @@ function Choices({names,set}:{names:string[],set:(value:string[])=>void}){
 }
 export function FocusSettings(){
  const [names,set]=useState(chosen)
- return <details name="preferences"><summary>Learning goals</summary><div className="pb-4"><p className="mb-3 text-sm text-muted">Choose up to two.</p><Choices names={names} set={v=>{remember(v);set(v)}}/></div></details>
+ return <details name="preferences"><summary>Learning goals<Info title="Learning goals">Pick up to two skills to guide practice suggestions. Flowt also considers past attempts and skills due for review.</Info></summary><div className="pb-4"><p className="mb-3 text-sm text-muted">Choose up to two.</p><Choices names={names} set={v=>{remember(v);set(v)}}/></div></details>
 }
 export function Welcome({done}:{done:()=>void}){
  const [step,move]=useState(0)
