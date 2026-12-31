@@ -1,4 +1,3 @@
-import {freeChat,memory,remember} from './partner-memory'
 import {Recap} from './recap'
 import {PresentationSetup,SectionReview,checkpoint,clearCheckpoint} from './presentation-setup'
 import {planOf,type Plan} from './presentation'
@@ -15,7 +14,6 @@ import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
-import {Conversations} from './conversations'
 import {sessionVariation,spokenTargets} from './retention'
 import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, scenarioVersion } from './scenario-depth'
@@ -316,7 +314,7 @@ function usePractice(track:Track) {
     return ()=>{active=false;document.removeEventListener('visibilitychange',visible);window.clearTimeout(retryTimer);releaseWake();clearInterval(interval)}
   }, [run?.status])
   useEffect(()=>{
-    if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End this session.')}
+    if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
   useEffect(() => {
     if (!run||draftOnDevice) return
@@ -342,7 +340,7 @@ function usePractice(track:Track) {
     if(voice.current)captureSnapshot(voice.current.snapshot())
     else captured.current={...captured.current,turns:transcript.current}
     closeTransport();releaseWake();setPhase('disconnected')
-    setMessage(error.message+' Reconnect or end the session.')
+    setMessage(error.message+' Captured speech is retained. Reconnect or end and score.')
     if(wasLive&&!automaticRetry.current&&navigator.onLine){
       automaticRetry.current=true
       autoTimer.current=window.setTimeout(()=>{if(request===pending.current&&phase.current==='disconnected')void reconnect()},1000)
@@ -350,7 +348,7 @@ function usePractice(track:Track) {
   }
   async function attach(ticket:LiveSetup,request:number,version:number,continuation:boolean){
     const mic=stream.current,context=audioContext.current
-    if(!mic||!context||mic.getAudioTracks().every(t=>t.readyState==='ended'))throw new Error('Microphone is no longer available. End this session.')
+    if(!mic||!context||mic.getAudioTracks().every(t=>t.readyState==='ended'))throw new Error('Microphone is no longer available. End and score the captured practice.')
     const controller=new AbortController();transportAbort.current=controller
     const connection=await connectLive(ticket,mic,context,voiceSettings.current.readAloud,{
       onInput:level=>{
@@ -383,17 +381,10 @@ function usePractice(track:Track) {
     }catch{setMessage('Recording unavailable. Your coach can still review the transcript.')}
   }
   const [jobLabel,labelJob]=useState('')
-  const partnerNotes=useRef<string|undefined>(undefined)
   const briefRef=useRef<string|undefined>(undefined)
   async function start(config:SessionConfig,brief?:string) {
     if(phase.current||recovering)return
-    if(!config.benchmark&&config.itemId!=='speaker-chat')config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
-    partnerNotes.current=undefined
-    if(config.itemId==='speaker-chat'){
-      const m=memory(config.other)
-      config={...config,variant:m.count%15}
-      partnerNotes.current=m.notes.join('\n')
-    }
+    if(!config.benchmark)config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
     mutedRef.current=false;setMuted(false)
     plan.current=planOf(config);markers.current=[];selectSection(0)
     briefRef.current=brief
@@ -415,13 +406,13 @@ function usePractice(track:Track) {
       mic=await practiceMic()
       if(request!==pending.current){mic.getTracks().forEach(t=>t.stop());return}
       stream.current=mic
-      const ticket=await cloud.start(config,voiceSettings.current.accent,brief,partnerNotes.current);ticketId=ticket.id
+      const ticket=await cloud.start(config,voiceSettings.current.accent,brief);ticketId=ticket.id
       if(request!==pending.current){void cloud.abandon(ticket.id).catch(()=>{});return}
       sessionId.current=ticket.id
       const connection=await attach(ticket,request,version,false)
       if(!connection)return
       // Start the recording and clock only after the voice transport is ready.
-      clock.current.start();if(!freeChat(config))startRecorder(mic,request);setPhase('live');connection.begin()
+      clock.current.start();startRecorder(mic,request);setPhase('live');connection.begin()
     }catch(e){
       mic?.getTracks().forEach(t=>t.stop())
       if(ticketId)void cloud.abandon(ticketId).catch(()=>{})
@@ -434,7 +425,7 @@ function usePractice(track:Track) {
     const request=pending.current,version=++transportVersion.current
     setPhase('reconnecting');setMessage('Reconnecting the same practice…')
     try{
-      const ticket=await cloud.reconnect(sessionId.current,voiceSettings.current.accent,captured.current.turns,briefRef.current,partnerNotes.current)
+      const ticket=await cloud.reconnect(sessionId.current,voiceSettings.current.accent,captured.current.turns,briefRef.current)
       if(request!==pending.current||version!==transportVersion.current||(phase.current as Run['status']|null)!=='reconnecting')return
       const connection=await attach(ticket,request,version,true)
       if(!connection)return
@@ -444,7 +435,7 @@ function usePractice(track:Track) {
     }catch(e){
       if(request===pending.current&&version===transportVersion.current){
         clock.current.pause();pauseRecorder();closeTransport();setPhase('disconnected')
-        setMessage((e instanceof Error?e.message:'Could not reconnect.')+' You can end this session.')
+        setMessage((e instanceof Error?e.message:'Could not reconnect.')+' Your captured practice can still be saved.')
       }
     }
   }
@@ -468,7 +459,6 @@ function usePractice(track:Track) {
       phase.current=null;durableDraft.current=false;setDraftOnDevice(false)
       void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
-      remember(data.config,data.turns)
       clearCheckpoint(data.config);setResult(saved.result);setRun(null);setRecording(false);setMessage(displayCopy(saved.warning||''))
     }catch(e){if(request===pending.current){
       phase.current='save_failed';setRun(old=>old?{...old,status:'save_failed'}:old)
@@ -484,13 +474,6 @@ function usePractice(track:Track) {
     let actualTurns=transcript.current
     let activity:VoiceActivity=captured.current.activity
     try{if(voice.current){const value=await voice.current.finish();actualTurns=value.turns;activity=value.activity}}catch{}
-    if(freeChat(run.config)){
-      if(request!==pending.current)return
-      const stored=remember(run.config,actualTurns)
-      discard()
-      if(!stored)setMessage('Conversation ended. Memory could not be saved.')
-      return
-    }
     cleanup()
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
@@ -503,7 +486,7 @@ function usePractice(track:Track) {
     try{await putPending(data);if(request===pending.current){durableDraft.current=true;setDraftOnDevice(true)}}catch{if(request===pending.current)setMessage('Local draft storage is unavailable; keep this page open until the attempt is saved.')}
     if(request===pending.current)await save()
   }
-  return {section,advance,meter,jobLabel,muted,toggleMic,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,warnTime:()=>voice.current?.prompt('Only twenty percent of the time remains. Briefly remind me of the deadline and ask a relevant audience question.'),next:()=>voice.current?.prompt(run?.config.itemId==='speaker-chat'?'Continue the conversation with a natural follow-up.':plan.current?'Ask the next audience question about my presentation.':undefined)}
+  return {section,advance,meter,jobLabel,muted,toggleMic,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,warnTime:()=>voice.current?.prompt('Only twenty percent of the time remains. Briefly remind me of the deadline and ask a relevant audience question.'),next:()=>voice.current?.prompt(plan.current?'Ask the next audience question about my presentation.':undefined)}
 }
 
 function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> }) {
@@ -542,7 +525,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
     {run.config.itemId==='interview'&&<div className="speaker-badge" aria-hidden="true">{run.config.other==='Hiring manager'?'HM':run.config.other==='Owner'?'O':run.config.other}</div>}
     <div className="session-heading flex flex-wrap items-start justify-between gap-4">
       <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.itemId==='interview'?run.config.other:run.config.title}</h2><p className="mt-1 text-sm text-muted break-words">{practice.jobLabel||run.config.subtitle}</p></div>
-      <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':freeChat(run.config)?'Ending…':'Assessing…'}</div>
+      <div className="rounded-full bg-accent px-3 py-2 text-sm font-medium tabular-nums text-primary">{time(run.duration)} · {run.status==='live'?'In practice':run.status==='paused'?'Paused':run.status==='starting'?'Connecting…':run.status==='disconnected'?'Disconnected':run.status==='reconnecting'?'Reconnecting…':run.status==='save_failed'?'Not saved':'Assessing…'}</div>
     </div>
     {message && <p role="status" className="mt-3 text-sm text-muted">{message}</p>}
     {run.status==='starting' && <p className="mt-3 text-sm text-muted">Allow microphone access to start speaking.</p>}
@@ -565,9 +548,9 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       <div className="call-options"><button type="button" disabled={run.status!=='live'} aria-pressed={practice.muted} onClick={practice.toggleMic}><Icon name="mic"/>{practice.muted?'Unmute':'Mute'}</button><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label></div>
     </>}
     <div className="live-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{freeChat(run.config)?'End conversation':run.config.itemId==='speaker-chat'?'End conversation & score':run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button>{(!p||p.style==='Realistic')&&<button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>{p?'Take questions':'Next prompt'} <Icon name="arrow" /></button>}</>}
+      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button>{(!p||p.style==='Realistic')&&<button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>{p?'Take questions':'Next prompt'} <Icon name="arrow" /></button>}</>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
-      {run.status==='finishing' && <p role="status" className="text-sm text-muted">{freeChat(run.config)?'Ending conversation…':'Saving your transcript and preparing feedback…'}</p>}
+      {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and preparing feedback…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
     </div>
   </section>
@@ -595,9 +578,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const negotiation=search.get('drill')?.startsWith('negotiation-')&&drills.some(d=>d.id===search.get('drill'))
   const presentation=search.get('drill')==='presentation'
   const workplace=drills.some(d=>d.category==='workwords'&&d.id===search.get('drill'))
-  const preview=import.meta.env.VITE_PRIVATE_GUESTS==='yes'
-  const conversation=preview&&route==='flow'&&search.has('conversations')
-  const track=negotiation||presentation||workplace||conversation?'train':route
+  const track=negotiation||presentation||workplace?'train':route
   const practice = usePractice(track)
   const { workspace, connected, connecting, geminiConfigured, connect } = useStudio()
   const isFlow = track === 'flow'
@@ -682,14 +663,14 @@ export function PracticePage({ track:route }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace||conversation)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={conversation?"Conversations":workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
+    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
       <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
       <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
       <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
     </div>:<button className="return-link" disabled={soloBusy} onClick={()=>setShortcut(-1)}>‹ Flow</button>}
     </>}
-    {!isFlow&&!conversation&&!negotiation&&!search.has("drill")&&<Recap sessions={workspace.sessions}/>}
-    {!isFlow&&!conversation&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
+    {!isFlow&&!negotiation&&!search.has("drill")&&<Recap sessions={workspace.sessions}/>}
+    {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Train</Link>
     <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
@@ -710,15 +691,13 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&!conversation&&!negotiation&&!workplace&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
+      {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
-      {conversation&&<div hidden={active}><Conversations previous={repeatConfig} disabled={practice.recovering||!geminiConfigured||!connected} start={practice.start}/></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
       {!active&&isFlow&&!interview&&!sales&&!studio&&shortcut<0&&<div className="train-menu">
 
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
-        {preview&&<Link to="/studio/flow?conversations=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Conversations</span></Link>}
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
         <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
         <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
@@ -727,7 +706,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       </div>}
       {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
       {!active&&presentation&&<PresentationSetup sessions={workspace.sessions} repeatId={repeatId} cue={application} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
-      {!active && ((!isFlow&&!conversation&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
+      {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>
           {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
           {flowStep===0&&<>

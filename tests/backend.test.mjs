@@ -9,8 +9,8 @@ const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.str
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
 const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
-const js=ts.transpileModule(combined+"\nexport {privateGuest,liveSetup,rubric,conversationPartners}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {privateGuest,conversationPartners,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+const {handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -552,68 +552,4 @@ test('retry comparisons and reusable language survive session finalisation and r
  assert.deepEqual(result.score.attempts.map(x=>x.value),[6,8])
  assert.match(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
  assert.deepEqual(result.score.language,language)
-})
-
-test('named guest simulations use regular voices, distinct topics, and feedback appropriate to each mode',()=>{
- for(const other of ['Miles','Julian','Atlas','Elliot','Marcus','Oliver','Maya','Grant','Felix']){
-  for(const subtitle of ['Free conversation','Guided practice']){
-   const c={...config,itemId:'speaker-chat',title:other+' · Simulation',other,subtitle,context:'A topic of my choice',variant:0}
-   const setup=liveSetup(c,'uk')
-   const prompt=setup.systemInstruction.parts[0].text
-   assert.match(prompt,/original fictional AI conversation partner/)
-   assert.ok(prompt.includes(other))
-   assert.ok(prompt.includes(c.context))
-   assert.match(prompt,subtitle==='Free conversation'?/Never score/:/invite a retry/)
-   assert.match(prompt,/never prove truth/)
-   if(subtitle==='Free conversation'){
-    assert.match(prompt,/No assignments/)
-    assert.match(prompt,/preserves the stated feeling/)
-   }
-   assert.ok(!prompt.includes('targeted negotiation exercise'))
-   assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,conversationPartners.find(p=>p.name===other).voice)
-   assert.ok(rubric(c,true).skills.includes('Listening'))
-  }
- }
-})
-
-test('guest prompts rotate across 15 sessions, retain learner-only criteria and resume in role',()=>{
- const prompts=new Set()
- for(const guest of conversationPartners){
-  for(const subtitle of ['Free conversation','Guided practice']){
-   const c={...config,itemId:'speaker-chat',other:guest.name,subtitle,context:guest.topic,level:'advanced'}
-   for(let variant=0;variant<15;variant++){
-    const text=liveSetup({...c,variant},'uk').systemInstruction.parts[0].text
-    assert.ok(text.includes(guest.response))
-    assert.equal(text.includes(guest.check),subtitle==='Guided practice')
-    assert.ok(text.includes(guest.example)===(variant%5===0))
-    assert.doesNotMatch(text,/Count only distinct reasons|Introduce the complication/)
-    prompts.add(text)
-   }
-   assert.ok(rubric(c,true).focus.includes(guest.check))
-   const resumed=liveSetup({...c,context:'Gardening'},'uk',[{speaker:'user',text:'A rosemary plant'}]).systemInstruction.parts[0].text
-   assert.match(resumed,/Gardening.*\s*CONNECTION RECOVERY:.*Do not repeat the opening.*rosemary plant/s)
-   assert.ok(!resumed.includes(guest.example))
-  }
- }
- assert.equal(prompts.size,270)
-})
-
-test('nine distinct voices and memory limited to conversations',()=>{
- assert.equal(new Set(conversationPartners.map(p=>p.voice)).size,9)
- const c={...config,itemId:'speaker-chat',other:'Miles',subtitle:'Free conversation'}
- const prompt=x=>liveSetup(x,'us',undefined,undefined,'my first radio show').systemInstruction.parts[0].text
- assert.match(prompt(c),/my first radio show/)
- assert.doesNotMatch(prompt(config),/my first radio show/)
-})
-
-test('speaker sessions fail closed without the private preview credential',()=>{
- const cfg={itemId:'speaker-chat'}
- const req=new Request('https://example.org')
- assert.throws(()=>privateGuest(req,cfg),/private/)
- privateGuest(req,{itemId:'interview'})
- env.FLOWT_PREVIEW_KEY='x'.repeat(40)
- try{
-  assert.throws(()=>privateGuest(req,cfg),/private/)
-  privateGuest(new Request(req,{headers:{'x-flowt-preview':env.FLOWT_PREVIEW_KEY}}),cfg)
- }finally{delete env.FLOWT_PREVIEW_KEY}
 })

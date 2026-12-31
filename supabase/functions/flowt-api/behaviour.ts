@@ -28,7 +28,6 @@ const rules:Rule[]=[
   {ids:['business-feedback','business-apology','business-disagree'],focus:['empathy','assertiveness'],cue:'Express a concrete frustration about the stated issue. Give space for acknowledgement and a specific request or next step.'},
   {ids:['business-meeting','business-delegate','business-handover','business-scope','business-recap'],focus:['awareness','assertiveness'],cue:'Use the existing update or request to signal a capacity limit or an unresolved detail. Invite clarification before commitment.'},
   {ids:['interview'],focus:['confidence','composure','awareness'],cue:'Probe the candidate’s own contribution to a role-relevant outcome. Accept a truthful knowledge gap and a specific way to check it.'},
-  {ids:['speaker-chat'],focus:['awareness','confidence','empathy'],cue:'Follow the learner’s lead. Notice whether they build on the last point and bring a perspective of their own.'},
   {ids:['custom-conversation'],focus:['assertiveness','empathy','composure'],cue:'Give the other person a legitimate concern consistent with the rehearsal. Let the learner acknowledge it while stating their own need.'},
   {ids:['opener'],focus:['confidence','awareness'],cue:'Signal how much time is available and give the caller room to ask permission before continuing.'},
   {ids:['objection'],focus:['empathy','composure','influence'],cue:'State one concrete buyer concern. Check whether the caller acknowledges it before responding. Respect a refusal.'},

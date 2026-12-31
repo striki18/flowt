@@ -36,7 +36,6 @@ export function targetOf(c:Result['config']){
 // must not be interpreted as improvement or regression.
 export function samePracticeConditions(a: Result, b: Result) {
   return a.config.itemId!=='interview' && validScoredAttempt(a) && validScoredAttempt(b) &&
-    (a.config.itemId!=='speaker-chat'||(a.config.other===b.config.other&&a.config.context===b.config.context&&a.config.subtitle===b.config.subtitle))&&
     targetOf(a.config)===targetOf(b.config)&&a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
     (!['presentation','custom-conversation','remix','solo'].includes(a.config.itemId)||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&

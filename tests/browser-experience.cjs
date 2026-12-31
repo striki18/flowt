@@ -81,7 +81,7 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  assert(pos.y>70&&pos.y+pos.height<760,JSON.stringify(pos))
  await go('flow')
  await p.getByRole('link',{name:'Experiment'}).waitFor()
- assert.deepEqual(await p.locator('.train-menu a').allTextContents(),['Interview Preparation',...(process.env.FLOWT_PREVIEW?['Conversations']:[]),'Sales calls','Negotiation','Presentation','Business Vocabulary','Experiment'])
+ assert.deepEqual(await p.locator('.train-menu a').allTextContents(),['Interview Preparation','Sales calls','Negotiation','Presentation','Business Vocabulary','Experiment'])
  assert.equal(await p.getByText('What are we practising?').count(),0)
  await snap('sales')
  await p.getByRole('link',{name:/Presentation/}).click()

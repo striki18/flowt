@@ -1,5 +1,3 @@
-import {conversationPartners} from '../../supabase/functions/flowt-api/goals'
-import {memoryKey} from './partner-memory'
 import { profile, scope } from './account-session'
 import { get, set, setMany, delMany } from './library-store'
 import { archive, deviceData } from './device-backup'
@@ -18,10 +16,6 @@ async function collect(){
   if(name&&profile!=='shared')rows.displayName=name.slice(0,50)
   const priorities=localStorage.getItem('flowt.priorities'+scope)
   if(priorities)rows.priorities=priorities
-  if(profile!=='shared')for(const {name} of conversationPartners){
-    const value=localStorage.getItem(memoryKey(name))
-    if(value)rows['partner:'+name]=value
-  }
   for(const [kind,list] of Object.entries({item:notes.items,edge:notes.edges,book:data.books,review:data.reviews})){
     for(const row of list)rows[kind+':'+row.id]=JSON.stringify(row)
   }
@@ -38,12 +32,6 @@ async function apply(before:Rows,rows:Rows){
   const notes=parseImport(JSON.stringify({format:'flowt-nexus',version:1,items:list('item'),edges:list('edge')}))
   const data=archive.parse({format:'flowt-device-v1',books:list('book'),last:rows.last,reading:list('reading').sort((a,b)=>b.time-a.time).slice(0,100),reviews:list('review'),notes:'',sessions:[],solo:[],voice:[]})
   if(profile!=='shared'&&typeof rows.displayName==='string')localStorage.setItem('flowt.name'+scope,rows.displayName.slice(0,50))
-  if(profile!=='shared')for(const {name} of conversationPartners){
-    const k='partner:'+name
-    if(rows[k]===before[k])continue
-    if(!rows[k])localStorage.removeItem(memoryKey(name))
-    else if(typeof rows[k]==='string'&&rows[k].length<=9000)localStorage.setItem(memoryKey(name),rows[k])
-  }
   if(rows.priorities&&rows.priorities!==before.priorities&&rows.priorities.length<300)localStorage.setItem('flowt.priorities'+scope,rows.priorities)
   const gone=Object.keys(before).filter(k=>!(k in rows))
   const db=await openNexus()
