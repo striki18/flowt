@@ -12,6 +12,7 @@ import { loadNexus, openNexus } from "./nexus-store";
 export const onPhone = Capacitor.getPlatform() === "android";
 const channel = "flowt-reminders";
 const dailyId = 1;
+export const taskPermissionMessage = "Tasks saved. Allow notifications in Settings.";
 const notesKey = "flowt.phoneNotes" + scope;
 const dailyKey = "flowt.phoneDaily" + scope;
 const local = "flowt.profile";
@@ -36,9 +37,15 @@ export async function toggleTasks(enabled: boolean) {
     throw Error("Allow notifications in browser settings.");
   localStorage.setItem("nexus.notify", enabled ? "on" : "off");
 }
+let requesting: Promise<boolean> | undefined;
 export async function askForTasks() {
   if (onPhone) {
-    if (notesEnabled()) await phonePermission(true);
+    if (notesEnabled()) {
+      requesting ??= phonePermission(true).finally(() => {
+        requesting = undefined;
+      });
+      await requesting;
+    }
   } else if (
     typeof Notification !== "undefined" &&
     Notification.permission === "default" &&
@@ -115,7 +122,7 @@ export function syncNotes(items?: MemoryItem[]) {
       await checkBrowser();
       return;
     }
-    const allowed = notesEnabled() && (await phonePermission());
+    const allowed = notesEnabled() && (await (requesting ?? phonePermission()));
     const wanted = allowed ? plan.filter((a) => !a.at || a.at > Date.now()) : [];
     const old = (await alarms.getPending()).notifications.filter((x) => x.id !== dailyId);
     const used = new Set(old.map((x) => x.id));
@@ -155,8 +162,7 @@ export function syncNotes(items?: MemoryItem[]) {
       await setup();
       await alarms.schedule({ notifications: add });
     }
-    if (plan.length && notesEnabled() && !allowed)
-      throw Error("Tasks saved. Allow notifications in Settings.");
+    if (plan.length && notesEnabled() && !allowed) throw Error(taskPermissionMessage);
   });
 }
 export function daily(enabled: boolean, time: string) {

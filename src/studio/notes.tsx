@@ -1,4 +1,4 @@
-import {askForTasks,onPhone,exactAllowed,allowExact,syncNotes} from './phone-reminders'
+import {taskPermissionMessage,askForTasks,onPhone,exactAllowed,allowExact,syncNotes} from './phone-reminders'
 import {Suggestion,localDate,LinkArt,useHold} from './note-actions'
 import {scope} from './account-session'
 import {Artwork} from './art'
@@ -118,6 +118,7 @@ export function NotesPage() {
     void askForTasks().then(async()=>{
       if(onPhone&&timed)showLateWarning(!await exactAllowed())
       await syncNotes()
+      setError(old=>old===taskPermissionMessage?"":old)
     }).catch(report)
   }
   const due = data.items.filter((item) => item.remindAt && item.remindAt <= clock);

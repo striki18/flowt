@@ -72,3 +72,30 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
   await syncNotes([{ ...timed, task: "done" }]);
   assert.deepEqual(pending, [{ id: 1 }]);
 });
+
+test("Android waits for the notification permission prompt before synchronising new tasks", async () => {
+  let grant;
+  const result = new Promise((resolve) => {
+    grant = resolve;
+  });
+  const added = [];
+  const alarms = {
+    checkPermissions: async () => ({ display: "prompt" }),
+    requestPermissions: () => result,
+    createChannel: async () => {},
+    getPending: async () => ({ notifications: [] }),
+    schedule: async ({ notifications }) => added.push(...notifications),
+  };
+  const phone = load("phone-reminders", {
+    "./task-plan": plan,
+    "@capacitor/core": { Capacitor: { getPlatform: () => "android" } },
+    "@capacitor/local-notifications": { LocalNotifications: alarms },
+    "./account-session": { scope: "" },
+  });
+  const prompt = phone.askForTasks();
+  const sync = phone.syncNotes([timed]);
+  await new Promise((r) => setTimeout(r, 5));
+  grant({ display: "granted" });
+  await Promise.all([prompt, sync]);
+  assert.equal(added.length, 3);
+});
