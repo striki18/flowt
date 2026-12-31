@@ -225,3 +225,4 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
 .reader-deck input{appearance:none;background:transparent}
 .reader-deck input::-moz-range-track{height:4px;background:var(--color-border)}
 [data-reader][data-full=true] .reader-paper article{padding-block:24px}
+[data-reader=listen] article [data-sentence]{background:color-mix(in srgb,currentColor 13%,transparent)}

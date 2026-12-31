@@ -1,7 +1,8 @@
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
-import { narrate, narrators } from "./narration";
+import { streamBook, tappedOffset, sentenceAt, type ClipCache } from "./listen";
+import { narrators } from "./narration";
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
@@ -31,12 +32,14 @@ const BookBlock = memo(function BookBlock({
   pages,
   active,
   cursor,
+  listening,
   marks,
 }: {
   start: number;
   pages: string[];
   active: number;
   cursor: number;
+  listening: boolean;
   marks: Map<number, Highlight[]>;
 }) {
   return (
@@ -44,6 +47,7 @@ const BookBlock = memo(function BookBlock({
       {pages.slice(start, start + blockSize).map((paragraph, i) => {
         const n = start + i,
           highlights = marks.get(n);
+        const sentence = listening && n===active && cursor>=0 ? sentenceAt(paragraph,cursor) : null;
         let offset = 0;
         return (
           <p
@@ -59,7 +63,7 @@ const BookBlock = memo(function BookBlock({
                   offset += w.length + 1;
                   const current = n === active && cursor >= a && cursor < offset;
                   return (
-                    <span key={j} data-current={current ? "" : undefined}>
+                    <span key={j} data-sentence={sentence && a>=sentence[0] && a<sentence[1] ? "" : undefined} data-current={current ? "" : undefined}>
                       {current || highlights?.some((h) => a < h.end && offset - 1 > h.start) ? (
                         <mark>{w}</mark>
                       ) : (
@@ -178,6 +182,9 @@ function Glyph({name,fill=false}:{name:keyof typeof symbols,fill?:boolean}){
 }
 
 export function Reader() {
+  const [following,follow] = useState(true)
+  const deviceTick=useRef<number|undefined>(undefined)
+  const clips=useRef<ClipCache>(new Map())
   const [showText, setShowText] = useState(false)
   const options = useRef<HTMLDetailsElement>(null)
   const [params,setParams]=useSearchParams()
@@ -215,6 +222,7 @@ export function Reader() {
   const fail = (e: unknown) =>
     warn(e instanceof Error ? e.message : "Could not save on this device.");
   function pauseNarration() {
+    clearInterval(deviceTick.current);
     if (!speaking || paused) return;
     if (prefs.voice && audio.current) void audio.current.suspend();
     else {
@@ -224,6 +232,7 @@ export function Reader() {
     pause(true);
   }
   function stop() {
+    follow(true);
     cancelVoice();
     run.current++;
     if (window.speechSynthesis) {
@@ -469,6 +478,7 @@ export function Reader() {
     const n = end > 1 && pane.scrollTop >= end - 1 ? pages.length - 1 : low;
     flash(speaking || recording ? page : n);
     clearTimeout(scrollDelay.current);
+    if(mode===2 && speaking && pane.clientHeight){follow(false);return}
     if (disabled || speaking) return;
     const offset = Math.max(
       0,
@@ -493,6 +503,7 @@ export function Reader() {
     const pane = article.current;
     const target = pane?.children[page] as HTMLElement | undefined;
     if (!pane || !target) return;
+    if(mode===2 && speaking && !following){flash(page);return}
     if (
       speaking &&
       target.offsetTop >= pane.scrollTop &&
@@ -527,118 +538,89 @@ export function Reader() {
   }, [full]);
   useEffect(() => {
     const pane = article.current;
+    if(mode===2 && (!following||!showText))return;
     const word = pane?.querySelector("[data-current]");
     if (!pane || !word) return;
     const box = pane.getBoundingClientRect(),
       rect = word.getBoundingClientRect();
-    if (rect.bottom > box.bottom || rect.top < box.top)
+    if (rect.bottom > box.bottom-10 || rect.top < box.top+5) {
       pane.scrollTop += rect.top - box.top - box.height / 3;
-  }, [cursor, page, showText]);
-  const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | Error> } | null>(null);
+      scrollingTo.current=pane.scrollTop;
+    }
+  }, [cursor, page, showText, following, full, mode]);
   function cancelVoice() {
-    nextAudio.current = null;
+    clearInterval(deviceTick.current);
     request.current?.abort();
     request.current = null;
     void audio.current?.close().catch(() => {});
     audio.current = null;
   }
-  async function online(n: number, token: number, from: number) {
-    if (!book) return;
-    try {
-      play(true);
-      const ctx = audio.current ?? new AudioContext();
-      audio.current = ctx;
-      if (ctx.state === "suspended" && !request.current) await ctx.resume();
-      if (token !== run.current) return;
-      const ac = request.current ?? new AbortController();
-      request.current = ac;
-      const chunk = pages[n].slice(from);
-      remember(n, from);
-      const queued = nextAudio.current;
-      nextAudio.current = null;
-      const prepared = queued?.page === n && !from ? await queued.ready : null;
-      if (token !== run.current) return;
-      if(prepared instanceof Error)throw prepared;
-      const buffer = prepared ?? (await narrate(ctx, chunk, prefs.voice, ac.signal));
-      if (token !== run.current) return;
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.playbackRate.value = prefs.rate;
-      source.connect(ctx.destination);
-      const start = ctx.currentTime;
-      const tick = () => {
-        if (token !== run.current) return;
-        const estimated = Math.floor(
-          (chunk.length * (ctx.currentTime - start) * prefs.rate) / buffer.duration,
-        );
-        const word = from + chunk.lastIndexOf(" ", estimated) + 1;
-        remember(n, word);
-        highlight(word);
-        setTimeout(tick, 400);
-      };
-      source.onended = () => {
-        if (token !== run.current) return;
-        ++run.current;
-        highlight(-1);
-        if (n + 1 < pages.length) {
-          remember(n + 1, 0);
-          save({ ...book, page: n + 1 });
-          speak(n + 1, run.current);
-        } else stop();
-      };
-      source.start();
-      tick();
-      // Keep at most one future passage in memory. Stop aborts both requests.
-      if (n + 1 < pages.length) {
-        nextAudio.current = {
-          page: n + 1,
-          ready: narrate(ctx, pages[n + 1], prefs.voice, ac.signal).catch(e => e instanceof Error?e:new Error("Online voice unavailable.")),
-        };
-      }
-    } catch (e) {
-      if (token !== run.current) return;
-      stop();
-      warn(
-        e instanceof Error && /voice|API key|narration/i.test(e.message)
-          ? e.message
-          : "Playback failed. Try the default voice.",
-      );
-    }
-  }
   function speak(n: number, token: number, from = 0) {
     if (!book || !alive.current || token !== run.current) return;
-    remember(n, from);
-    if (prefs.voice) {
-      void online(n, token, from);
+    play(true);
+    let current=page;
+    const update=(i:number,offset:number)=>{
+      if(token!==run.current)return;
+      if(i!==current){current=i;save({...book,page:i})}
+      remember(i,offset);
+      highlight(offset);
+    };
+    update(n,from);
+    const finish=(e?:Error)=>{
+      if(token!==run.current)return;
+      stop();
+      if(e)warn(/voice|API key|narration/i.test(e.message)?e.message:"Playback failed. Try the default voice.");
+    };
+    if(prefs.voice){
+      try {
+        const ctx=new AudioContext();
+        audio.current=ctx;
+        const ac=new AbortController();
+        request.current=ac;
+        if(ctx.state==="suspended")void ctx.resume().catch(finish);
+        streamBook(ctx,ac.signal,pages,n,from,prefs.voice,prefs.rate,clips.current,update,finish);
+      } catch {finish(new Error("Audio unavailable"))}
       return;
     }
-    const u = new SpeechSynthesisUtterance(pages[n].slice(from));
-
-    u.rate = prefs.rate;
-    u.onboundary = (e) => {
-      if (token === run.current) {
-        highlight(from + e.charIndex);
-        remember(n, from + e.charIndex);
-      }
+    // Keep a second utterance queued so the device need not wait for a React render.
+    const enqueue=(i:number)=>{
+      if(i>=pages.length||token!==run.current)return;
+      const offset=i===n?from:0;
+      const u=new SpeechSynthesisUtterance(pages[i].slice(offset));
+      u.rate=prefs.rate;
+      u.onstart=()=>{
+        if(token!==run.current)return;
+        clearInterval(deviceTick.current);
+        update(i,offset);
+        // Android engines may never emit word boundaries. Estimate only until real events arrive.
+        const words=Array.from(u.text.matchAll(/\S+/g));
+        const began=performance.now();
+        let previous=0;
+        deviceTick.current=window.setInterval(()=>{
+          if(token!==run.current)return;
+          const index=Math.min(words.length-1,Math.floor((performance.now()-began)*prefs.rate/375));
+          if(index>previous){
+            previous=index;
+            update(i,offset+words[index].index!);
+          }
+        },120);
+      };
+      u.onboundary=e=>{
+        if(token!==run.current)return;
+        clearInterval(deviceTick.current);
+        update(i,offset+e.charIndex);
+      };
+      u.onend=()=>{
+        if(token!==run.current)return;
+        clearInterval(deviceTick.current);
+        if(i+1===pages.length)finish();
+        else {update(i+1,0);enqueue(i+2)}
+      };
+      u.onerror=()=>finish(new Error("Playback stopped. Try another voice."));
+      speechSynthesis.speak(u);
     };
-    u.onend = () => {
-      if (token !== run.current || !alive.current) return;
-      highlight(-1);
-      if (n + 1 < pages.length) {
-        remember(n + 1, 0);
-        save({ ...book, page: n + 1 });
-        speak(n + 1, token);
-      } else play(false);
-    };
-    u.onerror = (e) => {
-      if (token === run.current) {
-        play(false);
-        pause(false);
-        warn("Playback stopped. Try another voice. " + e.error);
-      }
-    };
-    play(true);
-    speechSynthesis.speak(u);
+    enqueue(n);
+    enqueue(n+1);
   }
   async function submit() {
     if (!book || !attempt.current) return;
@@ -900,7 +882,7 @@ export function Reader() {
                 <Glyph name={full?"back":"expand"}/>
               </button>
               <span className="truncate">{full&&mode===2&&!showText?"Now playing":full?(book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title):modes[mode]}</span>
-              {mode===2&&<button aria-label="Show text" title="Show text" aria-pressed={showText} onClick={()=>setShowText(!showText)}><Glyph name="text"/></button>}
+              {mode===2&&<button aria-label="Show text" title="Show text" aria-pressed={showText} onClick={()=>{follow(true);setShowText(!showText)}}><Glyph name="text"/></button>}
           <details ref={options} className="reader-options">
             <summary aria-label="Contents, appearance &amp; bookmarks" title="Contents, appearance &amp; bookmarks">Aa</summary><div className="reader-sheet"><strong>Contents, appearance &amp; bookmarks</strong>
           {Boolean(book.sections?.length) && (
@@ -1004,9 +986,16 @@ export function Reader() {
                 onClick={(e) => {
                   flash();
                   const p = (e.target as HTMLElement).closest<HTMLElement>("[data-passage]");
-                  if (!p || speaking || disabled || window.getSelection()?.toString()) return;
+                  if (!p || disabled || window.getSelection()?.toString()) return;
                   const n = Number(p.dataset.passage);
-                  if (n !== page) go(n);
+                  if(mode===2){
+                    const at=tappedOffset(p,e.clientX,e.clientY);
+                    if(at===undefined)return;
+                    const [start]=sentenceAt(pages[n],at);
+                    reset();
+                    expand(true);
+                    speak(n,++run.current,start);
+                  }else if (!speaking && n !== page) go(n);
                 }}
                 className="relative h-full mx-auto max-w-[70ch] px-[clamp(14px,4vw,46px)] py-6 [overflow-wrap:anywhere] overflow-y-auto [overflow-anchor:none]"
                 onScroll={scrollBook}
@@ -1026,12 +1015,15 @@ export function Reader() {
                       start={i * blockSize}
                       pages={pages}
                       active={active}
+                      listening={mode===2}
                       cursor={active === -1 ? -1 : cursor}
                       marks={marks}
                     />
                   );
                 })}
               </article>
+              {mode===2 && speaking && !following && showText &&
+                <button className="absolute bottom-3 right-3 rounded-full bg-primary px-4 py-2 text-sm text-white" onClick={()=>follow(true)}>Follow</button>}
               <div
                 ref={indicator}
                 className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-4 py-1.5 text-xs text-background opacity-0 transition-opacity duration-150 motion-reduce:transition-none"
