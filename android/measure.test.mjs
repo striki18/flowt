@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {measure} from './measure.mjs'
+const speech=new Float32Array(48000)
+function tone(a,b,hz){for(let n=a*8000;n<b*8000;n++)speech[n]=.22*Math.sin(n*Math.PI*hz/4000)}
+tone(.1,.18,100);tone(1,3,125);tone(4,5,200)
+const user={speaker:'user',startMs:1000,endMs:5000,text:'Today I I went out walking'}
+test('excludes clicks, trailing silence and measures pitch change and gaps',()=>{
+ const m=measure(speech,[user],6)
+ assert.equal(m.first,1000);assert.equal(m.active,3000);assert.equal(m.pace,90)
+ assert.equal(m.repeats,1);assert.equal(m.pauseCount,1);assert.equal(m.gaps[0].length,1000)
+ assert.ok(m.span>=7&&m.span<=9);assert.equal(m.ok,true)
+})
+test('reject silence, clipping, audio loss and impossible word rates',()=>{
+ for(const pcm of [new Float32Array(48000),new Float32Array(48000).fill(1)])assert.equal(measure(pcm,[user],6).ok,false)
+ assert.equal(measure(speech,[user],6,2000).ok,false)
+ assert.equal(measure(speech,[{...user,text:'a '.repeat(160)}],6).ok,false)
+})
+test('coach turns cannot inflate the learner time or introduce pauses',()=>{
+ const m=measure(speech,[{speaker:'coach',startMs:0,endMs:3000},{...user,startMs:4000,text:'I can'}],6)
+ assert.equal(m.active,1000);assert.equal(m.pauseCount,0)
+})
+test('flag inferred timing for exclusion',()=>{
+ assert.equal(measure(speech,[{speaker:'coach',endMs:500},{...user,startMs:4800}],6).reconstructed,true)
+})
+import {agrees} from './measure.mjs'
+test('retention requires audio, duration and transcript agreement',()=>{
+ const m=measure(speech,[user],6)
+ const r={config:{itemId:'solo'},score:{coverage:{},analytics:{words:6,speakingSeconds:3,elapsedPace:90}}}
+ assert.equal(agrees(r,m),true)
+ for(const invalid of [undefined,{...m,reconstructed:true},{...m,ok:false},{...m,active:9000},{...m,count:50},{...m,pace:140}])
+   assert.equal(agrees(r,invalid),false)
+ r.score.coverage.assisted=true
+ assert.equal(agrees(r,m),false)
+ r.score.coverage.assisted=false
+ r.config.itemId='no-fillers'
+ assert.equal(agrees(r,m),false)
+ r.score.analytics.fillers=1
+ r.score.coverage.events=[{second:100}]
+ assert.equal(agrees(r,m),false)
+ r.score.coverage.events=[{second:1.4}]
+ assert.equal(agrees(r,m),true)
+})
