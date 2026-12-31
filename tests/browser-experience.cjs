@@ -204,6 +204,7 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  await p.locator('.book-library button').click()
  await p.locator('.book-feature h2').getByText('The Quiet Hour').waitFor()
  await click('Listen')
+ await require('./device-voices.cjs')(p)
  await p.locator('.listen-controls').evaluate(e=>e.scrollIntoView({block:'center'}))
  await p.getByLabel('Sleep timer').selectOption('10')
  assert.equal(await p.locator('.covers button').count(),3)

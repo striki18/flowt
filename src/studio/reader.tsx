@@ -3,8 +3,7 @@ import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
-import { streamBook, tappedOffset, sentenceAt, sentenceStarts, type ClipCache } from "./listen";
-import { narrators } from "./narration";
+import { installedVoices, voiceId, tappedOffset, sentenceAt, sentenceStarts } from "./listen";
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
@@ -85,7 +84,7 @@ const BookBlock = memo(function BookBlock({
   );
 });
 type Entry = { title: string; page: number; time: number; seconds: number; feedback: string };
-const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "System", voice: "", rate: 1 };
+const defaults = { font: "Georgia", size: 20, space: 1.7, theme: "System", voice: "", rate: 1, pitch: 1 };
 const themes: Record<string, string[]> = {
   System: ["var(--color-card)", "var(--color-foreground)"],
   Paper: ["#fff", "#202126"],
@@ -189,7 +188,19 @@ function Glyph({name,fill=false}:{name:keyof typeof symbols,fill?:boolean}){
 export function Reader() {
   const [following,follow] = useState(true)
   const deviceTick=useRef<number|undefined>(undefined)
-  const clips=useRef<ClipCache>(new Map())
+  const [voices,setVoices]=useState(installedVoices)
+  useEffect(()=>{
+    const synth=window.speechSynthesis
+    if(!synth)return
+    const refresh=()=>setVoices(installedVoices())
+    synth.addEventListener("voiceschanged", refresh)
+    window.addEventListener("focus", refresh)
+    refresh()
+    return ()=>{
+      synth.removeEventListener("voiceschanged", refresh)
+      window.removeEventListener("focus", refresh)
+    }
+  },[])
   const [inlineText, setShowText] = useState(false)
   const options = useRef<HTMLDetailsElement>(null)
   const [params,setParams]=useSearchParams()
@@ -222,6 +233,10 @@ export function Reader() {
     alive = useRef(false),
     controller = useRef<AbortController | null>(null),
     attempt = useRef<{ audio: Blob; seconds: number } | null>(null);
+  const deviceVoice=voices.find(v=>v.default) ??
+    voices.find(v=>v.lang===navigator.language) ??
+    voices.find(v=>v.lang.split("-")[0]===navigator.language.split("-")[0]) ?? voices[0]
+  const selectedVoice=voices.find(v=>voiceId(v)===prefs.voice) ?? deviceVoice
   const player=full && mode===2;
   const showText=player || inlineText;
   const page = book?.page ?? 0,
@@ -233,16 +248,13 @@ export function Reader() {
   function pauseNarration() {
     clearInterval(deviceTick.current);
     if (!speaking || paused) return;
-    if (prefs.voice && audio.current) void audio.current.suspend();
-    else {
-      run.current++;
-      window.speechSynthesis?.cancel();
-    }
+    run.current++;
+    window.speechSynthesis?.cancel();
     pause(true);
   }
   function stop() {
     follow(true);
-    cancelVoice();
+    clearInterval(deviceTick.current);
     run.current++;
     if (window.speechSynthesis) {
       speechSynthesis.cancel();
@@ -263,7 +275,7 @@ export function Reader() {
         style = await get<typeof defaults>("reader-style");
       if (!alive.current) return;
       books(rows);
-      if (style) settings({ ...style, voice: narrators.includes(style.voice) ? style.voice : "" });
+      if (style) settings({ ...defaults, ...style });
       const current = rows.find((b) => b.id === last);
       if (current) await select(current);
       else if (initialBook) warn("Book unavailable on this device. Import it again.");
@@ -273,7 +285,7 @@ export function Reader() {
       alive.current = false;
       run.current++;
       controller.current?.abort();
-      cancelVoice();
+      clearInterval(deviceTick.current);
       window.speechSynthesis?.cancel();
       recognition.current?.abort();
       clearTimeout(timer.current);
@@ -396,8 +408,6 @@ export function Reader() {
     void set("reader-style", p).catch(fail);
   }
   const run = useRef(0);
-  const audio = useRef<AudioContext | null>(null);
-  const request = useRef<AbortController | null>(null);
   const placeKey = (i: number) => "reader-place:" + scope + book?.id + ":" + i;
   function remember(n: number, word: number, i = mode) {
     if (!book) return;
@@ -501,7 +511,7 @@ export function Reader() {
     else if (n !== page) remember(n, 0);
     if (n !== page)
       scrollDelay.current = window.setTimeout(() => {
-        if (!alive.current || audio.current || window.getSelection()?.toString()) return;
+        if (!alive.current || window.getSelection()?.toString()) return;
         manual.current = n;
         save({ ...book, page: n });
       }, 140);
@@ -575,15 +585,23 @@ export function Reader() {
       scrollingTo.current=pane.scrollTop;
     }
   }, [cursor, page, showText, following, full, mode]);
-  function cancelVoice() {
-    clearInterval(deviceTick.current);
-    request.current?.abort();
-    request.current = null;
-    void audio.current?.close().catch(() => {});
-    audio.current = null;
+  function changeSpeech(change: Partial<Pick<typeof defaults,"rate"|"pitch"|"voice">>){
+    style(change)
+    if(!speaking || paused)return
+    const token=++run.current
+    clearInterval(deviceTick.current)
+    window.speechSynthesis.cancel()
+    const [i,offset]=position(2)
+    speak(i,token,offset,{...prefs,...change})
   }
-  function speak(n: number, token: number, from = 0, voice=prefs.voice) {
+  function speak(n: number, token: number, from = 0, options=prefs) {
     if (!book || !alive.current || token !== run.current) return;
+    const voice=voices.find(v=>voiceId(v)===options.voice) ?? deviceVoice
+    if(!voice || !window.SpeechSynthesisUtterance){
+      warn("No local voice available. Install a speech voice on this device.")
+      return
+    }
+    warn("")
     follow(true);
     play(true);
     let current=page;
@@ -594,29 +612,20 @@ export function Reader() {
       highlight(offset);
     };
     update(n,from);
-    const finish=(e?:Error,missed?:number)=>{
+    const finish=(e?:Error)=>{
       if(token!==run.current)return;
-      if(e && missed!==undefined && missed<pages.length)update(missed,missed===n?from:0);
       stop();
-      if(e)warn(/voice|API key|narration/i.test(e.message)?e.message:"Playback failed. Try the default voice.");
+      if(e)warn(e.message);
     };
-    if(voice){
-      try {
-        const ctx=new AudioContext();
-        audio.current=ctx;
-        const ac=new AbortController();
-        request.current=ac;
-        if(ctx.state==="suspended")void ctx.resume().catch(finish);
-        streamBook(ctx,ac.signal,pages,n,from,prefs.voice,prefs.rate,clips.current,update,finish,(i,offset)=>heard(book.id,pages,i,offset));
-      } catch {finish(new Error("Audio unavailable"))}
-      return;
-    }
     // Keep a second utterance queued so the device need not wait for a React render.
     const enqueue=(i:number)=>{
       if(i>=pages.length||token!==run.current)return;
       const offset=i===n?from:0;
       const u=new SpeechSynthesisUtterance(pages[i].slice(offset));
-      u.rate=prefs.rate;
+      u.voice=voice;
+      u.lang=voice.lang;
+      u.rate=options.rate;
+      u.pitch=options.pitch;
       u.onstart=()=>{
         if(token!==run.current)return;
         clearInterval(deviceTick.current);
@@ -627,7 +636,7 @@ export function Reader() {
         let previous=0;
         deviceTick.current=window.setInterval(()=>{
           if(token!==run.current)return;
-          const index=Math.min(words.length-1,Math.floor((performance.now()-began)*prefs.rate/375));
+          const index=Math.min(words.length-1,Math.floor((performance.now()-began)*options.rate/375));
           if(index>previous){
             previous=index;
             update(i,offset+words[index].index!);
@@ -1115,36 +1124,31 @@ export function Reader() {
               <button aria-label="Next page" title="Next page" className="nav-forward"  disabled={disabled} onClick={()=>turnLeaf(1)}><Glyph name="forward"/></button>
             {mode === 2 && (
               <div className="listen-controls">
-                <select
-                  aria-label="Voice"
-                  className={field}
-                  disabled={speaking}
-                  value={prefs.voice}
-                  onChange={(e) => style({ voice: e.target.value })}
-                >
-                  <option value="">Default voice</option>
-                  {narrators.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Speed"
-                  className={field}
-                  disabled={speaking}
-                  value={prefs.rate}
-                  onChange={(e) => style({ rate: +e.target.value })}
-                >
+                <div className="speech-settings">
+                  <select aria-label="Speed" title="Speed" className={field}
+                    value={prefs.rate} onChange={e=>changeSpeech({rate:+e.target.value})}>
                   {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
                     <option key={v} value={v}>
                       {v}×
                     </option>
                   ))}
                 </select>
+                  <select aria-label="Voice" className={field} disabled={!selectedVoice}
+                    value={selectedVoice ? voiceId(selectedVoice) : ""}
+                    title={selectedVoice?.name || "No local voice"}
+                    onChange={e=>changeSpeech({voice:e.target.value})}>
+                    {!selectedVoice && <option value="">No local voice</option>}
+                    {voices.map(v=><option key={voiceId(v)} value={voiceId(v)}>{v.name} · {v.lang}</option>)}
+                  </select>
+                  <select aria-label="Pitch" title="Pitch" className={field} value={prefs.pitch}
+                    onChange={e=>changeSpeech({pitch:+e.target.value})}>
+                    {[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>
+                      <option key={v} value={v}>Pitch {v}</option>)}
+                  </select>
+                </div>
                 <button
                   className={button}
-                  data-play="" disabled={!prefs.voice && !window.speechSynthesis}
+                  data-play=""
                   onClick={() => {
                     if (!speaking) {
                       warn("");
@@ -1154,8 +1158,7 @@ export function Reader() {
                       if (!paused) pauseNarration();
                       else {
                         window.speechSynthesis?.cancel();
-                        if (prefs.voice && audio.current) void audio.current.resume();
-                        else speak(page, ++run.current, Math.max(0, cursor));
+                        speak(page, ++run.current, Math.max(0, cursor));
                         pause(false);
                       }
                     }
@@ -1232,15 +1235,7 @@ export function Reader() {
                 )}
               </div>
             )}
-            {full && error && <p role="alert">{error}
-              {player && !speaking && prefs.voice && window.speechSynthesis && /voice limit/i.test(error) &&
-                <button className="block underline min-h-11" onClick={()=>{
-                  warn("")
-                  style({voice:""})
-                  const [i,offset]=position(2)
-                  speak(i,++run.current,offset,"")
-                }}>Continue with device voice</button>}
-            </p>}
+            {full && error && <p role="alert">{error}</p>}
           </div>
         </>
       )}
