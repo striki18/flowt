@@ -1,58 +1,22 @@
-html { scroll-padding-top: 1.5rem; }
-.marketing {
-  max-width: 1210px;
-  margin-inline: auto;
-  padding: 0 clamp(20px, 5vw, 65px);
-  background: var(--color-background);
-  color: var(--color-foreground);
-}
-.marketing :is(h1,h2,h3) { font-family: var(--font-display); font-weight: 400; line-height: 1.05; letter-spacing: -.035em; margin: 0; }
-.marketing h2 {font-size: clamp(32px, 4.4vw, 53px)}
-.marketing p {color: var(--color-muted); line-height: 1.65}
-.marketing-nav, .marketing-footer {display:flex; justify-content:space-between; align-items:center; gap: 16px; padding-block: 22px; border-bottom:1px solid var(--color-border)}
-.marketing-brand {display:flex; align-items:center; gap:10px; font:600 28px var(--font-display)}
-.marketing-brand img {width:36px; height:36px; border-radius:11px}
-.marketing-nav nav {display:flex; align-items:center; gap:clamp(12px, 3vw, 30px); font-size:14px}
-.marketing-button {display:inline-flex; align-items:center; gap:12px; width:fit-content; min-height:44px; padding:9px 16px; border-radius:12px; background:var(--hero); color:white; font-size:14px; font-weight:600}
-.marketing a:focus-visible, .marketing summary:focus-visible {outline:2px solid var(--color-primary); outline-offset:4px}
-.marketing-hero {display:grid; grid-template-columns:1.05fr 1fr; align-items:center; gap:clamp(26px, 6vw, 80px); padding-block:clamp(42px, 8vw, 100px)}
-.marketing h1 {font-size:clamp(52px, 6.2vw, 84px)}
-.marketing-pitch p {max-width:36ch; margin:18px 0 23px; font-size:clamp(16px, 1.65vw, 19px)}
-.marketing-preview {border:1px solid var(--color-border); background:var(--color-card); padding:clamp(14px, 2.3vw, 24px); border-radius:24px}
-.marketing-preview-head {display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px}
-.marketing-preview-head strong {font:400 28px var(--font-display)}
-.marketing-preview-head span, .marketing-preview-row small {color:var(--color-muted);font-size:12px}
-.marketing-preview-row {display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--color-border); padding:13px 0; font-size:14px}
-.marketing-preview-row small, .marketing-preview-note small {display:block; margin-top:3px}
-.marketing-preview-marker {display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:9px; background:var(--color-accent); color:var(--color-foreground)}
-.marketing-preview-note {background:var(--hero); color:white; border-radius:14px; padding:13px 15px; margin-top:14px; font-size:14px}
-.marketing-preview-note small {opacity:.87}
-.marketing-preview-compose {display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; margin-top:12px; border-radius:12px; background:var(--color-background); color:var(--color-muted); font-size:13px}
-.marketing-preview-compose span {display:grid; place-items:center; width:25px; height:25px; color:white; background:var(--navy); border-radius:100%}
-.marketing-workspace {border-top:1px solid var(--color-border); padding-block:clamp(35px, 6vw, 70px)}
-.marketing-feature-list {display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:24px}
-.marketing-feature-list article {border:1px solid var(--color-border); border-radius:17px; padding:22px; background:var(--color-card); display:flex; flex-direction:column; gap:11px}
-.marketing-feature-name {font-size:13px; color:var(--color-primary);font-weight:650}
-.marketing-feature-list h3 {font-size:clamp(24px, 2.35vw, 34px)}
-.marketing-feature-list p {font-size:14px; margin:0 0 7px}
-.marketing-feature-list a {margin-top:auto; width:fit-content; color:var(--color-primary); font-weight:600; font-size:14px}
-.marketing-practice {background:var(--hero); color:white; padding:clamp(22px,5vw,54px); border-radius:24px; display:grid; grid-template-columns:1.5fr 1fr; align-items:center; gap:30px}
-.marketing-practice p {color:#ecf2fc; margin:16px 0 20px}
-.marketing-practice .marketing-button {background:#f7f6f2;color:#19305b}
-.marketing-practice ul {list-style:none;margin:0;padding:0}
-.marketing-practice li {padding:12px 0;border-bottom:1px solid #ffffff40;font-weight:550}
-.marketing-questions {max-width:760px;margin:clamp(42px,7vw,77px) auto}
-.marketing-questions h2 {margin-bottom:17px}
-.marketing-questions details {border-bottom:1px solid var(--color-border); padding:12px 0}
-.marketing-questions summary {cursor:pointer; font-weight:600}
-.marketing-questions p {font-size:14px;margin:8px 0 3px}
-.marketing-footer {border-top:1px solid var(--color-border);border-bottom:0;font-size:14px}
-@media(max-width:780px){
-  .marketing-hero,.marketing-practice {grid-template-columns:1fr}
-  .marketing-feature-list {grid-template-columns:1fr}
-}
-@media(max-width:490px){
-  .marketing-nav nav>a:not(.marketing-button) {display:none}
-  .marketing h1 {font-size:clamp(45px,11vw,59px)}
-  .marketing-practice {gap:12px}
-}
+.feature-site{max-width:1080px;margin:auto;padding:0 clamp(20px,5vw,64px) 60px}
+.feature-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--color-border)}
+.feature-nav nav{display:flex;gap:clamp(10px,3vw,22px);align-items:center;font-size:14px}
+.feature-brand{display:flex;align-items:center;gap:8px;font:600 27px var(--font-display)}
+.feature-brand img{width:32px;height:32px;border-radius:9px}
+.feature-button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;background:var(--hero);color:white;border-radius:12px;font-size:14px;font-weight:600}
+.feature-hero{max-width:760px;padding:clamp(35px,7vw,78px) 0 27px}
+.feature-hero h1{font:400 clamp(42px,7vw,76px)/1.04 var(--font-display);letter-spacing:-.045em;margin:0}
+.feature-hero p,.feature-directory p,.feature-reasons p{color:var(--color-muted);line-height:1.6}
+.feature-hero p{max-width:48ch;margin:12px 0 20px;font-size:clamp(16px,2vw,19px)}
+.feature-hero .feature-label{font-size:14px;color:var(--color-primary);font-weight:650;margin-bottom:9px}
+.feature-back{font-size:14px;color:var(--color-primary)}
+.feature-directory,.feature-reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.feature-directory>a,.feature-reasons section{display:block;background:var(--color-card);border:1px solid var(--color-border);border-radius:16px;padding:20px}
+.feature-directory h2,.feature-reasons h2{font:400 clamp(23px,3vw,30px)/1.05 var(--font-display);margin:0 0 8px}
+.feature-directory p,.feature-reasons p{font-size:14px;margin:0 0 9px}
+.feature-directory span{color:var(--color-primary);font-size:13px}
+.feature-example{border-radius:17px;background:var(--hero);color:white;padding:18px 22px;margin:0 0 18px}
+.feature-example p{margin:4px 0 0}
+.feature-footer{display:flex;flex-wrap:wrap;gap:10px 20px;border-top:1px solid var(--color-border);margin-top:22px;padding-top:16px;color:var(--color-primary);font-size:14px}
+@media(max-width:760px){.feature-directory,.feature-reasons{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:490px){.feature-directory,.feature-reasons{grid-template-columns:1fr}}

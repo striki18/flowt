@@ -1,4 +1,3 @@
-import {Capacitor} from "@capacitor/core";
 import {showTour,Tour} from '../studio/tour'
 import {useState} from 'react'
 import {flowPath} from '../studio/flow-tabs'
@@ -12,7 +11,6 @@ import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
 function Entry(){
-  if(!Capacitor.isNativePlatform()&&!matchMedia("(display-mode: standalone)").matches)return <Marketing/>
   if(showTour())return <Tour/>
   return <Navigate replace to={'/studio/notes'+window.location.search+window.location.hash}/>
 }
@@ -34,6 +32,7 @@ const routes: RouteObject[] = [
   { path: '/home', Component: Tour },
   { path: '/speak', Component: Intro },
   { path: '/features', Component: Marketing },
+  { path: '/features/:feature', Component: Marketing },
   { path: '/studio', Component: StudioLayout, children: [
     { index: true, element: <Navigate replace to="notes" /> },
     { path: 'train', element: <PracticePage key="train" track="train" /> },

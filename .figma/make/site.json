@@ -1,5 +1,5 @@
 {
-  "description": "Bring your reading, notes and speaking practice together. Save ideas and rehearse real conversations in Flowt Studio.",
+  "description": "Read your own books, capture ideas and practise for real conversations in Flowt Studio.",
   "robots": {
     "index": false
   },
@@ -7,5 +7,5 @@
     "addBypassLinks": false,
     "ignoreReducedMotion": false
   },
-  "title": "Flowt | Read, capture and practise speaking"
+  "title": "Flowt Studio"
 }
