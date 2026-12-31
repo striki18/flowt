@@ -1,3 +1,4 @@
+import {askForTasks,onPhone,exactAllowed,allowExact,syncNotes} from './phone-reminders'
 import {Suggestion,localDate,LinkArt,useHold} from './note-actions'
 import {scope} from './account-session'
 import {Artwork} from './art'
@@ -47,13 +48,12 @@ import {
   type PendingVoice,
 } from "./nexus-voice";
 
-type View = "notes" | "tasks" | "home" | "links" | "reminders" | "favourites" | "graph";
+type View = "notes" | "tasks" | "home" | "links" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
   { id: "home", label: "All" },
   { id: "notes", label: "Notes" },
   { id: "links", label: "Links" },
-  { id: "reminders", label: "Reminders" },
   { id: "favourites", label: "Favourites" },
   { id: "tasks", label: "Tasks" },
 ];
@@ -92,7 +92,7 @@ export function NotesPage() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const graphId=new URLSearchParams(window.location.search).get("graph");
-  const [view, setView] = useState<View>(graphId?"graph":"home");
+  const [view, setView] = useState<View>(graphId?"graph":new URLSearchParams(location.search).has("tasks")?"tasks":"home");
   const [expand, setExpand] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(graphId);
@@ -113,13 +113,13 @@ export function NotesPage() {
   }
   const [clock, setClock] = useState(Date.now);
 
-  const [alerts, setAlerts] = useState(() => {
-    try {
-      return localStorage.getItem("nexus.notify") === "on";
-    } catch {
-      return false;
-    }
-  });
+  const [lateWarning,showLateWarning]=useState(false)
+  function requestTaskAlerts(timed=false){
+    void askForTasks().then(async()=>{
+      if(onPhone&&timed)showLateWarning(!await exactAllowed())
+      await syncNotes()
+    }).catch(report)
+  }
   const due = data.items.filter((item) => item.remindAt && item.remindAt <= clock);
   useEffect(() => {
     const tick = () => setClock(Date.now());
@@ -130,30 +130,6 @@ export function NotesPage() {
       window.removeEventListener("focus", tick);
     };
   }, []);
-  useEffect(() => {
-    if (
-      !alerts ||
-      !due.length ||
-      !("Notification" in window) ||
-      Notification.permission !== "granted"
-    )
-      return;
-    for (const item of due) {
-      const key = "nexus.notified." + item.id;
-      if (localStorage.getItem(key) === String(item.remindAt)) continue;
-      navigator.serviceWorker
-        ?.getRegistration()
-        .then(async (worker) => {
-          if (!worker) return;
-          await worker.showNotification("Notes reminder", {
-            body: "A saved memory is due for review.",
-            tag: key,
-          });
-          localStorage.setItem(key, String(item.remindAt));
-        })
-        .catch(() => setError("Browser notifications unavailable. Reminders still appear here."));
-    }
-  }, [clock, data, alerts]);
   const [proposal,propose]=useState<{id:string;when:string}|null>(null)
   const [menu,showMenu]=useState<MemoryItem|null>(null)
   const [deleted,remember]=useState<NexusData|null>(null)
@@ -173,20 +149,22 @@ export function NotesPage() {
     })
   }
   function setTask(item:MemoryItem,task?:MemoryItem["task"]){
+    if(task==="open")requestTaskAlerts()
     void runAction(async()=>{
       const saved=await updateMemory(connection(),item.id,current=>({
-        ...current, task, remindAt:task==="done"?undefined:current.remindAt, updatedAt:Date.now()
+        ...current, task, remindAt:task==="open"?current.remindAt:undefined, updatedAt:Date.now()
       }))
       if(saved)showSavedItem(saved)
       propose(null)
     })
   }
   function schedule(item: MemoryItem, remindAt?: number, completed=false) {
+    if(remindAt)requestTaskAlerts(true)
     void runAction(async () => {
       const saved = await updateMemory(connection(), item.id, (current) => ({
         ...current,
         remindAt,
-        task:current.task && (completed?"done":remindAt?"open":current.task),
+        task:completed?"done":"open",
         updatedAt: Date.now(),
       }));
       if (saved) showSavedItem(saved);
@@ -200,6 +178,9 @@ export function NotesPage() {
   const input = useRef<HTMLTextAreaElement>(null);
   const [attachment, attach] = useState<File>();
   const [writable, setWritable] = useState(false);
+  useEffect(()=>{
+    if(writable&&ready)void syncNotes(data.items).catch(report)
+  },[writable,ready,data.items])
   const shareSeen = useRef(false);
   useEffect(() => {
     const hash = location.hash;
@@ -457,7 +438,7 @@ export function NotesPage() {
         const item = url
           ? makeMemory("link", clean === link ? "" : clean, "", url)
           : makeMemory("note", clean);
-        if(captureKind(clean)==="task")item.task="open"
+        if(captureKind(clean)==="task"){item.task="open";requestTaskAlerts()}
         const when=reminderSuggestion(clean)
         await saveItem(item);
         propose(when===undefined?null:{id:item.id,when})
@@ -537,6 +518,7 @@ export function NotesPage() {
   }
   function saveVoiceDraft(item: MemoryItem) {
     return runAction(async () => {
+      if(captureKind(item.body)==="task")requestTaskAlerts()
       showSavedItem(await insertTranscript(connection(), captureKind(item.body)==="task"?{...item,task:"open"}:item));
       await markTranscribed(item.id);
       await refreshAudio();
@@ -744,7 +726,6 @@ export function NotesPage() {
     if (searching) return items;
     if (view === "notes") return items.filter(i=>!i.task && !i.remindAt && !i.bookId && !i.url);
     if (view === "tasks") return items.filter(i=>!!i.task);
-    if (view === "reminders") return items.filter((i) => !!i.remindAt);
     if (view === "links") return items.filter((i) => !!i.url);
     if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
     return items;
@@ -858,7 +839,7 @@ export function NotesPage() {
       </div>
       {view === "home" && !searching && !active && !recording && due.length > 0 && (
         <section className="max-h-28 overflow-auto rounded-xl bg-accent p-3 text-sm">
-          <h2 className="font-medium">Due for review</h2>
+          <h2 className="font-medium">Due tasks</h2>
           {due.map((item) => (
             <div key={item.id} className="mt-2 flex items-center justify-between gap-3">
               <button
@@ -899,6 +880,7 @@ export function NotesPage() {
           </button>
         ))}
       </nav>
+      {lateWarning&&<button className="text-sm underline" onClick={()=>void allowExact()}>Allow precise alerts in Android settings</button>}
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-3 text-foreground backdrop:bg-black/30">
         {menu&&<div className="grid gap-1" onClick={()=>sheet.current?.close()}>
@@ -1066,7 +1048,7 @@ export function NotesPage() {
                       ? "No memories match your search."
                       : view === "home"
                         ? "Send yourself a thought, link or book."
-                        : view === "tasks" ? "No tasks yet." : view === "reminders" ? "No scheduled reminders." : "Nothing here yet."}
+                        : view === "tasks" ? "No tasks yet." : "Nothing here yet."}
                   </p>
                 )}
                 {shown.map(({ item, id, clip: row, createdAt }, i) => (
@@ -1131,10 +1113,10 @@ export function NotesPage() {
                         </button>
                       )}
 
-                      {item&&proposal?.id===item.id?<Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={at=>schedule(item,at)} dismiss={()=>propose(null)}/>:
+                      {item&&proposal?.id===item.id?<Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
                         item?.remindAt?<button className="mt-1 flex min-h-10 items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder" onClick={()=>propose({id:item.id,when:localDate(item.remindAt!)})}>
                           <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
-                        </button>:null}
+                        </button>:item?.task==="open"?<button className="task-bell" aria-label="Set task time" onClick={()=>propose({id:item.id,when:suggestedTime(item.body)})}><Icon name="bell"/></button>:null}
                       {row && (
                         <div className="text-xs">
                           <AudioPlayer clip={row.audio} />{" "}
@@ -1298,7 +1280,7 @@ export function NotesPage() {
                       initial={active.remindAt?localDate(active.remindAt):suggestedTime(active.body)}
                       existing={!!active.remindAt}
                       disabled={disabled}
-                      save={at=>schedule(active,at)}
+                      save={(at,done)=>schedule(active,at,done)}
                       dismiss={()=>setSelected(null)}
                     />
                     <div className="flex flex-wrap gap-2">
@@ -1317,26 +1299,8 @@ export function NotesPage() {
                           </button>
                         </>
                       )}
-                      {"Notification" in window && (
-                        <button
-                          className={quiet}
-                          onClick={async () => {
-                            if (!alerts && (await Notification.requestPermission()) !== "granted") {
-                              setError("Notifications blocked. Use calendar export instead.");
-                              return;
-                            }
-                            localStorage.setItem("nexus.notify", alerts ? "off" : "on");
-                            setAlerts(!alerts);
-                          }}
-                        >
-                          {alerts ? "Disable notifications" : "Enable notifications"}
-                        </button>
-                      )}
+                      <Link to="/studio/settings" className="text-sm underline">Task alerts in Settings</Link>
                     </div>
-                    <p className="text-xs text-muted">
-                      Alerts run while Notes is open. Import the calendar file for reminders when
-                      closed.
-                    </p>
                   </div>
                 </details>
                 {active.url && active.kind !== "note" && (

@@ -1,3 +1,4 @@
+import {daily,onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks} from './phone-reminders'
 import {VoiceSettings} from "./voice-settings"
 import {FocusSettings} from './learning'
 import {Account} from './account'
@@ -276,12 +277,22 @@ const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' 
 
 export function SettingsPage() {
   const { workspace: { settings }, connected, connect, patchSettings } = useStudio()
-  const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>typeof Notification==='undefined'?'unsupported':Notification.permission)
+  const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>onPhone?'default':typeof Notification==='undefined'?'unsupported':Notification.permission)
+  const [taskAlerts,setTaskAlerts]=useState(notesEnabled)
+  const [summary,setSummary]=useState(taskTime)
+  const [alertError,reportAlert]=useState("")
+  useEffect(()=>{if(onPhone)void phonePermission().then(ok=>setTaskAlerts(ok&&notesEnabled()))},[])
   const [geminiKey,setGeminiKey]=useState('')
   const [keySaved,setKeySaved]=useState(()=>!!getGeminiKey())
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
   const checkClass='size-4 accent-primary'
   async function notifications() {
+    if(onPhone){
+      const enabled=await phonePermission(true)
+      setPermission(enabled?'granted':'denied')
+      if(enabled)await daily(true,settings.time)
+      return
+    }
     try {if(typeof Notification!=='undefined')setPermission(await Notification.requestPermission())}
     catch{/* Browser notification permission unavailable. */}
   }
@@ -296,11 +307,26 @@ export function SettingsPage() {
         <details name="preferences"><summary><Icon name="audio" size={19}/>Voice accent</summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts</summary>
+          <div className="space-y-2 text-sm">
+            <label className={toggleClass}><input className={checkClass} type="checkbox" checked={taskAlerts} onChange={async e=>{
+              const checked=e.currentTarget.checked
+              try{await toggleTasks(checked);setTaskAlerts(checked);reportAlert("")}catch(e){reportAlert((e as Error).message)}
+            }}/>Notify me about tasks</label>
+            <label className="flex items-center justify-between gap-2">Daily summary<input className={textField} type="time" value={summary} onChange={e=>{
+              const time=e.target.value
+              if(time){setSummary(time);void changeTaskTime(time)?.catch(e=>reportAlert(e.message))}
+            }}/></label>
+            <p className="text-xs text-muted">Timed tasks alert you 30 minutes before, 10 minutes before and when due.</p>
+            {onPhone?<button className="underline" onClick={()=>void allowExact()}>Android alarm settings</button>:<p className="text-xs text-muted">Keep Flowt open for browser alerts.</p>}
+            {alertError&&<p role="alert">{alertError}</p>}
+          </div>
+        </details>
         <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
         {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
         {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
-        <p className="mt-4 text-sm leading-relaxed text-muted">The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed.</p>
+        <p className="mt-4 text-sm leading-relaxed text-muted">{onPhone?<button onClick={()=>void allowExact()}>Android alarm settings</button>:"The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed."}</p>
       </section></fieldset></details>
       </div>
       <div className="settings-group">

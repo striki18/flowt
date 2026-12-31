@@ -8,7 +8,7 @@ async function walk(dir) {
   return nested.flat()
 }
 const files = (await walk('')).filter(p => p === 'flowt-mic.js' || p === 'index.html' || (p.startsWith('assets/') && !p.startsWith('assets/ort-wasm-')) || p.startsWith('voice-samples/') || p.endsWith('.jsep.mjs') || p === 'manifest.webmanifest' || p === 'flowt-icon.svg').sort()
-const hash = createHash('sha256').update('root-shell-v3')
+const hash = createHash('sha256').update('root-shell-v4')
 for (const file of files) hash.update(file).update(await readFile(join(root,file)))
 const cache = 'flowt-shell-' + hash.digest('hex').slice(0,16)
 const urls = files.map(p => p === 'index.html' ? '/' : '/' + p.replaceAll('\\','/'))
@@ -34,6 +34,11 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('flowt-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('notificationclick', event => {
+  if(!event.notification.data?.tasks)return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('/studio/notes?tasks=1'));
 });
 self.addEventListener('fetch', event => {
   const request = event.request;

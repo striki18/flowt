@@ -126,6 +126,7 @@ export async function loadNexus(db: IDBDatabase): Promise<NexusData> {
     request(tx.objectStore(STORE_ITEMS).getAll()) as Promise<MemoryItem[]>,
     request(tx.objectStore(STORE_EDGES).getAll()) as Promise<MemoryEdge[]>,
   ])
+  for(const item of items)if(item.remindAt&&!item.task)item.task="open"
   return { items: items.sort((a,b) => b.updatedAt-a.updatedAt), edges }
 }
 export async function putRecord(db: IDBDatabase, store: 'items'|'edges', record: MemoryItem | MemoryEdge) {

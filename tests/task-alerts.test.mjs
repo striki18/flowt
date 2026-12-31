@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+
+function load(name, deps = {}) {
+  const exports = {};
+  const code = ts.transpileModule(readFileSync("src/studio/" + name + ".ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  new Function("exports", "require", "localStorage", code)(exports, (key) => deps[key], {
+    getItem: () => null,
+  });
+  return exports;
+}
+const plan = load("task-plan");
+const timed = {
+  id: "123",
+  body: "Phone John",
+  task: "open",
+  remindAt: +new Date(2035, 4, 5, 17, 0),
+};
+const untimed = { id: "456", body: "Groceries", task: "open" };
+test("Tasks alert at 16:30, 16:50, 17:00 and include only unfinished untimed items in one digest", () => {
+  const tasks = plan.taskPlan(
+    [timed, untimed, { id: "note", body: "Thought" }, { ...untimed, task: "done", body: "Done" }],
+    "09:00",
+  );
+  assert.equal(tasks.length, 4);
+  for (const [i, [h, m]] of [
+    [16, 30],
+    [16, 50],
+    [17, 0],
+    [9, 0],
+  ].entries()) {
+    const at = +new Date(2035, 4, 5, h, m);
+    assert.deepEqual(plan.browserDue(tasks, at + 15000), [tasks[i]]);
+    assert.deepEqual(plan.browserDue(tasks, at + 60000), []);
+  }
+  assert.equal(tasks[3].body, "Groceries");
+  assert.equal(plan.browserDue(tasks, +new Date(2035, 4, 6, 9, 0)).length, 1);
+});
+test("Android scheduler skips past times, avoids duplicates and cancels alerts on completion or rescheduling", async () => {
+  let pending = [{ id: 1 }];
+  const alarms = {
+    checkPermissions: async () => ({ display: "granted" }),
+    createChannel: async () => {},
+    getPending: async () => ({ notifications: pending }),
+    schedule: async ({ notifications }) => pending.push(...notifications),
+    cancel: async ({ notifications }) => {
+      pending = pending.filter((n) => !notifications.some((x) => x.id === n.id));
+    },
+  };
+  const { syncNotes } = load("phone-reminders", {
+    "./task-plan": plan,
+    "@capacitor/core": { Capacitor: { getPlatform: () => "android" } },
+    "@capacitor/local-notifications": { LocalNotifications: alarms },
+    "./account-session": { scope: "" },
+  });
+  await syncNotes([timed, untimed]);
+  assert.equal(pending.length, 5);
+  assert.deepEqual(pending.at(-1).schedule.on, { hour: 9, minute: 0 });
+  const before = pending.slice();
+  await syncNotes([timed, untimed]);
+  assert.deepEqual(pending, before);
+  await syncNotes([{ ...timed, remindAt: Date.now() + 15 * 60000 }]);
+  assert.equal(pending.length, 3);
+  assert.deepEqual(
+    pending.slice(1).map((a) => a.title),
+    ["Due in 10 minutes", "Due now"],
+  );
+  await syncNotes([{ ...timed, task: "done" }]);
+  assert.deepEqual(pending, [{ id: 1 }]);
+});

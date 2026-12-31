@@ -1,3 +1,4 @@
+import {clearPhone} from './phone-reminders'
 import {Welcome,focusKey} from './learning'
 import {useEffect,useState} from 'react'
 import {useLocation} from 'react-router'
@@ -87,6 +88,7 @@ export function Account(){
           localStorage.setItem('flowt.profile',data.session.user.id)
         }
       }
+      await clearPhone()
       location.assign('/studio/settings')
     }catch(e){show(e instanceof Error?e.message:'Please try again.')}
     finally{lock(false)}

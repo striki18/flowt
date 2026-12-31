@@ -1,9 +1,11 @@
+import {initPhone,onPhone} from './studio/phone-reminders'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app/App'
 import './index.css'
 import './studio/experience.css'
 
+initPhone()
 function Startup() {
   React.useLayoutEffect(() => {
     document.getElementById('boot')?.remove()
@@ -19,7 +21,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 )
 
 // Production only: never cache Vite's development modules.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (!onPhone && import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(error => console.warn('Offline setup failed', error))
   })

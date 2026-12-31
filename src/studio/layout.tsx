@@ -1,3 +1,4 @@
+import {daily,onPhone} from './phone-reminders'
 import {combineSessions,readSessions} from './practice-local'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {useAccountSync} from './account'
@@ -64,9 +65,11 @@ function Reminder() {
   const { workspace: { settings }, patchSettings } = useStudio()
   const [now, setNow] = useState(() => new Date())
   const today = dateKey(now)
+  useEffect(()=>{if(onPhone)void daily(settings.reminder,settings.time).catch(()=>{})},[settings.reminder,settings.time])
   const due = settings.reminder && now.toTimeString().slice(0, 5) >= settings.time
   useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 15_000); return () => window.clearInterval(id) }, [])
   useEffect(() => {
+    if (onPhone)return
     if (due && settings.notifiedOn !== today && settings.dismissedOn !== today && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       try {
         const notification = new Notification('Flowt Studio', { body: 'Daily drills due: Articulation and Flow.' })

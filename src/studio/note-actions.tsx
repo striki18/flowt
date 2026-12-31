@@ -8,7 +8,7 @@ export function localDate(ms:number){
   return new Date(ms-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
 
-export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:string;existing:boolean;save:(at?:number)=>void;dismiss:()=>void;disabled:boolean}){
+export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:string;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean}){
   const [when,setWhen]=useState(initial)
   const [editing,edit]=useState(!initial||existing)
   const at=new Date(when).getTime()
@@ -19,7 +19,7 @@ export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:str
     <div className="flex flex-wrap gap-x-3">
       <button disabled={disabled||!(at>Date.now())} className="min-h-10 font-semibold disabled:opacity-50" onClick={()=>at>Date.now()?save(at):edit(true)}>Confirm</button>
       {!editing&&<button onClick={()=>edit(true)}>Change time</button>}
-      {existing&&<><button disabled={disabled} onClick={()=>save()}>Complete</button><button disabled={disabled} onClick={()=>save()}>Remove</button></>}
+      {existing&&<><button disabled={disabled} onClick={()=>save(undefined,true)}>Complete</button><button disabled={disabled} onClick={()=>save()}>Remove</button></>}
       <button className="min-h-10" onClick={dismiss}>Dismiss</button>
     </div>
   </div>
