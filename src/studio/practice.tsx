@@ -1,3 +1,4 @@
+import {keepAudioRunning} from "./background-audio"
 import {onPhone} from "./phone-reminders"
 import {FlowTabs} from './flow-tabs'
 import {Navigate} from 'react-router'
@@ -221,6 +222,7 @@ function usePractice(track:Track) {
   const recorder = useRef<Recorder | null>(null)
   const voice = useRef<VoiceConnection | null>(null)
   const audioContext = useRef<AudioContext | null>(null)
+  const backgroundAudio=useRef<(()=>void)|undefined>(undefined)
   const stream = useRef<MediaStream | null>(null)
   const sessionId = useRef('')
   const transcript = useRef<Turn[]>([])
@@ -268,6 +270,7 @@ function usePractice(track:Track) {
     transportAbort.current?.abort();transportAbort.current=null
   }
   function cleanup() {
+    backgroundAudio.current?.();backgroundAudio.current=undefined
     window.clearTimeout(autoTimer.current);clock.current.pause()
     stopRecorder();closeTransport();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
     if(audioContext.current && audioContext.current.state!=='closed')void audioContext.current.close().catch(()=>{})
@@ -311,7 +314,7 @@ function usePractice(track:Track) {
     let active=true,acquiring=false,retried=false
     let retryTimer:number|undefined
     async function acquire(){
-      if(!active||acquiring||wake.current||document.visibilityState!=='visible'||!navigator.wakeLock)return
+      if(onPhone||!active||acquiring||wake.current||document.visibilityState!=='visible'||!navigator.wakeLock)return
       acquiring=true
       try{
         const lock=await navigator.wakeLock.request('screen')
@@ -430,6 +433,7 @@ function usePractice(track:Track) {
       const openMic=practiceMic().then(value=>{
         if(request!==pending.current||startupFailed){value.getTracks().forEach(t=>t.stop());throw Error('Connection cancelled.')}
         stream.current=value
+        backgroundAudio.current=keepAudioRunning(true,()=>setMessage("Keep Flowt on screen for this session."))
         return value
       })
       const openTicket=()=>cloud.start(config,voiceSettings.current.accent,brief).then(ticket=>{

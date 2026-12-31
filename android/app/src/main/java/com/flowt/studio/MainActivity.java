@@ -6,7 +6,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle state) {
         registerPlugin(ReadSpeech.class);
-        registerPlugin(BookVoice.class);
+        registerPlugin(ActiveAudio.class);
         registerPlugin(DropSpeech.class);
         registerPlugin(FilledPause.class);
         super.onCreate(state);

@@ -1,8 +1,54 @@
+import {androidRead,androidVoices} from './android-read'
+import {voiceId} from './listen'
 import { useEffect, useRef, useState } from "react";
 import { catalog, downloaded, downloadVoice, ids, type Narrator } from "./voice-files";
 import { get, update } from "./library-store";
 
 export function VoiceSettings() {
+  if(androidRead)return <AndroidVoiceSettings/>
+  return <DownloadableVoiceSettings/>
+}
+
+function AndroidVoiceSettings(){
+  const [voices,setVoices]=useState<SpeechSynthesisVoice[]>([])
+  const [style,setStyle]=useState({voice:"",rate:1,pitch:1})
+  const [error,setError]=useState("")
+  const [loaded,setLoaded]=useState(false)
+  const current=voices.find(v=>voiceId(v)===style.voice)??voices.find(v=>v.default)??voices[0]
+  async function open(){
+    try{
+      const [available,saved]=await Promise.all([androidVoices(),get<Partial<typeof style>>("reader-style")])
+      setVoices(available)
+      setStyle({voice:"",rate:1,pitch:1,...saved})
+      setLoaded(true)
+    }catch{setError("Could not load installed voices.")}
+  }
+  async function save(changes:Partial<typeof style>){
+    try{
+      await update<Record<string,unknown>>("reader-style",old=>({...old,...changes}))
+      setStyle(old=>({...old,...changes}))
+      setError("")
+    }catch{setError("Could not save this setting.")}
+  }
+  return <details name="preferences" onToggle={e=>{if(e.currentTarget.open)void open()}}>
+    <summary>Voices, speed &amp; pitch</summary>
+    <label className="flex items-center justify-between gap-2 py-2 text-sm">System voice
+      <select className="min-w-0 max-w-[65%] bg-card" disabled={!current} value={current?voiceId(current):""} onChange={e=>void save({voice:e.target.value})}>
+        {!current&&<option value="">{loaded?"No installed voices":"Loading…"}</option>}
+        {voices.map(v=><option key={voiceId(v)} value={voiceId(v)}>{v.name} · {v.lang}</option>)}
+      </select>
+    </label>
+    {(["rate","pitch"] as const).map(key=><label className="flex items-center justify-between py-2 text-sm" key={key}>
+      {key==="rate"?"Speed":"Pitch"}
+      <select className="bg-card" value={style[key]} onChange={e=>void save({[key]:+e.target.value})}>
+        {[...new Set([.75,.9,1,1.1,1.25,1.5,style[key]])].sort((a,b)=>a-b).map(v=><option key={v} value={v}>{v}×</option>)}
+      </select>
+    </label>)}
+    {error&&<p role="alert">{error}</p>}
+  </details>
+}
+
+function DownloadableVoiceSettings() {
   const [ready, list] = useState<Narrator[]>([]);
   const [tuning,tune]=useState({rate:1,pitch:1})
   async function change(key:"rate"|"pitch",value:number){

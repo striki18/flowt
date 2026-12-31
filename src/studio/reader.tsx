@@ -1,6 +1,7 @@
+import {keepAudioRunning} from "./background-audio"
 import {androidRead,androidVoices,speakAndroid} from "./android-read"
 import {catalog,downloaded,isNarrator,type Narrator} from "./voice-files"
-import {speakLocal,warmVoice} from "./local-speech"
+import {speakLocal} from "./local-speech"
 import {BookRecall} from "./book-recall"
 import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
@@ -193,9 +194,10 @@ export function Reader() {
   const deviceTick=useRef<number|undefined>(undefined)
   const [savedVoices,refreshVoices]=useState<Narrator[]>([])
   const [preparing,prepare]=useState(false)
+  const backgroundAudio=useRef<(()=>void)|undefined>(undefined)
   const localStop=useRef<(()=>void)|undefined>(undefined)
   const tuning=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{void downloaded().then(refreshVoices).catch(()=>{})},[])
+  useEffect(()=>{if(!androidRead)void downloaded().then(refreshVoices).catch(()=>{})},[])
   const [voices,setVoices]=useState(()=>androidRead?[]:installedVoices())
   useEffect(()=>{
     if(androidRead){
@@ -252,7 +254,6 @@ export function Reader() {
     voices.find(v=>v.lang.split("-")[0]===navigator.language.split("-")[0]) ?? voices[0]
   const selectedVoice=voices.find(v=>voiceId(v)===prefs.voice) ?? deviceVoice
   const localVoice=savedVoices.find(id=>id===prefs.voice)
-  useEffect(()=>{if(androidRead&&mode===2&&localVoice)warmVoice()},[mode,localVoice])
   const player=full && mode===2;
   const showText=player || inlineText;
   const page = book?.page ?? 0,
@@ -266,6 +267,7 @@ export function Reader() {
     if (!speaking || paused) return;
     run.current++;
     localStop.current?.();
+    backgroundAudio.current?.();backgroundAudio.current=undefined
     if(!androidRead)window.speechSynthesis?.cancel();
     prepare(false)
     pause(true);
@@ -276,6 +278,7 @@ export function Reader() {
     clearInterval(deviceTick.current);
     run.current++;
     localStop.current?.();
+    backgroundAudio.current?.();backgroundAudio.current=undefined
     if (!androidRead && window.speechSynthesis) {
       speechSynthesis.cancel();
       speechSynthesis.resume();
@@ -305,6 +308,7 @@ export function Reader() {
       alive.current = false;
       run.current++;
       localStop.current?.();
+      backgroundAudio.current?.();backgroundAudio.current=undefined
       controller.current?.abort();
       clearInterval(deviceTick.current);
       if(!androidRead)window.speechSynthesis?.cancel();
@@ -620,15 +624,16 @@ export function Reader() {
     if (!book || !alive.current || token !== run.current) return;
     prepare(false)
     const voice=voices.find(v=>voiceId(v)===options.voice) ?? deviceVoice
-    if(isNarrator(options.voice)&&!savedVoices.includes(options.voice)){
+    if(!androidRead&&isNarrator(options.voice)&&!savedVoices.includes(options.voice)){
       warn("Download this voice again in Settings or choose a device voice.")
       return
     }
-    if(!isNarrator(options.voice) && (!voice || (!androidRead && !window.SpeechSynthesisUtterance))){
+    if((androidRead||!isNarrator(options.voice)) && (!voice || (!androidRead && !window.SpeechSynthesisUtterance))){
       warn("No local voice available. Install a speech voice on this device.")
       return
     }
     warn("")
+    if(!backgroundAudio.current)backgroundAudio.current=keepAudioRunning(false,()=>warn("Keep Flowt on screen for listening."))
     follow(true);
     play(true);
     let current=page;
@@ -646,7 +651,7 @@ export function Reader() {
       stop();
       if(e)warn(e.message);
     };
-    if(isNarrator(options.voice)){
+    if(!androidRead&&isNarrator(options.voice)){
       try{
         prepare(true)
         localStop.current=speakLocal(options.voice,pages,n,from,options.rate,options.pitch,
