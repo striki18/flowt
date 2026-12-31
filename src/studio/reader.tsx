@@ -484,7 +484,7 @@ export function Reader() {
           .at(-1)
       : undefined;
     const number = pdfPage?.title ?? "Page " + (n + 1);
-    label.textContent = number + " · " + percent + "%";
+    label.textContent = number + (mode===2?" · Listening ":" · Reading ") + percent + "%";
     label.style.opacity = "1";
     clearTimeout(fade.current);
     fade.current = window.setTimeout(() => {
@@ -840,10 +840,10 @@ export function Reader() {
       {!visible.length&&<p className="text-muted">{query?'No matching books.':'Add a book or article in Read.'}</p>}
       <div className="book-library">{visible.map(b=><button key={b.id} disabled={disabled} onClick={async()=>{
         if(await select(b)){setParams({book:b.id});window.scrollTo(0,0)}
-      }}><Artwork title={b.title} cover={b.cover}/><strong>{b.title}</strong><small>{b.marks.length?b.marks.length+' bookmarked':'Passage '+(b.page+1)}</small></button>)}</div>
+      }}><Artwork title={b.title} author={b.author} cover={b.cover}/><strong>{b.title}</strong><small>{b.marks.length?b.marks.length+' bookmarked':'Passage '+(b.page+1)}</small></button>)}</div>
     </div>
   }
-  const shelfRow = shelf.length>1&&<div><h2 className="font-display text-2xl mb-3">Your bookshelf</h2><div className="covers">{shelf.map(b=><button key={b.id} disabled={disabled} aria-pressed={b.id===book?.id} aria-label={'Open '+b.title} onClick={()=>void select(b)}><Artwork title={b.title} cover={b.cover}/><span className="block truncate">{b.title}</span></button>)}</div></div>
+  const shelfRow = shelf.length>1&&<div><h2 className="font-display text-2xl mb-3">Your bookshelf</h2><div className="covers">{shelf.map(b=><button key={b.id} disabled={disabled} aria-pressed={b.id===book?.id} aria-label={'Open '+b.title} onClick={()=>void select(b)}><Artwork title={b.title} author={b.author} cover={b.cover}/><span className="block truncate">{b.title}</span></button>)}</div></div>
   return (
     <div className="reader-studio mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
       <div className="flex justify-between items-center"><h1 className="font-display text-3xl font-semibold">Read</h1>
@@ -929,9 +929,9 @@ export function Reader() {
         </section>
       )}
       {book&&<div className="book-feature">
-        <Artwork title={book.title} cover={book.cover}/>
+        <Artwork title={book.title} author={book.author} cover={book.cover}/>
         <div><p className="kicker">{modes[mode]}</p><h2>{book.title}</h2>
-        <progress aria-label="Book completion" max={100} value={progress}/> <small>{progress}%</small>
+        <progress aria-label="Book completion" max={100} value={progress}/> <small>{mode===2?"Listening":"Reading"} progress · {progress}%</small>
         {!speaking&&<button className={button} disabled={disabled} onClick={resumeMode}>{(position(mode).some(Boolean)?["Continue reading","Continue reading aloud","Continue listening"]:["Start reading","Start reading aloud","Start listening"])[mode]}</button>}</div>
       </div>}
       {book&&(
@@ -968,7 +968,7 @@ export function Reader() {
             }
           >
             {player && <header className="audio-title">
-              <Artwork title={book.title} cover={book.cover}/>
+              <Artwork title={book.title} author={book.author} cover={book.cover}/>
               <div><h2>{book.title}</h2><small>{book.author || chapter || "Now playing"}</small></div>
               <button aria-label="Exit full screen" title="Minimise player" onClick={()=>expand(false)}><Glyph name="forward"/></button>
             </header>}

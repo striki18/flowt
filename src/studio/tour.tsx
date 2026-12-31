@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Icon } from "./layout";
-import { onPhone } from "./phone-reminders";
+
 import "./tour.css";
 
 const seen = "flowt.tour.seen";
 export function showTour() {
-  if (onPhone || location.search || location.hash) return false;
+  if (location.search || location.hash) return false;
   try {
     return ![seen, "flowt.device", "flowt.profile", "flowt.priorities", "nexus.capture.draft"].some(
       (k) => localStorage.getItem(k),
@@ -16,32 +16,9 @@ export function showTour() {
   }
 }
 const slides = [
-  [
-    "Speak better. Think clearer.",
-    "Practise speaking, read a book and save the ideas you want to keep.",
-  ],
-  [
-    "Practise real conversations.",
-    "Rehearse an interview, negotiate a deadline or present an idea.",
-  ],
-  [
-    "See yourself improve.",
-    "Compare your weekly benchmarks and listen back to earlier recordings.",
-  ],
-  [
-    "Read. Listen. Remember.",
-    "Follow the narration, look up a word or quiz yourself on the pages you’ve read.",
-  ],
-  ["Capture anything.", "Save a thought, link, file or voice message in one conversation."],
-  [
-    "Just say it.",
-    "Type or speak a reminder. Confirm the suggested time or cancel to keep it as a note.",
-  ],
-  [
-    "Stay ahead of your day.",
-    "See what’s due. With Android alerts on, get reminders 30 minutes before, 10 minutes before and when it’s time.",
-  ],
-  ["Connect the dots.", "Explore shared keywords to rediscover related notes and ideas."],
+  ["Flow", "Rehearse an idea out loud, then apply it in a call, interview or presentation."],
+  ["Read", "Read out loud or listen. Recall a passage and explain it in your own words."],
+  ["Notes", "Save what sticks. Turn a thought into a task or confirm a reminder."],
 ];
 function Wave({ small = false }: { small?: boolean }) {
   return (
@@ -121,7 +98,7 @@ function Scene({ index }: { index: number }) {
         <div className="tour-brand">
           {(["mic", "book", "note"] as const).map((k, i) => (
             <span key={k}>
-              <Icon name={k} size={21} />
+              <Icon name={k} size={26} />
               {["Flow", "Read", "Notes"][i]}
             </span>
           ))}
@@ -301,15 +278,15 @@ export function Tour() {
           </i>
           Flowt
         </span>
-        <button onClick={open}>Skip</button>
+
       </header>
       <div className="tour-body">
         <section
           key={index}
-          className={"tour-scene scene-" + index}
-          aria-label={"Example " + (index + 1) + " of 8"}
+          className={"tour-scene scene-" + [0,3,5][index]}
+          aria-label={"Example " + (index + 1) + " of 3"}
         >
-          <Scene index={index} />
+          <Scene index={[0,3,5][index]} />
         </section>
         <div className="tour-copy" aria-live="polite">
           <h1>{slides[index][0]}</h1>
@@ -331,7 +308,7 @@ export function Tour() {
               <i />
             </button>
           ))}
-          <button aria-label="Next" disabled={index === 7} onClick={() => go(index + 1)}>
+          <button aria-label="Next" disabled={index === slides.length - 1} onClick={() => go(index + 1)}>
             ›
           </button>
         </nav>

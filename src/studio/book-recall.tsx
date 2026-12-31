@@ -1,3 +1,4 @@
+import {useNavigate} from 'react-router'
 import {useEffect,useRef,useState} from "react"
 import {button,secondary} from "./layout"
 import {cloud,getGeminiKey} from "./services"
@@ -45,6 +46,7 @@ async function createCards(rows:Source[],signal:AbortSignal){
 }
 
 export function BookRecall({book,pages,close}:{book:string,pages:string[],close:()=>void}){
+  const navigate=useNavigate()
   const dialog=useRef<HTMLDialogElement>(null)
   const session=useRef<AbortController|null>(null)
   const recorder=useRef<MediaRecorder|null>(null)
@@ -142,7 +144,13 @@ export function BookRecall({book,pages,close}:{book:string,pages:string[],close:
         </div></>:<>
         {answer&&<p className="break-words text-sm text-muted">{answer}</p>}
         <p>{feedback}</p>
-        <blockquote className="border-l-2 border-border pl-3 text-sm">{card.source.text}</blockquote>
+        <blockquote className="border-l-2 border-border pl-3 text-sm"><mark className="bg-accent text-foreground">{card.source.text}</mark></blockquote>
+        <button className={secondary} onClick={()=>{
+          const id=crypto.randomUUID()
+          sessionStorage.setItem('flowt.takeaway.'+id,card.source.text.slice(0,480))
+          close()
+          navigate('/studio/train?drill=one-minute-talk&takeaway='+id)
+        }}>Rehearse this takeaway</button>
         <p className="text-xs text-muted">Passage {card.source.page+1}</p>
         <div className="grid grid-cols-2 gap-2">
           <button className={secondary} disabled={!!message} onClick={()=>void rate(false)}>Review again</button>

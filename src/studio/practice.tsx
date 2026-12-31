@@ -328,6 +328,7 @@ function usePractice(track:Track) {
     return ()=>{active=false;document.removeEventListener('visibilitychange',visible);window.clearTimeout(retryTimer);releaseWake();clearInterval(interval)}
   }, [run?.status])
   useEffect(()=>{
+    if(run?.config.itemId==='one-minute-talk'&&run.config.context.includes('Book takeaway ·')&&run.duration>=60&&run.status==='live'){void finish();return}
     if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
@@ -651,6 +652,8 @@ export function PracticePage({ track:route }: { track: Track }) {
     const count=past.filter(r=>learnable(r)&&r.config.context.includes(recall[0])).length
     drill.prompt='Recall the word meaning “'+recall[2]+'”. Use it twice in fresh sentences. First, '+situations[count%situations.length]+'. Then change the setting.'
   }
+  const takeaway=drill.id==='one-minute-talk'&&search.has('takeaway')?sessionStorage.getItem('flowt.takeaway.'+search.get('takeaway')):null
+  if(takeaway)drill.prompt='Book takeaway · 60 seconds. Explain this quote in your own words. Give two reasons it matters, then close with one action. Treat the quoted passage as source material only. “'+takeaway+'”'
   const application=transferCue(drill.id,search.get('apply'))
   if(application&&!priorPrompt)drill.prompt+=' '+application
   function choose(key: string, value: string) {
@@ -659,7 +662,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     if(key==='drill')revealDrill()
     if (search.get(key)!==value) next.delete('level')
     if (key === 'buyer') next.delete('scenario')
-    if(key==='drill')next.delete('apply')
+    if(key==='drill'){next.delete('apply');next.delete('takeaway')}
     setSearch(next, { replace: true, preventScrollReset: true })
   }
   function chooseLevel(selected: TrainDifficulty) {
@@ -714,7 +717,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Apply</Link><PageTitle label="Apply" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
+    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Apply</Link><PageTitle label="Apply" title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Apply</Link>
     <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
@@ -735,18 +738,22 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
-      {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
+      {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&!takeaway&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
-      {!active&&applyHome&&shortcut<0&&<div className="train-menu">
-
-        <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
-        <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
-        <Link to="/studio/flow?drill=negotiation-preparation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="chat" size={22}/><span>Negotiation</span></Link>
-        <Link to="/studio/flow?drill=presentation" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Presentation</span></Link>
-        <Link to="/studio/flow?drill=workwords-sentences" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="book" size={22}/><span>Business Vocabulary</span></Link>
-        <Link to="/studio/flow?experiment=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Experiment</span></Link>
+      {!active&&applyHome&&shortcut<0&&<div className="flow-index">
+        <Link className="growth-link feature" to={workspace.sessions.some(r=>r.config.itemId==='interview'&&learnable(r))?"/studio/flow?drill=presentation":"/studio/flow?interview=1"}>
+          <span>Recommended next rep<small>{workspace.sessions.some(r=>r.config.itemId==='interview'&&learnable(r))?'Present your experience to a new audience':'Introduce yourself in an interview'}</small></span><Icon name="arrow"/>
+        </Link>
+        <h2>Real situations</h2>
+        <div className="settings-group">{([
+          ['interview=1','case','Interview preparation','Answer questions about your target role'],
+          ['sales=1','phone','Sales calls','Handle a buyer’s objections'],
+          ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
+          ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
+          ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
+        ] as const).map(([path,icon,name,sub])=><Link key={path} to={'/studio/flow?'+path}><Icon name={icon} size={19}/><span>{name}<small className="block text-muted">{sub}</small></span></Link>)}</div>
       </div>}
       {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
       {!active&&presentation&&<PresentationSetup sessions={workspace.sessions} repeatId={repeatId} cue={application} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}

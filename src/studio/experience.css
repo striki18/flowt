@@ -308,3 +308,19 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
 }
 .library-message[data-task=open]:has(.task-bell){padding-right:42px}
 .library-message .task-bell{position:absolute;right:0;top:0;display:grid;place-items:center;width:42px;height:44px;opacity:.72}
+
+/* Android layout */
+.studio-main [data-library] .library-feed .library-message {
+  width:100%;max-width:100%;min-width:0;margin-inline:0;border-radius:14px;
+  overflow-wrap:anywhere;box-sizing:border-box;padding-block:14px;
+}
+.library-feed{padding-bottom:14px;scroll-padding-bottom:14px}
+.library-feed>div,.library-message button,.library-message audio{min-width:0;max-width:100%}
+.library-message .message-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.reader-studio{padding-top:8px;scroll-margin-top:90px}
+.reader-studio:has([data-reader=listen][data-full=false])>div:first-child{
+ position:sticky;top:0;z-index:4;background:var(--color-background);padding-block:6px
+}
+.flow-index .settings-group a small{display:block;font-size:12px;line-height:1.4;font-weight:400}
+.flow-index .settings-group a{min-height:58px;padding-block:9px}
+.flow-tour footer{padding-bottom:calc(20px + env(safe-area-inset-bottom))}

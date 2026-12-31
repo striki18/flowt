@@ -5,12 +5,14 @@ const inks=[
  ['#f2d6cc','#fff8dd','#967198','#353259'],
  ['#ffedc6','#f6ac5f','#3b786f','#163d3e']
 ]
-export function Artwork({title,cover,banner=false}:{title:string;cover?:string;banner?:boolean}){
+import {useState} from 'react'
+export function Artwork({title,cover,author,banner=false}:{title:string;author?:string;cover?:string;banner?:boolean}){
+ const [broken,fail]=useState('')
  const seed=Array.from(title).reduce((sum,c)=>(31*sum+c.charCodeAt(0))>>>0,0)
  const [sky,sun,rock,ink]=inks[seed%inks.length]
  const x=42+seed%113
  return <span aria-hidden="true" className={'print-art'+(banner?' banner':'')} style={{background:sky}}>
-   {cover?.startsWith('data:image/jpeg;base64,')?<img src={cover} alt=""/>:<>
+   {broken!==cover&&cover?.startsWith('data:image/jpeg;base64,')?<img src={cover} alt="" onError={()=>fail(cover)}/>:<>
    <svg viewBox="0 0 200 180" preserveAspectRatio="xMidYMid slice">
      <circle cx={x} cy="77" r="28" fill={sun}/>
      {seed%3===0?<g>
@@ -32,6 +34,7 @@ export function Artwork({title,cover,banner=false}:{title:string;cover?:string;b
    </>}
    </svg>
    {!banner&&<b>{title.replace(/\.(pdf|txt|epub|md)$/i,'').slice(0,68)}</b>}
+   {!banner&&author&&<small className="absolute inset-x-1 bottom-1 truncate text-center text-white">{author}</small>}
    </>}
  </span>
 }

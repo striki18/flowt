@@ -30,8 +30,8 @@ export function FlowHome({sessions,today}:{sessions:Result[],today:boolean}){
  </div>
  return <div className="flow-index"><FlowTabs/>{!b.due&&weekly}
  <Link className={'growth-link'+(b.due?' feature':'')} to={flow+'?today=1'}><span>Today’s practice<small>8 min · {focus.weakest?.name||'Fluency'} &amp; {second==='word-endings'?'articulation':'pacing'}</small></span><Icon name="arrow"/></Link>
- <h2>Speaking drills</h2><div className="settings-group">{categories.filter(c=>!['negotiation','workwords'].includes(c.id)).map((c,i)=>{
+ <h2>Speaking drills</h2><div className="settings-group">{categories.filter(c=>!['negotiation','expression'].includes(c.id)).map((c,i)=>{
  const d=drills.find(x=>x.category===c.id&&x.id!=='benchmark-speaking')!
- return <Link key={c.id} to={flow+'?drill='+d.id}><Icon name={(['mic','audio','book','chat','phone','note','trend','case'] as const)[i]} size={19}/>{c.name}</Link>
+ return <Link key={c.id} to={flow+'?drill='+d.id}><Icon name={(['mic','audio','book','chat','trend','grid','note','case'] as const)[i]} size={19}/><span>{c.name}{c.id==='publicspeaking'&&<small className="block text-muted">Short speeches and openings</small>}</span></Link>
  })}</div>{!!b.due&&weekly}</div>
 }

@@ -5,7 +5,7 @@ import { Icon } from './layout'
 
 const hints: Record<(typeof categories)[number]['id'],string> = {
   vocality:'Voice and rhythm', articulation: 'Clear sounds', flow: 'Steady rhythm', vocabulary: 'Word choice',
-  publicspeaking: 'Engage listeners', control: 'Guide the story',
+  publicspeaking: 'Engage listeners', control: 'Organise ideas',
   expression: 'Explain ideas', workwords: 'Professional wording', negotiation: 'Reach agreement', business: 'Workplace talk',
 }
 
@@ -43,12 +43,12 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
     if (first) onChoose(!isBenchmark && skill.id===id?drill.id:first.id)
   }
 
-  const negotiating=skill.id==="negotiation"||skill.id==="workwords"
+  const negotiating=skill.id==="negotiation"
   return <div className="min-w-0 space-y-4">
     {!negotiating&&<>
     <div className="mb-1 flex items-center justify-between"><p className="kicker">Select skill</p><button className="min-h-11 px-2 text-sm font-medium text-primary lg:hidden" aria-controls="flow-skills" aria-expanded={expandedSkills} onClick={()=>expandSkills(v=>!v)}>{expandedSkills?"Show less":"Show all"}</button></div>
     <div id="flow-skills" ref={list} style={expandedSkills?{maxHeight:"none"}:undefined} className="skill-strip flex min-w-0 gap-1 overflow-x-auto snap-x lg:grid lg:grid-cols-8" role="group" aria-label="Choose a skill">
-      {categories.filter(c=>c.id!=="negotiation"&&c.id!=="workwords").map((category,index) => {
+      {categories.filter(c=>c.id!=="negotiation"&&c.id!=="expression").map((category,index) => {
         const selected = !isBenchmark && skill.id === category.id
         return <button key={category.id} type="button" aria-pressed={selected} onClick={() => {selectSkill(category.id);expandSkills(false)}}
           className={`flex w-32 shrink-0 snap-start flex-col justify-between rounded-xl px-1.5 py-2.5 text-left lg:w-auto lg:min-w-0 transition-colors ${selected ? 'border-primary/40 bg-accent text-primary' : 'border-border bg-card hover:border-input hover:bg-secondary/40'}`}>
@@ -111,7 +111,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
           <label className="min-w-0 text-sm font-medium" htmlFor="train-skill">Skill
             <select id="train-skill" value={isBenchmark ? 'benchmark' : skill.id} onChange={event => selectSkill(event.target.value)} className="mt-1.5 block min-h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base">
-              {categories.filter(category=>category.id!=="workwords").map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+              {categories.filter(category=>category.id!=="expression").map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
               <option value="benchmark">Speaking benchmark</option>
             </select>
           </label>

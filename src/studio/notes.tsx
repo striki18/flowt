@@ -819,7 +819,7 @@ export function NotesPage() {
       <title>Notes — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-4xl">{view==="home"?"Notes":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
             <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>
             <span className="hidden sm:inline">Import / export</span>
@@ -834,7 +834,7 @@ export function NotesPage() {
             to="/studio/train"
             className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline"
           >
-            Practice ↗
+            Practice
           </Link>
         </div>
       </div>
@@ -869,7 +869,7 @@ export function NotesPage() {
                   setSearch(e.target.value);
                   setLimit(80);
                 }}
-                placeholder="Search all messages…"
+                placeholder="Search notes, links & tasks…"
                 className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
               />
       )}
@@ -1042,7 +1042,7 @@ export function NotesPage() {
                       requestAnimationFrame(() => (el.scrollTop += el.scrollHeight - before));
                     }}
                   >
-                    Earlier messages
+                    Earlier notes
                   </button>
                 )}
                 {!shown.length && (
