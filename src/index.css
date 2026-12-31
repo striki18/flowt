@@ -270,7 +270,11 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .library-compose textarea::placeholder {color:#c3d2e9}
 .library-compose button:disabled {opacity:.55}
 [data-page=notes] [aria-label="Notes sections"] {display:flex;flex-wrap:nowrap;gap:2px;justify-content:space-between}
-[data-page=notes] [aria-label="Notes sections"] button {flex:1;min-height:44px;padding-inline:4px}
+[data-page=notes] [aria-label="Notes sections"] button {flex:1 0 auto;min-height:44px;padding-inline:4px}
+@media(max-width:420px){
+  [data-page=notes] [aria-label="Notes sections"]{overflow-x:auto}
+  [data-page=notes] [aria-label="Notes sections"] button{font-size:clamp(11px,3.25vw,13px);padding-inline:3px}
+}
 @media(max-width:420px){
  .library-message {max-width:94%}
 }

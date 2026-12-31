@@ -47,11 +47,12 @@ import {
   type PendingVoice,
 } from "./nexus-voice";
 
-type View = "home" | "links" | "favourites" | "graph";
+type View = "home" | "links" | "reminders" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
   { id: "home", label: "Notes" },
   { id: "links", label: "Links" },
+  { id: "reminders", label: "Reminders" },
   { id: "favourites", label: "Favourites" },
   { id: "graph", label: "Graph" },
 ];
@@ -720,6 +721,7 @@ export function NotesPage() {
   const visible = useMemo(() => {
     const items = searchLibrary ? searchLibrary(expand?descriptiveQuery(search):search, expand) : data.items;
     if (searching) return items;
+    if (view === "reminders") return items.filter((i) => !!i.remindAt);
     if (view === "links") return items.filter((i) => !!i.url);
     if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
     return items;
@@ -1038,7 +1040,7 @@ export function NotesPage() {
                       ? "No memories match your search."
                       : view === "home"
                         ? "Send yourself a thought, link or book."
-                        : "Nothing here yet."}
+                        : view === "reminders" ? "No scheduled reminders." : "Nothing here yet."}
                   </p>
                 )}
                 {shown.map(({ item, id, clip: row, createdAt }, i) => (
