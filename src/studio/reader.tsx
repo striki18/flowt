@@ -165,7 +165,21 @@ async function assess(audio: Blob, passage: string, signal: AbortSignal) {
   if (!result) throw Error("No review returned. Retry the recording.");
   return String(result);
 }
+const symbols = {
+  back: "M15 5l-7 7 7 7", forward: "M9 5l7 7-7 7",
+  previous: "M5 5v14M19 5L8 12l11 7Z", next: "M19 5v14M5 5l11 7-11 7Z",
+  bookmark: "M6 3h12v18l-6-4-6 4Z", stop: "M6 6h12v12H6Z",
+  expand: "M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6",
+  library: "M4 4v16M9 4v16M14 5l5 14",
+  text: "M4 6h16M4 12h16M4 18h10"
+}
+function Glyph({name,fill=false}:{name:keyof typeof symbols,fill?:boolean}){
+  return <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill={fill?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={symbols[name]}/></svg>
+}
+
 export function Reader() {
+  const [showText, setShowText] = useState(false)
+  const options = useRef<HTMLDetailsElement>(null)
   const [params,setParams]=useSearchParams()
   const library=params.has('library')
   const [query,findBook]=useState('')
@@ -364,7 +378,6 @@ export function Reader() {
   const run = useRef(0);
   const audio = useRef<AudioContext | null>(null);
   const request = useRef<AbortController | null>(null);
-  const readerBox = useRef<HTMLDivElement>(null);
   const placeKey = (i: number) => "reader-place:" + scope + book?.id + ":" + i;
   function remember(n: number, word: number, i = mode) {
     if (!book) return;
@@ -408,7 +421,7 @@ export function Reader() {
       label = indicator.current;
     if (!pane || !label || !book) return;
     const extent = pane.scrollHeight - pane.clientHeight;
-    const percent =
+    const percent = mode===2 ? Math.floor(100*n/Math.max(1,book.count)) :
       extent <= 1
         ? 100
         : pane.scrollTop >= extent - 1
@@ -490,7 +503,7 @@ export function Reader() {
     }
     const [n, w] = position(mode);
     alignPage(page, n === page && mode !== 2 ? w : 0);
-  }, [page, book?.id, mode, full, library, prefs.size, prefs.font, prefs.space]);
+  }, [page, book?.id, mode, full, showText, library, prefs.size, prefs.font, prefs.space]);
   useLayoutEffect(() => {
     clearTimeout(scrollDelay.current);
     return () => clearTimeout(scrollDelay.current);
@@ -501,7 +514,10 @@ export function Reader() {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") expand(false);
+      if (e.key === "Escape") {
+        if(options.current?.open) options.current.open=false;
+        else expand(false);
+      }
     };
     window.addEventListener("keydown", escape);
     return () => {
@@ -517,7 +533,7 @@ export function Reader() {
       rect = word.getBoundingClientRect();
     if (rect.bottom > box.bottom || rect.top < box.top)
       pane.scrollTop += rect.top - box.top - box.height / 3;
-  }, [cursor, page]);
+  }, [cursor, page, showText]);
   const nextAudio = useRef<{ page: number; ready: Promise<AudioBuffer | Error> } | null>(null);
   function cancelVoice() {
     nextAudio.current = null;
@@ -750,14 +766,15 @@ export function Reader() {
       {error&&<p role="alert">{error}</p>}
       {!visible.length&&<p className="text-muted">{query?'No matching books.':'Add a book or article in Read.'}</p>}
       <div className="book-library">{visible.map(b=><button key={b.id} disabled={disabled} onClick={async()=>{
-        if(await select(b)){setParams({book:b.id});requestAnimationFrame(()=>readerBox.current?.scrollIntoView({block:'start'}))}
+        if(await select(b)){setParams({book:b.id});window.scrollTo(0,0)}
       }}><Artwork title={b.title} cover={b.cover}/><strong>{b.title}</strong><small>{b.marks.length?b.marks.length+' bookmarked':'Passage '+(b.page+1)}</small></button>)}</div>
     </div>
   }
+  const shelfRow = shelf.length>1&&<div><h2 className="font-display text-2xl mb-3">Your bookshelf</h2><div className="covers">{shelf.map(b=><button key={b.id} disabled={disabled} aria-pressed={b.id===book?.id} aria-label={'Open '+b.title} onClick={()=>void select(b)}><Artwork title={b.title} cover={b.cover}/><span className="block truncate">{b.title}</span></button>)}</div></div>
   return (
     <div className="reader-studio mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
-      <div className="flex justify-between items-center"><h1 className="font-display text-3xl font-semibold">Read</h1></div>
-      <button aria-label="Library" className={secondary+" w-full flex items-center justify-between px-4"} disabled={disabled} onClick={()=>{stop();findBook('');setParams({library:'1'})}}><span>Library</span><span aria-hidden>›</span></button>
+      <div className="flex justify-between items-center"><h1 className="font-display text-3xl font-semibold">Read</h1>
+      <button aria-label="Library" className="flex items-center gap-2 min-h-11 text-sm font-medium text-primary" disabled={disabled} onClick={()=>{stop();findBook('');setParams({library:'1'})}}><Glyph name="library"/>Library</button></div>
       <div className="grid grid-cols-3 gap-2">
         {["URL", "Paste text"].map((m) => (
           <button
@@ -855,7 +872,7 @@ export function Reader() {
                 onClick={() => {
                   stop();
 
-                  switchMode(i);
+                  setShowText(false); switchMode(i);
 
                 }}
               >
@@ -865,18 +882,34 @@ export function Reader() {
           </div>
 
       )}
-      {shelf.length>1&&<div><h2 className="font-display text-2xl mb-3">Your bookshelf</h2><div className="covers">{shelf.map(b=><button key={b.id} disabled={disabled} aria-pressed={b.id===book?.id} aria-label={'Open '+b.title} onClick={()=>void select(b)}><Artwork title={b.title} cover={b.cover}/><span className="block truncate">{b.title}</span></button>)}</div></div>}
+      {mode!==2&&shelfRow}
       {book && (
         <>
-          <details>
-            <summary className="cursor-pointer text-sm font-medium">Contents, appearance &amp; bookmarks</summary>
+          <div
+            style={full&&mode===0?{background:bg,color}:undefined}
+            data-reader={mode===2?"listen":"book"} data-full={full} data-cover={mode===2&&!showText}
+            className={
+              full
+                ? "fixed inset-0 z-[200] flex flex-col gap-2 overflow-auto bg-background p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
+                : "space-y-3 scroll-mt-20"
+            }
+          >
+            <div className="reader-bar">
+              <button aria-label={full?"Exit full screen":"Full screen"} title={full?"Exit full screen":"Full screen"}
+                onClick={()=>{options.current?.removeAttribute('open');expand(!full)}}>
+                <Glyph name={full?"back":"expand"}/>
+              </button>
+              <span className="truncate">{full&&mode===2&&!showText?"Now playing":full?(book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title):modes[mode]}</span>
+              {mode===2&&<button aria-label="Show text" title="Show text" aria-pressed={showText} onClick={()=>setShowText(!showText)}><Glyph name="text"/></button>}
+          <details ref={options} className="reader-options">
+            <summary aria-label="Contents, appearance &amp; bookmarks" title="Contents, appearance &amp; bookmarks">Aa</summary><div className="reader-sheet"><strong>Contents, appearance &amp; bookmarks</strong>
           {Boolean(book.sections?.length) && (
             <select
               aria-label="Chapters and pages"
               className={field + " w-full"}
               value={book.sections?.filter((s) => s.page <= page).at(-1)?.page ?? ""}
               disabled={disabled}
-              onChange={(e) => go(Number(e.target.value))}
+              onChange={(e) => {options.current?.removeAttribute("open"); seekPassage(Number(e.target.value))}}
             >
               <option value="" disabled>
                 Chapters and pages
@@ -939,31 +972,13 @@ export function Reader() {
                 </button>
               ))}
               {book.marks.map((n) => (
-                <button className={secondary} key={n} disabled={disabled} onClick={() => go(n)}>
+                <button className={secondary} key={n} disabled={disabled} onClick={() => { options.current?.removeAttribute("open"); seekPassage(n) }}>
                   Go to {n + 1}
                 </button>
               ))}
             </div>
-          </details>
-          <div
-            ref={readerBox} data-reader={mode===2?"listen":"book"} data-full={full}
-            className={
-              full
-                ? "fixed inset-0 z-[200] flex flex-col gap-2 overflow-auto bg-background p-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))]"
-                : "space-y-3 scroll-mt-20"
-            }
-          >
-            <div className="flex items-center justify-between text-sm gap-1">
-              <button
-                className="min-h-11 text-primary font-medium"
-                aria-pressed={full}
-                onClick={() => expand(!full)}
-              >
-                {full ? "Exit full screen" : "Full screen"}
-              </button>
-              {full&&<strong className="min-w-0 truncate">{book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title}</strong>}
-              <button
-                className={secondary}
+          </div></details>
+              <button aria-label={marked?"Unmark":"Bookmark"} title={marked?"Unmark":"Bookmark"}
                 disabled={disabled || speaking}
                 onClick={() =>
                   save({
@@ -972,12 +987,16 @@ export function Reader() {
                   })
                 }
               >
-                {marked ? "Unmark" : "Bookmark"}
+                <Glyph name="bookmark" fill={marked}/>
               </button>
             </div>
 
-            {full&&error&&<p role="alert" className="text-sm">{error}</p>}
-            <div className={full ? "relative min-h-40 flex-1" : "relative h-[42svh]"}>
+            {mode===2&&!showText&&full&&<div className="album-view">
+              <Artwork title={book.title} cover={book.cover}/>
+              <h2>{book.title}</h2>
+              <small>{book.sections?.filter(s=>s.page<=page).at(-1)?.title || "Passage "+(page+1)}</small>
+            </div>}
+            <div className={"reader-paper "+(full ? "relative min-h-40 flex-1" : "relative h-[50svh]")} hidden={mode===2&&!showText}>
               <article
                 tabIndex={0}
                 aria-label="Book text"
@@ -1025,14 +1044,11 @@ export function Reader() {
               key={book.id + ":" + page + ":" + mode + ":" + full}
               article={article}
             />
-            <div className="passage-navigation grid grid-cols-2 items-center gap-1">
-              <button
-                className={secondary}
+            <div className="reader-deck">
+              <button aria-label="Previous passage" title="Previous passage" className="nav-previous"
                 disabled={disabled || !page}
                 onClick={() => seekPassage(page - 1)}
-              >
-                Previous passage
-              </button>
+              ><Glyph name="previous"/></button>
               <input
                 aria-label="Jump to passage"
                 className="order-first col-span-2 min-w-0 w-full"
@@ -1043,45 +1059,15 @@ export function Reader() {
                 disabled={disabled}
                 onChange={(e) => seekPassage(+e.target.value)}
               />
-              <button
-                className={secondary}
+              <button aria-label="Next passage" title="Next passage" className="nav-next"
                 disabled={disabled || page === book.count - 1}
                 onClick={() => seekPassage(page + 1)}
-              >
-                Next passage
-              </button>
-            </div>
-            <div className="passage-navigation grid grid-cols-2 gap-1">
-              <button className={secondary} disabled={disabled} onClick={()=>turnLeaf(-1)}>Previous page</button>
-              <button className={secondary} disabled={disabled} onClick={()=>turnLeaf(1)}>Next page</button>
-            </div>
-            {!full && mode === 0 && (
-              <PassageActions
-                key={book.id + ":" + page}
-                article={article}
-                pages={pages}
-                page={page}
-                highlights={book.highlights || []}
-                onHighlights={async (highlights) => {
-                  const updated = { ...book, highlights };
-                  lock(true);
-                  try {
-                    await set(book.id, updated);
-                    open(updated);
-                    books((old) => old.map((x) => (x.id === book.id ? updated : x)));
-                  } catch (e) {
-                    fail(e);
-                  } finally {
-                    lock(false);
-                  }
-                }}
-                source={text}
-                title={book.title + " · Passage " + (page + 1)}
-                disabled={disabled}
-              />
-            )}
+              ><Glyph name="next"/></button>
+
+              <button aria-label="Previous page" title="Previous page" className="nav-back"  disabled={disabled} onClick={()=>turnLeaf(-1)}><Glyph name="back"/></button>
+              <button aria-label="Next page" title="Next page" className="nav-forward"  disabled={disabled} onClick={()=>turnLeaf(1)}><Glyph name="forward"/></button>
             {mode === 2 && (
-              <div className="listen-controls flex flex-wrap gap-2">
+              <div className="listen-controls">
                 <select
                   aria-label="Voice"
                   className={field}
@@ -1116,7 +1102,7 @@ export function Reader() {
                     if (!speaking) {
                       warn("");
                       expand(true);
-                      speak(page, ++run.current);
+                      speak(page, ++run.current, position(2)[0]===page ? position(2)[1] : 0);
                     } else {
                       if (!paused) pauseNarration();
                       else {
@@ -1132,21 +1118,47 @@ export function Reader() {
                 </button>
                 <select className={field} aria-label="Sleep timer" value={sleepAt?String(sleepAt):"0"} onChange={e=>sleep(+e.target.value?Date.now()+Number(e.target.value)*60000:0)}><option value="0">Sleep timer</option>{sleepAt>0&&<option disabled value={sleepAt}>Until {new Date(sleepAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</option>}{[10,20,30,60].map(n=><option key={n} value={n}>{n} min</option>)}</select>
                 {speaking && (
-                  <button className={secondary} onClick={stop}>
-                    Stop player
+                  <button aria-label="Stop player" title="Stop player" className="stop-playback" onClick={stop}>
+                    <Glyph name="stop" fill/>
                   </button>
                 )}
 
               </div>
             )}
+            </div>
+            {!full && mode === 0 && (
+              <PassageActions
+                key={book.id + ":" + page}
+                article={article}
+                pages={pages}
+                page={page}
+                highlights={book.highlights || []}
+                onHighlights={async (highlights) => {
+                  const updated = { ...book, highlights };
+                  lock(true);
+                  try {
+                    await set(book.id, updated);
+                    open(updated);
+                    books((old) => old.map((x) => (x.id === book.id ? updated : x)));
+                  } catch (e) {
+                    fail(e);
+                  } finally {
+                    lock(false);
+                  }
+                }}
+                source={text}
+                title={book.title + " · Passage " + (page + 1)}
+                disabled={disabled}
+              />
+            )}
             {mode === 1 && (
               <div className="space-y-3">
                 <p className="text-sm text-muted">Read aloud in English for up to 90 seconds.</p>
-                <p className="text-sm text-muted">
+                <details className="text-sm text-muted"><summary>How feedback works</summary>
                   Online AI feedback uses your audio and text. Live highlighting may also send audio
                   to your browser’s speech service. Track keeps your last 100 reviews on this
                   device.
-                </p>
+                </details>
                 <button
                   className={button}
                   disabled={busy}
@@ -1177,8 +1189,9 @@ export function Reader() {
           </div>
         </>
       )}
+      {mode===2&&shelfRow}
       {busy && <p role="status">Working…</p>}
-      {error && <p role="alert">{error}</p>}
+      {!full && error && <p role="alert">{error}</p>}
       {book && (
         <button
           className="min-h-11 text-sm text-muted"
