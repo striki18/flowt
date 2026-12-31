@@ -3,7 +3,7 @@ import {daily,onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTas
 import {VoiceSettings} from "./voice-settings"
 import {FocusSettings} from './learning'
 import {Account} from './account'
-import {ProgressView} from './visuals'
+import {Growth,Benchmarks} from './growth'
 import {DeviceBackup} from './device-backup-panel'
 import {Themes} from './themes'
 import {ReadingLog} from './reader'
@@ -163,7 +163,7 @@ export function TrackPage() {
   const streak = streaks(spoken, today)
   const sevenDays = periods(spoken, 'day', today)
   const trend = periods(spoken, range, today)
-  const history = sessions.filter(item => (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
+  const history = sessions.filter(item => (!query.has("day")||dateKey(new Date(item.finishedAt))===query.get("day"))&& (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
   const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&['flowt-v2','flowt-v3','flowt-v4'].includes(s.score.rubricVersion||''))
@@ -192,7 +192,7 @@ export function TrackPage() {
     <div className="space-y-5">
       {section==='history'&&<>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">Every call and drill, newest first.</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Train</option><option value="train">Flow</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">{query.has("day")?<Link to="/studio/track?section=history">{query.get("day")} · Show all</Link>:"Every call and drill, newest first."}</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Train</option><option value="train">Flow</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
         {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a Train call or a Flow drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" onClick={()=>go({section:"history",session:item.id})}>
@@ -228,26 +228,18 @@ export function TrackPage() {
           <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
         </div>
         <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
-        <TrendChart data={trend} />
+        <Link className="return-link" to="/studio/track?section=reading">Reading aloud ›</Link><TrendChart data={trend} />
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       </>}
       {section==='workout'&&<DailyWorkout standalone sessions={sessions}/>}
       {section==='retention'&&<>
-      <ReviewPanel sessions={sessions} now={today.getTime()} />
+      <Link className="return-link" to="/studio/track?section=transfer">Flow → Train check ›</Link><ReviewPanel sessions={sessions} now={today.getTime()} />
       </>}
       {section==='vocabulary'&&<>
       <VocabularyPractice sessions={sessions}/>
       </>}
-      {section==='benchmark'&&<>
-      <section className={panel}>
-        <h2 className={h2}>Speaking benchmark</h2>
-        <p className="mt-1 text-sm text-muted">Repeat weekly or monthly. Benchmarks are separate from skill averages.</p>
-        <Link className={`${button} mt-3`} to="/studio/train?drill=benchmark-speaking">Take benchmark</Link>
-        {latestBenchmark&&<p className="mt-3 text-sm">Latest benchmark: <strong>{latestBenchmark.score.overall?.toFixed(1)}/10</strong>{previousBenchmark? ` · Previous comparable: ${previousBenchmark.score.overall?.toFixed(1)}/10`:' · No comparable previous benchmark yet.'}</p>}
-        {benchmarks.length>0&&<div className="mt-3 text-sm">{benchmarks.slice(0,6).map(s=><p key={s.id} className="py-1">{new Date(s.finishedAt).toLocaleDateString()} · {s.score.overall?.toFixed(1)}/10 · {s.score.analytics?.words??'—'} words</p>)}</div>}
-      </section>
-      </>}
+      {section==='benchmark'&&<Benchmarks sessions={sessions} compare={query.has('compare')}/>}
       {section==='transfer'&&<>
       <section className={panel}>
         <h2 className={h2}>Flow → Train check</h2>
@@ -259,24 +251,21 @@ export function TrackPage() {
     <ReadingLog/>
       </>}
       {section==='archive'&&<>
+      <h2 className={h2}>Recordings</h2><div className="settings-group">{sessions.filter(r=>r.recording).map(r=><Link key={r.id} to={'/studio/track?section=history&session='+r.id}>{r.config.title} · {dateKey(new Date(r.finishedAt))}</Link>)}</div>
       <PracticeArchive sessions={sessions}/>
       </>}
     </div>
   </>
   return <>
     <PageTitle label="Track" title="Track" />
-    <ProgressView sessions={sessions} spoken={spoken}/>
-    <nav aria-label="Track details" className="track-groups">
-      {groups.map(group=><div className="settings-group" key={group[0][0]}>
-        {group.map(([id,label])=><Link key={id} to={'/studio/track?section='+id}>{label}</Link>)}
-      </div>)}
-    </nav>
+    <Growth sessions={sessions} spoken={spoken}/>
   </>
 }
 
 const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' }, { id: 'uk', name: 'UK English' }, { id: 'au', name: 'Australian' }]
 
 export function SettingsPage() {
+  const [params]=useSearchParams()
   const { workspace: { settings }, connected, connect, patchSettings } = useStudio()
   const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>onPhone?'default':typeof Notification==='undefined'?'unsupported':Notification.permission)
   const [taskAlerts,setTaskAlerts]=useState(notesEnabled)
@@ -299,16 +288,27 @@ export function SettingsPage() {
   }
   return <>
     <PageTitle label="Settings" title="Settings" />
-    <div className="settings-page max-w-2xl space-y-5">
-      <Account/>
-      <div className="settings-group">
-        <FocusSettings/>
-        <VoiceSettings/>
+    <div className="settings-page max-w-2xl">
+      <h2>General</h2><div className="settings-group">
+        <details name="preferences"><summary><Icon name="case" size={19}/>Profile</summary><Account/></details>
           <details name="preferences"><summary><Icon name="theme" size={19}/>Appearance</summary><Themes/></details>
+        <FocusSettings/>
+      </div>
+      <h2>Flow &amp; Train</h2><div className="settings-group">
         <details name="preferences"><summary className="with-info"><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Flow and Train. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
-        <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts</summary>
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
+        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
+        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
+        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
+        <p className="mt-4 text-sm leading-relaxed text-muted">{onPhone?<button onClick={()=>void allowExact()}>Android alarm settings</button>:"The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed."}</p>
+      </section></fieldset></details>
+        <DeviceCheck/>
+      </div>
+      <h2>Read</h2><div className="settings-group"><VoiceSettings/></div>
+      <h2>Notes</h2><div className="settings-group">
+        <details name="preferences"><summary><Icon name="bell" size={19}/>Task alerts &amp; summary</summary>
           <div className="space-y-2 text-sm">
             <label className={toggleClass}><input className={checkClass} type="checkbox" checked={taskAlerts} onChange={async e=>{
               const checked=e.currentTarget.checked
@@ -323,15 +323,9 @@ export function SettingsPage() {
             {alertError&&<p role="alert">{alertError}</p>}
           </div>
         </details>
-        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
-        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
-        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
-        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
-        <p className="mt-4 text-sm leading-relaxed text-muted">{onPhone?<button onClick={()=>void allowExact()}>Android alarm settings</button>:"The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed."}</p>
-      </section></fieldset></details>
       </div>
-      <div className="settings-group">
-        <details name="preferences"><summary><Icon name="key" size={19}/>API key</summary><section className={panel}>
+      <div className="settings-group mt-4"><details open={params.has('api')||undefined}><summary><Icon name="key"  size={19}/>Account &amp; data</summary>
+        <details open={params.has('api')||undefined}><summary><Icon name="key"  size={19}/>API key</summary><section className={panel}>
 
         <h2 className={`${h2} mt-3`}>Your free Gemini key</h2>
         <p className="mt-1 text-sm text-muted">Saved on this device.</p>
@@ -342,10 +336,10 @@ export function SettingsPage() {
         </form>
         <p className="mt-3 text-xs text-muted">Get a free key at aistudio.google.com/apikey.</p>
       </section></details>
-        <DeviceCheck/><DeviceBackup/>
-      </div>
-      <div className="settings-group"><Link to="/studio/settings/tools"><Icon name="grid" size={19}/>External Tools</Link></div>
+        <DeviceBackup/>
+        <Link className="return-link" to="/studio/track?section=archive">Data downloads ›</Link>
+        <Link className="return-link" to="/studio/settings/tools">External Tools ›</Link>
+      </details></div>
     </div>
   </>
 }
-

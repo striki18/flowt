@@ -4,6 +4,10 @@ import { get, update } from "./library-store";
 
 export function VoiceSettings() {
   const [ready, list] = useState<Narrator[]>([]);
+  const [tuning,tune]=useState({rate:1,pitch:1})
+  async function change(key:"rate"|"pitch",value:number){
+    try{await update<Record<string,unknown>>("reader-style",old=>({...old,[key]:value}));tune(old=>({...old,[key]:value}))}catch{warn("Could not save this setting.")}
+  }
   const [choice, choose] = useState("");
   const [preview, playing] = useState("");
   const [busy, loading] = useState("");
@@ -22,7 +26,7 @@ export function VoiceSettings() {
     void downloaded()
       .then(list)
       .catch(() => warn("Allow storage to download voices."));
-    void get<{ voice?: string }>("reader-style").then((p) => choose(p?.voice || ""));
+    void get<{ voice?: string; rate?:number; pitch?:number }>("reader-style").then(p=>{choose(p?.voice||"");tune({rate:p?.rate??1,pitch:p?.pitch??1})});
     return () => {
       stopPreview();
       abort.current?.abort();
@@ -108,8 +112,9 @@ export function VoiceSettings() {
         >
           <path d="M3 14v-2a9 9 0 0118 0v2M3 14h4v7H5a2 2 0 01-2-2zM21 14h-4v7h2a2 2 0 002-2z" />
         </svg>
-        Voices
+        Voices, speed &amp; pitch
       </summary>
+      {(["rate","pitch"] as const).map(k=><label className="flex justify-between py-2 text-sm" key={k}>{k==="rate"?"Speed":"Pitch"}<select className="bg-card" value={tuning[k]} onChange={e=>void change(k,+e.target.value)}>{[...new Set([.75,.9,1,1.1,1.25,1.5,tuning[k]])].sort((a,b)=>a-b).map(v=><option key={v} value={v}>{v}×</option>)}</select></label>)}
       <p className="text-xs text-muted mb-2">
         {ready.length
           ? "Additional voices · 0.5 MB each"

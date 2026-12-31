@@ -33,7 +33,7 @@ await context.route('**/*',async route=>{
     }
   }else data=req.postDataJSON();
   const fulfill=(json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}});
-  if(data.action==='workspace')return fulfill({workspace,geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
+  if(data.action==='workspace')return fulfill({workspace:{...workspace,sessions:[...workspace.sessions,{id:'initial-baseline',recording:false,finishedAt:Date.now()-8*86400000,duration:90,turns:1,transcript:[{speaker:'user',text:'First example.'}],config:{track:'train',itemId:'benchmark-speaking',title:'Speaking benchmark',context:'Sample',subtitle:'Benchmark',other:'Coach',benchmark:true,level:'beginner',prompts:['A habit worth keeping']},score:{status:'scored',overall:7,feedback:'Clear example.',exercise:'Repeat.',skills:[{name:'Clarity',value:7}],model:'mock',rubricVersion:'flowt-v4',audioAnalyzed:true,coverage:{eligible:true,needsRecording:[]}}}]}, geminiConfigured:false,liveModel:'mock',assessModel:'mock'});
   if(data.action==='companyResearch'){
     assert.equal(data.url,'https://linkedin.com/company/test-works')
     assert(!JSON.stringify(data).includes('Reduced churn'))
@@ -52,7 +52,7 @@ await context.route('**/*',async route=>{
  }
  return route.abort()
 });
-const page=await context.newPage();let frames=0,loudFrames=0,sockets=[],errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message)});page.on('dialog',d=>void d.accept());
+const page=await context.newPage();let frames=0,loudFrames=0,sockets=[],errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.stack)});page.on('dialog',d=>void d.accept());
 await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//,socket=>{
  const number=sockets.push(socket);socket.onMessage(message=>{
   const data=JSON.parse(String(message));
@@ -125,10 +125,10 @@ await page.getByLabel('Knowledge graph',{exact:true}).waitFor()
 await page.getByText('2 memories · 1 connections',{exact:false}).waitFor({timeout:5000})
 await page.goto(origin+'/studio/train')
 console.log('Failed save survives reload with identical session ID, transcript and recording; retry saved successfully');
-await page.reload();await page.getByRole('button',{name:'Start drill',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
+await page.reload();await page.getByText('Speaking drills',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Retry save'}).count(),0);console.log('Acknowledged draft cleared');
 const weakResult={...workspace.sessions[0],duration:15,id:'review-fixture',finishedAt:Date.now(),score:{...workspace.sessions[0].score,overall:5,model:'mock-model',audioAnalyzed:true,skills:[{name:'Structure',value:5,evidence:['This is the first captured response'],correction:'State your point and a concrete example.',nextDrill:'story-start-to-finish'}]}}
 workspace.sessions=[weakResult,{...weakResult,id:'prior-low',finishedAt:weakResult.finishedAt-1}];
-await page.goto(origin+'/studio/track');await page.getByRole('link',{name:'Skill retention'}).click();await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
+await page.goto(origin+'/studio/track');await page.getByRole('button',{name:'Retention',exact:true}).click();await page.getByRole('link',{name:/View details/}).click();await page.getByRole('heading',{name:'Skill retention'}).waitFor();await page.getByText('1 due',{exact:true}).waitFor();
 await page.goto(origin+'/studio/track?section=archive')
 const report=page.waitForEvent('download')
 await page.getByRole('button',{name:'Download feedback report'}).click()

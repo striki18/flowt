@@ -1,3 +1,7 @@
+import {Navigate} from 'react-router'
+import {FlowHome} from './flow-home'
+import {benchmarkState,benchmarkUrl} from './benchmark'
+import {Report} from './growth'
 import {Recap} from './recap'
 import {PresentationSetup,SectionReview,checkpoint,clearCheckpoint} from './presentation-setup'
 import {planOf,type Plan} from './presentation'
@@ -188,6 +192,8 @@ function usePractice(track:Track) {
   const { workspace, update } = useStudio()
   const [run, setRun] = useState<Run | null>(null)
   const [result, setResult] = useState<Result | null>(null)
+  const visit=useLocation().key
+  useEffect(()=>{setResult(null)},[visit])
   const [message, setMessage] = useState('')
   const meter=useRef<HTMLMeterElement>(null)
   const input=useRef({last:0,loud:0,started:0})
@@ -314,6 +320,7 @@ function usePractice(track:Track) {
     return ()=>{active=false;document.removeEventListener('visibilitychange',visible);window.clearTimeout(retryTimer);releaseWake();clearInterval(interval)}
   }, [run?.status])
   useEffect(()=>{
+    if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
   useEffect(() => {
@@ -660,17 +667,42 @@ export function PracticePage({ track:route }: { track: Track }) {
     }
     void practice.start(config)
   }
+  const bench=benchmarkState(workspace.sessions)
+  const testing=!isFlow&&drill.id==='benchmark-speaking'
+  if(!active&&!testing&&!bench.latest&&(connecting||practice.recovering))return <p role="status">Loading practice…</p>
+  if(!active&&!testing&&!bench.latest)return <Navigate replace to={benchmarkUrl}/>
+  if(!active&&!practice.result&&!testing&&!isFlow&&!search.has('drill')&&!presentation){
+    if(connecting||practice.recovering)return <p role="status">Loading practice…</p>
+    return <FlowHome sessions={workspace.sessions} today={search.has('today')}/>
+  }
+  if(testing||(!active&&practice.result?.config.benchmark&&!search.has('drill'))){
+    const result=practice.result?.config.benchmark?practice.result:null
+    const accepted=result&&bench.all.some(r=>r.id===result.id)
+    const start=()=>void practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking benchmark',subtitle:'Speaking benchmark',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt})
+    return <div className="flow-index space-y-4">
+      <LivePanel practice={practice}/>
+      {!active&&<>
+      {bench.latest&&<Link className="return-link" to="/studio/train">‹ Flow</Link>}
+      {result&&<div ref={practice.scorePanel} tabIndex={-1} className="space-y-4">
+        {accepted?<Report sessions={workspace.sessions}/>:<p role="alert">This attempt couldn’t establish a reliable benchmark. Try again with a clear recording.</p>}
+        <Scorecard result={result} previous={previousComparable(workspace.sessions,result)}/>
+      </div>}
+      {!accepted&&<>
+        <h1 className="font-display text-3xl">Speaking benchmark</h1>
+        <p className="text-sm text-muted">{bench.latest?'Weekly check':'First session'} · Up to 2 minutes</p>
+        <section className={panel}><h2 className="font-display text-2xl">{bench.topic}</h2>
+          <ul className="my-4 list-disc space-y-2 pl-5 text-sm"><li>State your point.</li><li>Give two reasons.</li><li>Share a real example.</li><li>Finish with a clear conclusion.</li></ul>
+          {!connected&&!connecting?<button className={secondary} onClick={()=>void connect()}>Retry connection</button>:!geminiConfigured&&!connecting?<Link className={button+' w-full'} to="/studio/settings?api=1">Set up API key</Link>:<button type="button" className={button+' w-full'} disabled={connecting||practice.recovering} onClick={start}><Icon name="mic"/>{bench.latest?'Start benchmark':'Start baseline'}</button>}
+        </section>
+        {!bench.latest&&<p className="text-center text-sm text-muted">Complete your baseline to unlock Flow and Train.</p>}
+      </>}
+      </>}
+    </div>
+  }
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <>{shortcut<0?<div className="train-heading">
-      <div><title>Flow — Flowt Studio</title><h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Flow</h1></div>
-      <button type="button" className={button} disabled={soloBusy} aria-label="Speaking benchmark" aria-pressed={drill.id==='benchmark-speaking'} onClick={()=>{setShortcut(-1);choose('drill','benchmark-speaking')}}><Icon name="trend" /><span>Speaking Benchmark</span></button>
-      <div className="train-workout"><DailyWorkout sessions={workspace.sessions}/></div>
-    </div>:<button className="return-link" disabled={soloBusy} onClick={()=>setShortcut(-1)}>‹ Flow</button>}
-    </>}
-    {!isFlow&&!negotiation&&!search.has("drill")&&<Recap sessions={workspace.sessions}/>}
-    {!isFlow&&!negotiation&&!search.has("drill")&&<Suggested sessions={workspace.sessions}/>}
+    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Train</Link>
     <h2 className="mb-3 text-lg font-semibold">Experiment</h2>

@@ -1,0 +1,65 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {spawn}=require('node:child_process')
+const origin='http://127.0.0.1:5218'
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5218','--strictPort'])
+;(async()=>{
+let b
+try{
+for(let i=0;i<220;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,150))}
+b=await chromium.launch(process.env.CHROME?{channel:'chrome'}:{})
+const p=await b.newPage({viewport:{width:360,height:800},serviceWorkers:'block'})
+p.setDefaultTimeout(4000)
+const errors=[]
+p.on('pageerror',e=>errors.push(e.message))
+let sessions=[],audio=[]
+const row=(days,overall)=>({id:'sample-'+days,finishedAt:Date.now()-days*86400000,duration:90,recording:true,turns:1,transcript:[{speaker:'user',text:'We need to prepare a report.'}],config:{title:'Speaking benchmark',itemId:'benchmark-speaking',track:'train',level:'beginner',benchmark:true,prompts:['A sample task'],context:'Example'},score:{rubricVersion:'flowt-v4',model:'test',status:'scored',audioAnalyzed:true,overall,feedback:'Test',skills:['Structure','Clarity','Fluency'].map(name=>({name,value:overall,evidence:['prepare a report']})),coverage:{eligible:true,needsRecording:[]},analytics:{words:156,speakingSeconds:60,wordsPerMinute:156,fillers:2,repeatedWords:[]}}})
+await p.addInitScript(()=>{localStorage.setItem('flowt.gemini-key.v1','mock-only');localStorage.setItem('flowt.priorities','[]')})
+await p.route('**/*',async r=>{
+const req=r.request(),u=new URL(req.url())
+if(u.origin===origin)return r.continue()
+if(!u.hostname.endsWith('supabase.co'))return r.abort()
+const d=req.postDataJSON()||{}
+if(d.action==='recording'){audio.push(d.id);return r.fulfill({json:{url:'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='}})}
+return r.fulfill({json:{workspace:{sessions,settings:{accent:'uk',time:'18:00'},used:{}},geminiConfigured:true}})
+})
+async function page(path,text){
+await p.goto(origin+'/studio/'+path)
+try{await p.getByText(text).first().waitFor()}catch(e){console.log(path,await p.locator('body').innerText(),errors);throw e}
+assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path)
+}
+await page('flow?interview=1','Start baseline')
+await page('train?drill=no-fillers','Start baseline')
+sessions=[row(2,6)]
+sessions[0].score.coverage.uncertain=true
+await page('train','Start baseline')
+sessions=[]
+await page('settings','Account & data')
+await page('track','Start baseline')
+sessions=[row(7,7.6),row(14,7.3),row(21,6.2)]
+await page('train','Weekly benchmark due')
+await page('train?today=1','Start practice')
+await page('train?drill=benchmark-speaking','An activity worth trying')
+await page('flow','Interview Preparation')
+await page('track','+1.4 since baseline')
+for(const title of ['Skill profile','Activity','Speech habits','Retention','Speaking progress']){
+await p.getByRole('button',{name:'Next chart'}).click()
+await p.getByText(title,{exact:true}).first().waitFor()
+}
+await page('track?section=benchmark','Your progress')
+assert.match(await p.locator('body').innerText(),/\+0.3 vs prior/)
+await p.getByText('Compare recordings ›').click()
+await p.getByText('Play recording').first().click()
+await p.getByText('Play recording').last().click()
+await p.waitForFunction(()=>document.querySelectorAll('audio').length===2)
+assert.deepEqual(audio,['sample-21','sample-7'])
+sessions=[row(1,6.1),row(8,9)]
+sessions[1].score.model='different-model'
+await page('track','First comparable result')
+assert(!/since baseline/.test(await p.locator('body').innerText()))
+sessions=[row(1,6.1)]
+await page('train','In 6 days')
+await page('train?drill=no-fillers','Start drill')
+assert.deepEqual(errors,[])
+console.log('Passed mobile gate, weekly cadence, prompts, charts, report and recording selection')
+}finally{await b?.close();server.kill()}
+})()
