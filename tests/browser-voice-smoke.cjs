@@ -18,6 +18,8 @@ try{
  browser=await chromium.launch({...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{}),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],headless:true});
 const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1,permissions:['microphone']});
 const id='22222222-2222-4222-8222-222222222222';let brief,config,starts=0,reconnections=0,finishes=[],workspace={sessions:[],used:{},settings:{accent:'uk',reminder:false,time:'18:00',dismissedOn:'',notifiedOn:'',record:true,readAloud:true}};
+// This returning learner has already chosen speaking goals.
+await context.addInitScript(()=>localStorage.setItem('flowt.priorities','["Fluency"]'))
 await context.addInitScript(()=>localStorage.setItem('flowt.gemini-key.v1','fake-local-test-key-no-real-api'));
 let submissions=[]
 await context.route('**/*',async route=>{

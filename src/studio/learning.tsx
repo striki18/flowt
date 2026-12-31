@@ -2,7 +2,7 @@ import {Info} from "./info"
 import {transferFor} from './transfer'
 import {lessonFor} from './lessons'
 import {useState} from 'react'
-import {Link,useNavigate} from 'react-router'
+import {Link} from 'react-router'
 import {goalsFor} from '../../supabase/functions/flowt-api/goals'
 import {scope} from './account-session'
 import {drills,presentationDrill} from './catalog'
@@ -25,10 +25,10 @@ export function chosen():string[]{
   try{const names=JSON.parse(localStorage.getItem(focusKey)||'[]');return Array.isArray(names)?names.filter(n=>priorities.some(p=>p.name===n)).slice(0,2):[]}catch{return []}
 }
 export function firstVisit(){
-  try{return !localStorage.getItem(focusKey)&&!scope&&(!!localStorage.getItem('flowt.intro.pending')||(!localStorage.getItem('flowt.device')&&!localStorage.getItem('nexus.capture.draft')))}catch{return false}
+  try{return !localStorage.getItem(focusKey)}catch{return false}
 }
 function remember(names:string[]){
-  try{localStorage.setItem(focusKey,JSON.stringify(names));localStorage.removeItem('flowt.intro.pending')}catch{/* Private browsing can disable storage. */}
+  try{localStorage.setItem(focusKey,JSON.stringify(names))}catch{/* Private browsing can disable storage. */}
 }
 export function nextPractice(sessions:Result[],names=chosen()){
   const tracks=names.flatMap(name=>priorities.filter(p=>p.name===name))
@@ -71,23 +71,16 @@ export function FocusSettings(){
  return <details name="preferences"><summary className="with-info"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>Learning goals<Info title="Learning goals">Pick up to two skills to guide practice suggestions. Flowt also considers past attempts and skills due for review.</Info></summary><div className="pb-4"><p className="mb-3 text-sm text-muted">Choose up to two.</p><Choices names={names} set={v=>{remember(v);set(v)}}/></div></details>
 }
 export function Welcome({done}:{done:()=>void}){
- const [step,move]=useState(0)
  const [names,set]=useState<string[]>([])
- const navigate=useNavigate()
- function finish(values:string[]){
-   remember(values);done()
-   const next=nextPractice([],values)
-   if(next)navigate(next.url,{replace:true})
- }
+ function finish(values:string[]){remember(values);done()}
  return <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 bg-background px-6 py-6 text-foreground">
    <header className="flex items-center justify-between"><strong className="font-display text-2xl">Flowt</strong><button className="min-h-11 px-2 text-sm" onClick={()=>finish([])}>Skip</button></header>
    <section className="my-auto" aria-live="polite">
-    <div className="flex gap-1.5 mb-6" aria-label={'Step '+(step+1)+' of 3'}>{[0,1,2].map(i=><span key={i} className={'h-1 rounded-full '+(step===i?'w-9 bg-primary':'w-3 bg-border')}/>)}</div>
-    <h1 className="font-display text-4xl leading-tight">{['Speaking is a skill you can learn.','How you say it matters, too.','What would you like to improve?'][step]}</h1>
-    <p className="mt-3 mb-5 text-muted">{['Try one change, hear the difference, then try again.','A well-placed pause can make your point clearer.','Choose up to two. You can change them later.'][step]}</p>
-    {step===2&&<Choices names={names} set={set}/>}
+    <h1 className="font-display text-4xl leading-tight">What would you like to improve?</h1>
+    <p className="mt-3 mb-5 text-muted">Choose up to two. You can change them later.</p>
+    <Choices names={names} set={set}/>
    </section>
-   <footer className="flex items-center gap-4 pb-2">{step>0&&<button className="min-h-12 px-3" onClick={()=>move(step-1)}>Back</button>}<button className="min-h-12 flex-1 rounded-full bg-[#19305b] text-white font-semibold" onClick={()=>step<2?move(step+1):finish(names)}>{step===2?'Get started':'Next'}</button></footer>
+   <footer><button className="min-h-12 w-full rounded-full bg-[#19305b] text-white font-semibold" onClick={()=>finish(names)}>Get started</button></footer>
  </main>
 }
 function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string}){
