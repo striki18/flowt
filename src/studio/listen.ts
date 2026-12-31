@@ -46,7 +46,7 @@ export type ClipCache = Map<string,AudioBuffer>;
 
 export function streamBook(ctx:AudioContext, signal:AbortSignal, pages:string[], first:number,
   from:number, voice:string, rate:number, cache:ClipCache,
-  progress:(n:number,offset:number)=>void, finish:(error?:Error)=>void) {
+  progress:(n:number,offset:number)=>void, finish:(error?:Error)=>void, completed:(n:number,from:number)=>void) {
   let playing=first, next=first, end=0, pumping=false;
   let failure:Error|undefined;
   const pending=new Map<number,Promise<AudioBuffer|Error>>();
@@ -102,6 +102,7 @@ export function streamBook(ctx:AudioContext, signal:AbortSignal, pages:string[],
         timeline.push({n,start,duration,offset:n===first?from:0});
         source.onended=()=>{
           if(signal.aborted)return;
+          completed(n,n===first?from:0);
           playing=n+1;
           while(timeline.length && timeline[0].n<=n)timeline.shift();
           if(!timeline.length && (failure||playing===pages.length)){finish(failure);return}

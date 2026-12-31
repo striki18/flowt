@@ -1,3 +1,5 @@
+import {BookRecall} from "./book-recall"
+import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
@@ -209,6 +211,8 @@ export function Reader() {
     [cursor, highlight] = useState(-1),
     [feedback, review] = useState("");
   const article = useRef<HTMLElement>(null);
+  const [recall,setRecall]=useState(false)
+  useReadingCoverage(book?.id,pages,article,!library&&!recall&&mode!==2)
   const rec = useRef<MediaRecorder | null>(null),
     recognition = useRef<any>(null),
     timer = useRef<number>(0),
@@ -525,7 +529,7 @@ export function Reader() {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         if(options.current?.open) options.current.open=false;
         else expand(false);
       }
@@ -578,7 +582,7 @@ export function Reader() {
         const ac=new AbortController();
         request.current=ac;
         if(ctx.state==="suspended")void ctx.resume().catch(finish);
-        streamBook(ctx,ac.signal,pages,n,from,prefs.voice,prefs.rate,clips.current,update,finish);
+        streamBook(ctx,ac.signal,pages,n,from,prefs.voice,prefs.rate,clips.current,update,finish,(i,offset)=>heard(book.id,pages,i,offset));
       } catch {finish(new Error("Audio unavailable"))}
       return;
     }
@@ -613,6 +617,7 @@ export function Reader() {
       u.onend=()=>{
         if(token!==run.current)return;
         clearInterval(deviceTick.current);
+        heard(book.id,pages,i,offset);
         if(i+1===pages.length)finish();
         else {update(i+1,0);enqueue(i+2)}
       };
@@ -883,6 +888,11 @@ export function Reader() {
               </button>
               <span className="truncate">{full&&mode===2&&!showText?"Now playing":full?(book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title):modes[mode]}</span>
               {mode===2&&<button aria-label="Show text" title="Show text" aria-pressed={showText} onClick={()=>{follow(true);setShowText(!showText)}}><Glyph name="text"/></button>}
+              <button className="text-sm font-medium px-1" disabled={disabled} onClick={()=>{
+                pauseNarration()
+                if(options.current)options.current.open=false
+                setRecall(true)
+              }}>Recall</button>
           <details ref={options} className="reader-options">
             <summary aria-label="Contents, appearance &amp; bookmarks" title="Contents, appearance &amp; bookmarks">Aa</summary><div className="reader-sheet"><strong>Contents, appearance &amp; bookmarks</strong>
           {Boolean(book.sections?.length) && (
@@ -1181,6 +1191,7 @@ export function Reader() {
           </div>
         </>
       )}
+      {recall&&book&&<BookRecall book={book.id} pages={pages} close={()=>setRecall(false)}/>}
       {mode===2&&shelfRow}
       {busy && <p role="status">Working…</p>}
       {!full && error && <p role="alert">{error}</p>}
@@ -1192,7 +1203,7 @@ export function Reader() {
             if (!confirm("Remove this book and its bookmarks? Reviews remain in Track.")) return;
             reset();
             try {
-              await delMany([book.id, "text:" + book.id, "reader-last"]);
+              await delMany([book.id, "text:" + book.id, "recall:"+book.id, "reader-last"]);
               try {
                 modes.forEach((_, i) => localStorage.removeItem(placeKey(i)));
               } catch {}
