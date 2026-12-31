@@ -9,8 +9,9 @@ test('mic counts are independent of caption timing and coach attribution',()=>{
   assert.deepEqual(mic,[{label:'um',at:140,until:220}])
   assert.deepEqual(attributedFillers(mic,[user]),mic)
   assert.deepEqual(attributedFillers(mic,[user,{speaker:'coach',startMs:180,endMs:300}]),[])
-  assert.deepEqual(attributedFillers(mic,[]),[])
+  assert.deepEqual(attributedFillers(mic,[]),null)
   assert.equal(mic.length,1)
+  assert.equal(attributedFillers(mic,[user,{speaker:'coach',startMs:100}]),null)
 })
 test('joins across a four-second seam without duplication or padding artefacts',async()=>{
   let calls=0

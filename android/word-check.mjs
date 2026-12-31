@@ -1,3 +1,5 @@
+import {learnerTimeline,windowFor} from './learner-timeline.mjs'
+
 // Keep only aggregate agreement and candidate times. Never persist a second transcript.
 const words=text=>text.toLowerCase().replaceAll('’',"'").match(/[a-z0-9]+(?:'[a-z]+)*/g)||[]
 const hesitation=/^(?:u+h*m+|u+h+|a+h+|e+rm*|h*m{2,}|eh+)$/
@@ -14,17 +16,13 @@ function overlap(a,b){
   return row[b.length]
 }
 export function checkWords(row,tokens){
-  const turns=row.transcript, users=turns.filter(t=>t.speaker==='user')
-  const dialogue=turns.some(t=>t.speaker==='coach')
-  if(!users.length||!tokens?.length)return null
-  const inside=(t,ms)=>ms>=t.startMs&&ms<t.endMs
+  const {learner:users,dialogue,reliable,windows}=learnerTimeline(row.transcript)
+  if(!reliable||!tokens?.length)return null
   const groups=users.map(()=>[])
   for(const w of tokens){
     if(!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<=w.start||
       w.end>row.duration+1||!Number.isFinite(w.conf)||w.conf<.65||!w.word)continue
-    const ms=(w.start+w.end)*500
-    if(dialogue&&turns.some(t=>t.speaker!=='user'&&inside(t,ms)))continue
-    const i=dialogue?users.findIndex(t=>inside(t,ms)):0
+    const i=windowFor(windows,w.start*1000,w.end*1000)?.turn??-1
     if(i>=0)groups[i].push(w)
   }
   let matched=0,total=0,heard=0,repeats=0,missing=false

@@ -1,3 +1,5 @@
+import {learnerTimeline,windowFor} from './learner-timeline.mjs'
+
 // FrameHold V3 operates at 16 kHz, with one prediction every 20 ms.
 // Keep only the central four seconds per window, then group across seams.
 export async function detect(samples,infer){
@@ -47,12 +49,10 @@ export async function acousticCheck(blob,infer){
   return detect(audio.getChannelData(0),infer)
 }
 
-export function attributedFillers(events,turns){
-  const others=turns.filter(t=>t.speaker!=='user')
-  if(!others.length)return turns.some(t=>t.speaker==='user')?events:[]
-  const users=turns.filter(t=>t.speaker==='user')
-  return events.filter(({at,until})=>users.some(t=>t.startMs<=at&&t.endMs>=until)&&
-    !others.some(t=>t.startMs<until&&t.endMs>at))
+export function attributedFillers(events,turns,durationMs=Infinity){
+  const clock=learnerTimeline(turns,durationMs)
+  if(!clock.reliable)return null
+  return events.filter(event=>windowFor(clock.windows,event.at,event.until))
 }
 
 // A mismatch can veto a measurement. It can never promote a provisional one.

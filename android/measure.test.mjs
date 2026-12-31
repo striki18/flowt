@@ -53,3 +53,18 @@ test('short breaks count in elapsed pace without becoming reported pauses',()=>{
  const row={config:{itemId:'solo'},score:{coverage:{},analytics:{words:8,speakingSeconds:result.active/1000,elapsedPace:result.pace,pauses:{count:8}}}}
  assert.equal(agrees(row,result),false)
 })
+
+test('a coach opening and a reply inside a learner caption add zero speech time or pauses',()=>{
+ const silent=new Float32Array(8000*10),mixed=silent.slice()
+ function play(pcm,start,end){for(let i=start*8000;i<end*8000;i++)pcm[i]=.2*Math.sin(i*Math.PI/32)}
+ for(const [a,b] of [[2,3],[5,6],[7,8]]){play(silent,a,b);play(mixed,a,b)}
+ play(mixed,.1,1.95);play(mixed,3,5)
+ const turns=[{speaker:'coach',startMs:0,endMs:2000,text:'Coach opening'},
+  {speaker:'user',startMs:1800,endMs:8100,text:'Here are the details of the trial'},
+  {speaker:'coach',startMs:3000,endMs:5000,text:'Coach reply'}]
+ const clean=measure(silent,turns,10),actual=measure(mixed,turns,10)
+ assert.equal(actual.active,clean.active)
+ assert.equal(actual.pace,clean.pace)
+ assert.equal(actual.pauseCount,1)
+ assert.equal(actual.gaps[0].at,6000)
+})
