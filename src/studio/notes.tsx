@@ -218,7 +218,6 @@ export function NotesPage() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState<MemoryItem | null>(null);
-  const [draftTime, setDraftTime] = useState<string>()
   const [draftAudio, setDraftAudio] = useState<string>()
   useEffect(()=>()=>{if(draftAudio)URL.revokeObjectURL(draftAudio)},[draftAudio])
   const [status, setStatus] = useState("");
@@ -518,9 +517,16 @@ export function NotesPage() {
       if (!text) throw new Error("No words were detected.");
       const item = { ...makeMemory("note", text), id: pending.id, createdAt: pending.createdAt };
       setVoiceDraft(item);
-      setDraftTime(timeHint)
       setStatus("");
-      const missingTime=captureKind(text)==="reminder"&&reminderTime(text,new Date(item.createdAt))===undefined
+      const explicit=captureKind(text)==="reminder"
+      const recordedAt=new Date(item.createdAt)
+      // A recognised reminder command goes straight to confirmation when
+      // its date and time are available.
+      if(explicit&&(reminderTime(text,recordedAt)!==undefined||timeHint)){
+        await saveVoiceDraft(item,timeHint)
+        return
+      }
+      const missingTime=explicit&&reminderTime(text,recordedAt)===undefined
       if(uncertain||missingTime||timeHint){
         setDraftAudio(URL.createObjectURL(pending.audio))
         sent()
@@ -545,7 +551,6 @@ export function NotesPage() {
       await refreshAudio();
       setVoiceDraft(null);
       setDraftAudio(undefined);
-      setDraftTime(undefined)
       const recorded = new Date(item.createdAt)
       const clock = recoveredTime ?? item.body
       const due = reminderTime(clock, recorded)
@@ -1464,11 +1469,7 @@ export function NotesPage() {
               <div className="flex flex-wrap gap-3">
                 <button className={quiet} disabled={disabled||!voiceDraft.body.trim()}
                   onClick={()=>void saveVoiceDraft({...voiceDraft,body:voiceDraft.body.trim()})}>Continue</button>
-                {draftTime&&<button className={quiet} disabled={disabled||!voiceDraft.body.trim()}
-                  onClick={()=>void saveVoiceDraft({...voiceDraft,body:voiceDraft.body.trim()},draftTime)}>
-                  Use {draftTime} for reminder
-                </button>}
-                <button className={quiet} onClick={()=>{setVoiceDraft(null);setDraftAudio(undefined);setDraftTime(undefined);setStatus("Recording saved.")}}>Close</button>
+                <button className={quiet} onClick={()=>{setVoiceDraft(null);setDraftAudio(undefined);setStatus("Recording saved.")}}>Close</button>
               </div>
             </div>
           )}

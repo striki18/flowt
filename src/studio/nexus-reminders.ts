@@ -72,7 +72,7 @@ export function calendarFile(title:string, due:number){
 // Recognise commands conservatively. A date alone is not an instruction.
 export function captureKind(input:string):"note"|"task"|"reminder" {
   const text=normalize(input.trim()).trim()
-  if(/^(?:(?:hey flowt|please|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder(?=:|\s+to\b)|don't let me forget)\b/.test(text))return "reminder"
+  if(/^(?:(?:hey flowt|please|also|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder(?=:|\s+to\b)|don't let me forget)\b/.test(text))return "reminder"
   if(!text || /^(?:note|idea|thought|journal)\s*:/i.test(text))return "note"
   const marked=/^(?:to[ -]?do|task)\s*:\s*\S|^(?:- )?\[ \]\s*\S/.test(text)
   if(!marked && (/[?\n]/.test(input)||/\byesterday\b/.test(text)))return "note"

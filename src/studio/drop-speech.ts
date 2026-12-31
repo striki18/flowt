@@ -21,13 +21,13 @@ export async function recognizeDrop(audio:Blob){
   // A short, uncertain opening followed by a timed action can be a
   // misheard command. Only repair the opening on a second acoustic match.
   const to=first.tokens.findIndex(t=>t.word==='to')
-  if(to>=2&&to<=5&&first.tokens[to+1]&&first.tokens.slice(0,to).some(t=>t.conf<.85)&&
+  if(to>=1&&to<=5&&first.tokens[to+1]&&first.tokens.slice(0,to).some(t=>t.conf<.85)&&
     !/\b(?:remind|reminder|going|wanted|plan|used|agreed|decided|forgot|not|never|don't|went|need|have)\b/i.test(first.tokens.slice(0,to).map(t=>t.word).join(' '))&&
     /\b(?:tomorrow|today|tonight|[ap]\s*m|minutes?|hours?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(text)){
     try{
       const until=first.tokens[to].end
       const prefix=await decode(samples.subarray(Math.max(0,Math.round((first.tokens[0].start-.25)*16000)),Math.ceil((until+.12)*16000)),false,true)
-      if(/^(?:please )?(?:remind me|set (?:a )?reminder) to$/i.test(prefix.text)&&prefix.tokens.length>=3&&
+      if(/^(?:(?:please|also|can you) )?(?:remind me|set (?:a )?reminder) to$/i.test(prefix.text)&&prefix.tokens.length>=3&&
         prefix.tokens.every(t=>t.conf>=.75)){
         text='Remind me to '+first.tokens.slice(to+1).map(t=>t.word).join(' ')
         first.tokens.splice(0,to+1,...prefix.tokens.map(t=>({...t,start:0,end:until})))
@@ -43,10 +43,10 @@ export async function recognizeDrop(audio:Blob){
     ),
   })
   const initial=result(text)
-  const explicit=/^(?:(?:please|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder to)\b/i.test(text)
+  const explicit=/^(?:(?:please|also|can you|could you|would you) )*(?:remind me|set (?:a )?reminder|reminder to)\b/i.test(text)
   const timeWords=/\b(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|[ap]\s*m|minutes?|hours?|noon|midnight)\b/i
   if(!first.tokens.length||samples.length>16000*45||
-    (!explicit&&!(initial.uncertain&&timeWords.test(text))))return initial
+    !explicit)return initial
   try{
     const timing=await decode(samples,true)
     const hint=clockPhrase(timing.tokens)

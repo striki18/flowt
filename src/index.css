@@ -328,9 +328,9 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 
 @media (max-width: 767px) {
   :root:is([data-theme=Black],[data-theme=Charcoal]) {
-    --navy: #173e76;
-    --hero: linear-gradient(145deg,#214e88 0%,#173e76 52%,#14366a 100%);
-    --color-accent: #173e76;
+    --navy: #22558f;
+    --hero: linear-gradient(145deg,#2e63a4 0%,#22558f 52%,#1b477d 100%);
+    --color-accent: #22558f;
   }
   :root:is([data-theme=Black],[data-theme=Charcoal]) :is(button,a).bg-primary.text-white {
     background: var(--hero);

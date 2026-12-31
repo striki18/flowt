@@ -53,10 +53,11 @@ export default defineConfig(async env=>{
     const end=code.indexOf('<nav className="settings-group" aria-label="Track details"',start)
     if(start<0||end<0)throw Error('Track layout changed')
     code=code.slice(0,start)+` return <div className="growth">
-      <TrackInsights spoken={spoken} dateKey={dateKey} sessions={sessions} Plot={Plot} Retained={Retained} read={phoneRead}/>
+      <TrackInsights spoken={spoken} dateKey={dateKey} sessions={sessions} Plot={Plot}/>
     `+code.slice(end)
-    code="import {TrackInsights} from '../../android/recent.jsx'\nimport {read as phoneRead} from '../../android/phone-evidence.jsx'\n"+code
-    swap("['calendar','history','Session history','']", "['calendar','history','Session history',''],['trend','activity','Activity',''],['trend','skills','Skill breakdown',''],['trend','trends','Performance trends','']")
+    code="import {TrackInsights} from '../../android/recent.jsx'\n"+code
+    swap("['book','vocabulary','Active vocabulary',due?due+' due':''],", "")
+    swap("['calendar','history','Session history',''],['audio','archive','Recordings','']", "['calendar','history','Session history',''],['book','retention','Retention','']")
     swap('Complete reviews to see retention.', 'Retention needs verified practice and a later review.')
     swap("const score=(r?:Result)=>r?.score", "const score=(r?:Result)=>r&&!verifiedAttempt(r)?'Unverified':r?.score")
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code

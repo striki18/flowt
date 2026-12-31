@@ -60,14 +60,17 @@ test('a timed request with a garbled opening needs a second command match',async
  })).toLowerCase(),ordinary)
 })
 
-test('recovers a time inside unclear speech and leaves reminder intent for review',async()=>{
+test('recovers a time inside a recognised reminder but ignores ordinary timed speech',async()=>{
  const reply=(text,confidence)=>({text,words:text.split(' ').map((word,i)=>({word,start:i*.3,end:i*.3+.2,conf:confidence}))})
- const ordinary='also learn to model at five pm it is urgent'
+ const spoken='also remind me to call at five pm it is urgent'
  const decode=clock=>p=>p.commandOnly?reply('[unk]',1):
-   p.timeOnly?reply(clock,.9):reply(ordinary,.61)
+   p.timeOnly?reply(clock,.9):reply(spoken,.61)
  const samples=new Float32Array(31000)
  const hint=await recognize(samples,decode('[unk] tomorrow at five pm [unk]'),true)
- assert.deepEqual(hint,{text:'Also learn to model at five pm it is urgent',timeHint:'tomorrow at five pm',uncertain:true})
+ assert.deepEqual(hint,{text:'Also remind me to call at five pm it is urgent',timeHint:'tomorrow at five pm',uncertain:true})
  const conflict=await recognize(samples,decode('tomorrow at five pm [unk] friday at five pm'),true)
  assert.equal(conflict.timeHint,undefined)
+ const note=await recognize(samples,p=>p.timeOnly?
+   reply('tomorrow at five pm',.94):reply('i am going to work at five pm',.59),true)
+ assert.equal(note.timeHint,undefined)
 })
