@@ -30,7 +30,7 @@
 .flow-tour header i {
   display: grid;
   place-items: center;
-  background: #19305b;
+  background: var(--navy);
   color: white;
   width: 36px;
   height: 36px;
@@ -59,7 +59,7 @@
 }
 .scene-0,
 .scene-7 {
-  background: #19305b;
+  background: var(--navy);
   color: white;
 }
 .scene-7 {
@@ -144,7 +144,7 @@
 }
 .tour-bubble.mine {
   align-self: flex-end;
-  background: #19305b;
+  background: var(--navy);
   color: white;
   border-radius: 18px 18px 5px 18px;
 }
@@ -178,7 +178,7 @@
   max-height: 95px;
 }
 .tour-cover {
-  background: #19305b;
+  background: var(--navy);
   color: white;
   border-left: 4px solid #6580a9;
   padding: 6px 10px;
@@ -201,7 +201,7 @@
   content: "";
   display: block;
   width: 55%;
-  background: #19305b;
+  background: var(--navy);
   height: 100%;
   animation: tour-time 6s linear infinite;
 }
@@ -213,7 +213,7 @@
   font-weight: 600;
 }
 .tour-actions button:last-child {
-  background: #19305b;
+  background: var(--navy);
   border-radius: 24px;
   color: white;
 }
@@ -248,7 +248,7 @@
 }
 .tour-open {
   justify-content: center;
-  background: #19305b;
+  background: var(--navy);
   color: white;
   font-weight: 600;
   width: 100%;
