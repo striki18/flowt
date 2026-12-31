@@ -1,0 +1,6 @@
+Offline English voice recognition
+Vosk Android 0.3.47 and vosk-model-small-en-us-0.15 by Alpha Cephei
+https://alphacephei.com/vosk/models
+Java Native Access 5.13.0
+https://github.com/java-native-access/jna
+Distributed under Apache License, Version 2.0. See public/kokoro-v1/LICENSE.txt in the APK assets for the full license.

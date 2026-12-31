@@ -1,0 +1,60 @@
+import {Capacitor, registerPlugin} from '@capacitor/core'
+
+type Word = {word:string;start:number;end:number;conf:number}
+type Segment = {timeOnly:boolean;id:string;index:number;pcm:string;last:boolean}
+const speech=registerPlugin<{decode(segment:Segment):Promise<{text:string;words?:Word[]}>}>('DropSpeech')
+
+// A saved clip and a fresh recording use the same offline path. Never send
+// audio to a server if the decoder fails or the language is unsupported.
+export async function transcribeDrop(audio:Blob){
+  if(Capacitor.getPlatform()!=='android')throw Error('Open Drop on Android to transcribe this recording.')
+  const decoder=new OfflineAudioContext(1,1,16000)
+  const buffer=await decoder.decodeAudioData(await audio.arrayBuffer())
+  const samples=buffer.getChannelData(0)
+  const first=await decode(samples,false)
+  if(!first.text)throw Error('No English speech detected.')
+  const text=first.text[0].toUpperCase()+first.text.slice(1)
+  // For explicit requests with no reliable clock phrase, listen again using
+  // a small time vocabulary. Keep the original words if the match is weak.
+  if(!/^(?:please )?(?:remind me|set a reminder|reminder to)\b/i.test(text)||
+    /\b(?:[ap]\s*m|in the (?:morning|afternoon|evening)|minutes?|hours?|noon|midnight)\b/i.test(text)||
+    !first.tokens.length||samples.length>16000*45)return text
+  try{
+    const timing=await decode(samples,true)
+    const fix=clockSuffix(first.tokens,timing.tokens)
+    return fix?fix[0].toUpperCase()+fix.slice(1):text
+  }catch{return text}
+}
+
+function clockSuffix(original:Word[],timing:Word[]){
+  const day=/^(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/
+  for(let i=0;i<timing.length;i++){
+    const tokens=timing.slice(i)
+    if(!day.test(tokens[0].word))continue
+    const phrase=tokens.map(w=>w.word).join(' ').replace(/\b([ap]) m\b/g,'$1m')
+    if(!/^\w+ (?:at )?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: thirty)? (?:am|pm|in the morning|in the evening|in the afternoon)$/.test(phrase))continue
+    if(tokens[0].conf<.65||tokens.some(w=>w.conf<.45))continue
+    const prefix=original.filter(w=>(w.start+w.end)/2<tokens[0].start)
+    if(prefix.length<4||prefix.some(w=>day.test(w.word)))continue
+    return prefix.map(w=>w.word).join(' ')+' '+phrase
+  }
+}
+
+async function decode(samples:Float32Array,timeOnly:boolean){
+  const tokens:Word[]=[]
+  const id=crypto.randomUUID()
+  const words:string[]=[]
+  const size=32000
+  for(let offset=0,index=0;offset<samples.length;offset+=size,index++){
+    const count=Math.min(size,samples.length-offset)
+    const view=new DataView(new ArrayBuffer(count*2))
+    for(let i=0;i<count;i++)view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,samples[offset+i]))*32767),true)
+    const bytes=new Uint8Array(view.buffer)
+    let raw=''
+    for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+    const result=await speech.decode({timeOnly,id,index,pcm:btoa(raw),last:offset+count===samples.length})
+    if(result.words)tokens.push(...result.words)
+    if(result.text)words.push(result.text)
+  }
+  return {text:words.join(' ').trim(),tokens}
+}

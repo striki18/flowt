@@ -157,7 +157,7 @@ async function run() {
     await page.getByLabel('Search all memories').fill('cedar')
     await page.getByRole('button',{name:/Offline cedar/}).first().waitFor()
     const button = name => page.getByRole('button',{name,exact:true})
-    await button('Drop').click()
+    await button('Notes').click()
     for (let i=0;i<2;i++){
       await button('Speak').click()
       await button('Stop recording').waitFor()
@@ -177,7 +177,7 @@ async function run() {
     await button('Download audio').first().waitFor()
     assert.equal(await button('Download audio').count(),1)
     console.log('Two offline recordings, restart, download and selective removal passed')
-    await button('Drop').click()
+    await button('Notes').click()
     const capture=()=>page.getByLabel('Capture a memory')
     const original='Salary negotiation practice with the recruiter'
     await capture().fill(original)
@@ -190,7 +190,7 @@ async function run() {
     await page.getByLabel('Reminder time').fill('next Friday at 3 pm')
     await button('Set reminder').click()
     await button('Add to calendar').waitFor()
-    await button('Drop').click()
+    await button('Notes').click()
     await capture().fill(original)
     await page.getByText(/Already saved/).first().waitFor()
     await capture().fill(original+' tomorrow')
@@ -209,7 +209,7 @@ async function run() {
     await button('Expand').click();await button('Close').click()
     await button('Dismiss').click()
     await button('Dismiss').waitFor({state:'detached'})
-    await button('Drop').click()
+    await button('Notes').click()
     await button('Import / export').click()
     const backup=page.waitForEvent('download')
     await button('Download backup').click()
@@ -266,7 +266,7 @@ async function run() {
       await restored.getByText(/Drive disconnected/).waitFor()
       console.log('Simulated Drive app-data grant, upload, idempotent restore and disconnect passed')
     }
-    await restored.getByRole('button',{name:'Drop',exact:true}).click()
+    await restored.getByRole('button',{name:'Notes',exact:true}).click()
     for(const term of ['espresso','arabica']){
       await restored.getByLabel('Capture a memory').fill(term+' beans roast grinder')
       await restored.getByRole('button',{name:'Send'}).click()
@@ -292,7 +292,7 @@ async function run() {
     assert.match(await restored.getByLabel('Memory body').inputValue(),/Synthetic mountain lesson/)
     console.log('PDF extraction passed')
     await restored.setViewportSize({width:320,height:720})
-    await restored.getByRole('button',{name:'Drop',exact:true}).click()
+    await restored.getByRole('button',{name:'Notes',exact:true}).click()
     await restored.getByLabel('Attach a book').setInputFiles({name:'Linked.pdf',mimeType:'application/pdf',buffer:samplePdf('Shared shelf')})
     await restored.getByRole('button',{name:'Send',exact:true}).click()
     await restored.getByRole('link',{name:/Open in Read/}).click()
@@ -472,16 +472,21 @@ async function run() {
 
     await fresh.close()
     console.log('Desktop studio routes passed')
-    await context.setOffline(false)
-    await page.evaluate(()=>localStorage.setItem('flowt.gemini-key.v1','fake-test-only'))
-    let tries=0
-    await context.route('**/functions/v1/flowt-api',route=>{
-      if(!route.request().postDataBuffer()?.includes('transcribeNote'))return route.abort()
-      tries++
-      return route.fulfill(tries===1?{status:503,json:{error:'Simulated outage'}}:{json:{text:'Cedar voice transcript'}})
+    await page.addInitScript(()=>{
+      window.CapacitorCustomPlatform={name:'android'}
+      window.Capacitor={PluginHeaders:[{name:'DropSpeech',methods:[{name:'decode',rtype:'promise'}]}],
+        nativePromise:async(name,method,packet)=>{
+          if(name!=='DropSpeech')return {}
+          if(!sessionStorage.getItem('decoderFailed')){
+            sessionStorage.setItem('decoderFailed','1')
+            throw Error('Simulated decoder failure')
+          }
+          return {text:packet.last?'Cedar voice transcript':''}
+        }}
     })
+    await page.reload()
     await button('Transcribe saved recording').click()
-    await page.getByText(/Simulated outage/).waitFor()
+    await page.getByText(/Simulated decoder failure/).waitFor()
     await page.reload()
     await button('Transcribe saved recording').click()
     await page.getByText(/Voice note saved/).waitFor()
@@ -491,7 +496,7 @@ async function run() {
     await page.getByRole('button',{name:/Cedar voice transcript/}).first().waitFor()
     assert.equal(await button('Transcribe saved recording').count(),0)
     assert.equal(await button('Download audio').count(),1)
-    console.log('Transcription outage, retry after reload, retained original and transcript passed')
+    console.log('Offline decoder failure, retry after reload, retained original and transcript passed')
     console.log('Draft, reminder, duplicates, graph dismissal, JSON restore and related-word search passed')
     console.log('Offline reopen and search passed')
   } finally { await browser?.close(); server?.kill() }

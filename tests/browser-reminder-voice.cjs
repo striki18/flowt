@@ -1,21 +1,28 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
- const browser=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+ const browser=await chromium.launch({channel:process.env.FLOWT_BROWSER,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
  try{
   const page=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'})
   page.setDefaultTimeout(9000)
   const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5398'
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   let transcript='Remind me tomorrow at six thirty p.m. to pick up my book.'
+  let uploads=0
   await page.route('**/*',r=>{
    if(r.request().url().startsWith(origin+'/'))return r.continue()
-   if(r.request().url().endsWith('/flowt-api')&&r.request().postDataBuffer()?.includes('transcribeNote'))
-    return r.fulfill({json:{text:transcript}})
+   if(r.request().postDataBuffer()?.includes('transcribeNote'))uploads++
    return r.abort()
   })
+  await page.addInitScript(()=>{
+    window.CapacitorCustomPlatform={name:'android'}
+    window.Capacitor={PluginHeaders:[{name:'DropSpeech',methods:[{name:'decode',rtype:'promise'}]}],
+      nativePromise:async(name,method,packet)=>name==='DropSpeech'?{text:packet.last?window.mockSpeech:''}:{}}
+  })
   await page.goto(origin+'/studio/notes')
-  await page.evaluate(()=>localStorage.setItem('flowt.gemini-key.v1','fixture'))
+  await page.getByLabel('Capture a memory').waitFor()
+  await page.evaluate(t=>window.mockSpeech=t,transcript)
+  await page.context().setOffline(true)
   await click('Speak')
   await page.waitForTimeout(850)
   await click('Stop recording')
@@ -28,14 +35,16 @@ const assert=require('node:assert/strict')
   assert.match(await page.getByLabel('Reminder date and time').inputValue(),/T18:30$/)
   await click('Dismiss')
   await click('All')
-  transcript='Buy groceries.'
+  await page.evaluate(()=>window.mockSpeech='Buy groceries.')
   await click('Speak')
   await page.waitForTimeout(850)
   await click('Stop recording')
   await page.getByRole('checkbox',{name:/groceries/i}).waitFor()
   await click('Tasks')
   assert.equal(await page.locator('[data-task=open]').count(),2)
+  assert.equal(uploads,0)
   console.log('Voice task with simulated transcription passed')
+  assert.equal(uploads,0)
   console.log('Voice recording with simulated transcript: immediate confirmation and 18:30 schedule passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -8,10 +8,10 @@ import { MemoryMap } from "./memory-map";
 import { Study } from "./study";
 import { extractReading } from "./reading";
 import { DriveBackup } from "./nexus-drive";
-import { calendarFile, captureKind, reminderSuggestion, suggestedTime } from "./nexus-reminders";
+import { calendarFile, captureKind, reminderSuggestion, reminderTime, suggestedTime } from "./nexus-reminders";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useBlocker } from "react-router";
-import { cloud, getGeminiKey } from "./services";
+import { transcribeDrop } from "./drop-speech";
 import { Icon } from "./layout";
 import { descriptiveQuery, conceptLinks, duplicateOf, indexMemories } from "./nexus-search";
 import { canPreview, fetchPageSnapshot } from "./nexus-link-extraction";
@@ -52,7 +52,7 @@ type View = "notes" | "tasks" | "home" | "links" | "favourites" | "graph";
 const empty: NexusData = { items: [], edges: [] };
 const tabs: { id: View; label: string }[] = [
   { id: "home", label: "All" },
-  { id: "notes", label: "Drop" },
+  { id: "notes", label: "Notes" },
   { id: "links", label: "Links" },
   { id: "favourites", label: "Favourites" },
   { id: "tasks", label: "Tasks" },
@@ -494,15 +494,14 @@ export function NotesPage() {
   }
   async function transcribe(pending: PendingVoice) {
     setTranscribing(true);
-    setStatus("Transcribing…");
+    setStatus("Transcribing on device…");
     try {
       if (!(await listVoice()).some((r) => r.id === pending.id && !r.transcribed)) {
         await refreshAudio();
         setStatus("Recording expired or already processed.");
         return;
       }
-      const result = await cloud.transcribeNote(pending.audio);
-      const text = result.text.trim();
+      const text = await transcribeDrop(pending.audio);
       if (!text) throw new Error("No words were detected.");
       const item = { ...makeMemory("note", text), id: pending.id, createdAt: pending.createdAt };
       setVoiceDraft(item);
@@ -511,7 +510,7 @@ export function NotesPage() {
     } catch (e) {
       setStatus(
         (e instanceof Error ? e.message : "Transcription failed.") +
-          " Your recording remains on this device. Retry when online.",
+          " Your recording remains on this device. Tap Transcribe to retry.",
       );
     } finally {
       setTranscribing(false);
@@ -524,7 +523,10 @@ export function NotesPage() {
       await markTranscribed(item.id);
       await refreshAudio();
       setVoiceDraft(null);
-      const when=reminderSuggestion(item.body)
+      const recorded = new Date(item.createdAt)
+      const due = reminderTime(item.body, recorded)
+      const when = captureKind(item.body) !== "reminder" ? undefined
+        : due && due > Date.now() ? suggestedTime(item.body, recorded) : ""
       propose(when===undefined?null:{id:item.id,when})
       sent();
       setStatus("Voice note saved.");
@@ -567,8 +569,7 @@ export function NotesPage() {
           return;
         }
         if (!db.current) return;
-        if (navigator.onLine && getGeminiKey()) void transcribe(pending);
-        else setStatus("Recording saved locally. Transcribe when online with your API key.");
+        void transcribe(pending);
       };
       recorder.onerror = () => setStatus("Recording failed.");
       recorder.start(1000);
@@ -869,7 +870,7 @@ export function NotesPage() {
                   setSearch(e.target.value);
                   setLimit(80);
                 }}
-                placeholder="Search thoughts, links & tasks…"
+                placeholder="Search notes, links & tasks…"
                 className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
               />
       )}
