@@ -206,7 +206,7 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
       return '"'+safe.replaceAll('"','""')+'"'
     }).join(',')
     const lines=[fields(['Date UTC','Type','Exercise','Seconds','Assessment','Score / 10']),
-      ...sessions.map(s=>fields([new Date(s.finishedAt).toISOString(),s.config.track==='train'?'Flow':'Train',s.config.title,s.duration,s.score.status,s.score.overall??''])),
+      ...sessions.map(s=>fields([new Date(s.finishedAt).toISOString(),s.config.track==='train'?'Practice':'Apply',s.config.title,s.duration,s.score.status,s.score.overall??''])),
       ...rows.map(r=>fields([new Date(r.createdAt).toISOString(),'solo',r.title,Math.round(r.duration/1000),'unscored','']))]
     download('flowt-history.csv','\uFEFF'+lines.join('\r\n'),'text/csv;charset=utf-8')
   }

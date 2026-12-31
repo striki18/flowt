@@ -283,10 +283,10 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
  .library-shell {gap:4px;overflow-y:auto}
 }
 
-@media(max-width: 767px){
+@media screen{
  .mobile-launcher{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2svh,18px);padding:calc(16px + env(safe-area-inset-top)) 5vw calc(20px + env(safe-area-inset-bottom));background:var(--color-background)}
  .mobile-launcher>*{width:min(100%,480px);margin-inline:auto}
- .mobile-launcher>a{display:flex;align-items:center;gap:18px;min-height:clamp(58px,9.6svh,79.2px);padding:5px 6%;border-radius:20px;background:#19305b;color:white}
+ .mobile-launcher>a:not(.home-about){display:flex;align-items:center;gap:18px;min-height:clamp(58px,9.6svh,79.2px);padding:5px 6%;border-radius:20px;background:#19305b;color:white}
  .mobile-launcher>a:active{background:#254577}
 }
 .settings-group{border-radius:18px;background:var(--color-card);border:1px solid var(--color-border);padding-inline:16px}
@@ -308,4 +308,20 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
   }
   .settings-group .theme-picker input:checked+span,
   .settings-group button[aria-pressed=true] {background:#19305b;border-color:#19305b;color:white}
+}
+
+
+.mobile-launcher .home-about{font-size:13px;color:var(--color-muted);text-align:center;padding:10px}
+[data-library=home] .library-message{background:var(--color-card);border:1px solid var(--color-border)}
+.flow-index .train-menu{display:grid;grid-template-columns:1fr;gap:12px}
+.flow-index .train-menu .interview-entry{min-height:60px;background:var(--color-card);color:var(--color-foreground);border:1px solid var(--color-border)}
+.flow-index .train-menu .interview-entry>svg:not(:first-child){display:none}
+.flow-index .train-menu .interview-entry:after{content:'›';margin-left:auto;color:var(--color-muted);font-size:20px}
+@media(max-width:767px){
+ .studio-main[data-page=notes]{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ .studio-shell:has([data-live][data-active]) [aria-label="Studio mobile navigation"]{display:none}
+}
+@media(max-width:767px) and (max-height:500px){
+ .studio-shell:has(.library-shell :is(textarea,input):focus) [aria-label="Studio mobile navigation"]{display:none}
+ .studio-main[data-page=notes]:has(.library-shell :is(textarea,input):focus){padding-bottom:8px}
 }

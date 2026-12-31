@@ -25,10 +25,10 @@ export function chosen():string[]{
   try{const names=JSON.parse(localStorage.getItem(focusKey)||'[]');return Array.isArray(names)?names.filter(n=>priorities.some(p=>p.name===n)).slice(0,2):[]}catch{return []}
 }
 export function firstVisit(){
-  try{return !localStorage.getItem(focusKey)&&!scope&&!localStorage.getItem('flowt.device')&&!localStorage.getItem('nexus.capture.draft')}catch{return false}
+  try{return !localStorage.getItem(focusKey)&&!scope&&(!!localStorage.getItem('flowt.intro.pending')||(!localStorage.getItem('flowt.device')&&!localStorage.getItem('nexus.capture.draft')))}catch{return false}
 }
 function remember(names:string[]){
-  try{localStorage.setItem(focusKey,JSON.stringify(names))}catch{/* Private browsing can disable storage. */}
+  try{localStorage.setItem(focusKey,JSON.stringify(names));localStorage.removeItem('flowt.intro.pending')}catch{/* Private browsing can disable storage. */}
 }
 export function nextPractice(sessions:Result[],names=chosen()){
   const tracks=names.flatMap(name=>priorities.filter(p=>p.name===name))

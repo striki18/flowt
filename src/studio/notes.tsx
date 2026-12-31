@@ -859,6 +859,20 @@ export function NotesPage() {
           ))}
         </section>
       )}
+      {!active&&view!=="graph"&&(
+              <input
+                id="nexus-search"
+                aria-label="Search all memories"
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(80);
+                }}
+                placeholder="Search all messages…"
+                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
+              />
+      )}
       <nav
         aria-label="Notes sections"
         className="flex items-center gap-1 border-b border-border pb-2"
@@ -873,7 +887,7 @@ export function NotesPage() {
             onClick={()=>openSection(tab.id)}
             className={
               view === tab.id
-                ? "rounded-full px-3 py-2 text-sm bg-foreground text-background"
+                ? "rounded-full px-3 py-2 text-sm bg-[#19305b] text-white"
                 : "rounded-full px-3 py-2 text-sm text-muted hover:bg-card"
             }
           >
@@ -1003,18 +1017,6 @@ export function NotesPage() {
         <>
           {!active && (
             <section className="library-stream min-w-0">
-              <input
-                id="nexus-search"
-                aria-label="Search all memories"
-                type="search"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setLimit(80);
-                }}
-                placeholder="Search all messages…"
-                className="mb-3 w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
-              />
               {searching && (
                 <label className="mb-3 flex items-center gap-2 text-xs text-muted">
                   <input

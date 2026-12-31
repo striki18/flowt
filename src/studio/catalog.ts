@@ -1,6 +1,6 @@
 export const categories = [
   { id: 'articulation', name: 'Articulation', blurb: 'Pronunciation, speech sounds and delivery.' },
-  { id: 'flow', name: 'Flow', blurb: 'Smooth, steady, fewer fillers.' },
+  { id: 'flow', name: 'Fluency', blurb: 'Smooth, steady, fewer fillers.' },
   { id: 'vocabulary', name: 'Vocabulary', blurb: 'Sharper words, on the spot.' },
   { id: 'publicspeaking', name: 'Public speaking', blurb: 'Structure, hook and close.' },
   { id: 'control', name: 'Story & control', blurb: 'Stories, steering and steady thinking.' },

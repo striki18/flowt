@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {flowPath} from '../studio/flow-tabs'
 import {Welcome,firstVisit} from '../studio/learning'
 import {Reader} from '../studio/reader'
 import { createBrowserRouter, type RouteObject, Link, Navigate, RouterProvider } from 'react-router'
@@ -8,18 +9,25 @@ import { PracticePage } from '../studio/practice'
 import { SettingsPage, ToolsPage, TrackPage } from '../studio/pages'
 import { NotesPage } from '../studio/notes'
 
-function Home() {
+function Entry(){
+  if(firstVisit())try{localStorage.setItem('flowt.intro.pending','1')}catch{}
+  return <Navigate replace to={'/studio/notes'+window.location.search+window.location.hash}/>
+}
+function Intro() {
   const [intro,show]=useState(firstVisit)
   if(intro)return <Welcome done={()=>show(false)}/>
+  return <Navigate replace to={flowPath()}/>
+}
+function Home(){
   return <>
-    <main className="mobile-launcher md:hidden"><title>Flowt</title>
+    <main className="mobile-launcher"><title>Flowt</title>
       <header className="flex items-center justify-between"><h1 className="font-display text-4xl font-semibold">Flowt</h1>
         <Link className="grid size-11 place-items-center" aria-label="Settings" to="/studio/settings"><Icon name="settings" size={23}/></Link>
       </header>
-      {([['train','Flow','Speaking drills','audio'],['flow','Train','Real conversations','chat'],['read','Read','Books & audio','book'],['notes','Notes','Ideas, tasks, reminders, thoughts','note']] as const).map(([path,label,hint,icon])=>
-        <Link key={path} to={'/studio/'+path}><Icon name={icon} size={29}/><span className="launch-label flex-1"><strong className="block font-display text-2xl">{label}</strong><span className={path==="notes"?"text-[13px] tracking-tight":"text-sm"}>{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
+      {([['speak','Flow','Speaking & communication','audio'],['read','Read','Books & audio','book'],['notes','Notes','Ideas, tasks, reminders, thoughts','note']] as const).map(([path,label,hint,icon])=>
+        <Link key={path} to={path==='speak'?'/speak':'/studio/'+path}><Icon name={icon} size={29}/><span className="launch-label flex-1"><strong className="block font-display text-2xl">{label}</strong><span className={path==="notes"?"text-[13px] tracking-tight":"text-sm"}>{hint}</span></span><Icon name="arrow" size={17}/></Link>)}
+      <Link className="home-about" to="/features">About Flowt</Link>
     </main>
-    <div className="hidden md:block"><Marketing /></div>
   </>
 }
 
@@ -32,10 +40,12 @@ function AccountPreview() {
 }
 
 const routes: RouteObject[] = [
-  { path: '/', Component: Home },
+  { path: '/', Component: Entry },
+  { path: '/home', Component: Home },
+  { path: '/speak', Component: Intro },
   { path: '/features', Component: Marketing },
   { path: '/studio', Component: StudioLayout, children: [
-    { index: true, element: <Navigate replace to="train" /> },
+    { index: true, element: <Navigate replace to="notes" /> },
     { path: 'train', element: <PracticePage key="train" track="train" /> },
     { path: 'notes', Component: NotesPage },
     { path: 'flow', element: <PracticePage key="flow" track="flow" /> },

@@ -1,3 +1,5 @@
+import {flowPath,rememberFlow} from './flow-tabs'
+import {firstVisit} from './learning'
 import {daily,onPhone} from './phone-reminders'
 import {combineSessions,readSessions} from './practice-local'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -35,7 +37,7 @@ export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: num
 }
 
 const navigation = [
-  ['train', 'Flow', 'mic'], ['flow', 'Train', 'phone'], ['read', 'Read', 'book'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
+  ['train', 'Flow', 'mic'], ['read', 'Read', 'book'], ['notes','Notes','note'], ['track', 'Track', 'trend'], ['settings', 'Settings', 'settings'],
 ] as const
 
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -89,7 +91,11 @@ export function StudioLayout() {
   const [connecting, setConnecting] = useState(false)
   const [geminiConfigured, setGeminiConfigured] = useState(() => !!getGeminiKey())
   const [error, setError] = useState('')
-  const { pathname } = useLocation()
+  const { pathname,state } = useLocation()
+  const speaking=pathname==='/studio/train'||pathname==='/studio/flow'
+  const fromApply=pathname==='/studio/train'&&!!state?.fromApply
+  const flowTarget=speaking?pathname:firstVisit()?'/speak':flowPath()
+  useEffect(()=>{if(speaking)rememberFlow(fromApply||pathname==='/studio/flow')},[pathname,speaking,fromApply])
   const last = useRef({ settings: '', used: '' })
   const queue = useRef(Promise.resolve())
   const generation = useRef(0)
@@ -132,13 +138,9 @@ export function StudioLayout() {
     <div className="studio-shell flex min-h-dvh flex-col bg-background pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0">
       <header className="studio-header sticky top-0 z-20 border-b border-border/70 bg-background">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-5 md:py-3">
-          <Link to="/" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
-          <nav aria-label="Switch workspace" className="ml-auto flex items-center rounded-full border border-border bg-card p-1 text-sm md:ml-0">
-            <Link to="/studio/train" aria-current={pathname !== '/studio/notes' ? 'true' : undefined} className={`inline-flex min-h-11 items-center rounded-full px-3 font-medium ${pathname !== '/studio/notes' ? 'bg-foreground text-background' : 'text-muted'}`}>Flowt</Link>
-            <Link to="/studio/notes" aria-current={pathname === '/studio/notes' ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-full px-3 font-medium ${pathname === '/studio/notes' ? 'bg-foreground text-background' : 'text-muted'}`}>Notes</Link>
-          </nav>
+          <Link to="/home" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
-            {navigation.map(([id, label]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{label}</NavLink>)}
+            {navigation.map(([id, label]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{label}</NavLink>)}
           </nav>
         </div>
       </header>
@@ -147,10 +149,10 @@ export function StudioLayout() {
         {connected && pathname!=="/studio/notes" && <Reminder />}
         {ready?<Outlet />:<p role="status">Syncing…</p>}
       </main>
-      {pathname!=="/studio/notes"&&<><footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt — no login. Practise in Flow, Train or Read.</span><Link className="inline-flex min-h-11 items-center underline" to="/">About Flowt</Link></footer>
+      {pathname!=="/studio/notes"&&<footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt</span><Link className="inline-flex min-h-11 items-center underline" to="/features">About Flowt</Link></footer>}
       <nav aria-label="Studio mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] md:hidden">
-        {navigation.map(([id, label, icon]) => <NavLink key={id} to={`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
-      </nav></>}
+        {navigation.map(([id, label, icon]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${isActive ? 'text-primary' : 'text-muted'}`}><Icon name={icon} size={20} />{label}</NavLink>)}
+      </nav>
     </div>
   </StudioContext.Provider>
 }

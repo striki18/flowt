@@ -74,7 +74,7 @@ export function DeviceCheck(){
   return <details name="preferences">
     <summary className="cursor-pointer font-medium"><RowIcon name="mic" size={19}/>Device check</summary>
     <p className="my-3 text-sm text-muted">Check offline storage and record three seconds for playback. The sample stays in memory on this device. Leave Settings to clear it.</p>
-    <label className="mb-3 block text-sm">Flow and Train microphone
+    <label className="mb-3 block text-sm">Flow microphone
       <select className="mt-1 block w-full rounded-xl border border-input bg-card p-3" disabled={busy} value={chosen} onChange={e=>{
         try{selectInput(e.target.value);choose(e.target.value);setClip('');setReport('')}
         catch{setReport('Browser storage unavailable.')}

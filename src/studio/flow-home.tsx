@@ -1,3 +1,4 @@
+import {FlowTabs} from './flow-tabs'
 import {Link} from 'react-router'
 import {benchmarkState,benchmarkUrl} from './benchmark'
 import {Icon,button,panel} from './layout'
@@ -19,7 +20,7 @@ export function FlowHome({sessions,today}:{sessions:Result[],today:boolean}){
  const second=first.id==='word-endings'?'pause-practice':'word-endings'
  const useNext=next&&next.id!==first.id&&next.id!==second
  const apply=useNext?next.url:'/studio/flow?drill=negotiation-interests'
- const weekly=<Link className={'growth-link'+(b.due?'':' feature')} to={benchmarkUrl}><Icon name="trend"/><span className="flex-1">{b.due?'Speaking benchmark':'Weekly benchmark due'}{!b.due&&<small>2 min · Compare with your last attempt</small>}</span>{b.due?b.label:<Icon name="arrow"/>}</Link>
+ const weekly=<Link className={'growth-link'+(b.due?'':' feature')} to={benchmarkUrl}><Icon name="trend"/><span className="flex-1">{!b.latest?'Start baseline':b.due?'Speaking benchmark':'Weekly benchmark due'}{!b.due&&<small>2 min · {b.latest?'Compare with your last attempt':'Unlock Practice and Apply'}</small>}</span>{b.due?b.label:<Icon name="arrow"/>}</Link>
  if(today)return <div className="flow-index space-y-4"><Link className="return-link" to={flow}>‹ Flow</Link>
  <h1 className="font-display text-3xl">Today’s practice</h1><p className="text-sm text-muted">8 min · 3 exercises</p>
  <div className={panel}><small>1 of 3 · 2 min</small><h2 className="my-2 font-display text-2xl">{first.name}</h2><p>{first.tagline}</p><Link className={button+' mt-4 w-full'} to={flow+'?drill='+first.id}>Start practice</Link></div>
@@ -27,7 +28,7 @@ export function FlowHome({sessions,today}:{sessions:Result[],today:boolean}){
  {due&&<div className={panel}><b>Use it again</b><p>{due.entry.hint||due.entry.intent}</p></div>}
  <Recap sessions={sessions}/><DailyWorkout sessions={sessions}/>
  </div>
- return <div className="flow-index"><h1 className="mb-4 font-display text-4xl">Flow</h1>{!b.due&&weekly}
+ return <div className="flow-index"><FlowTabs/>{!b.due&&weekly}
  <Link className={'growth-link'+(b.due?' feature':'')} to={flow+'?today=1'}><span>Today’s practice<small>8 min · {focus.weakest?.name||'Fluency'} &amp; {second==='word-endings'?'articulation':'pacing'}</small></span><Icon name="arrow"/></Link>
  <h2>Speaking drills</h2><div className="settings-group">{categories.filter(c=>!['negotiation','workwords'].includes(c.id)).map((c,i)=>{
  const d=drills.find(x=>x.category===c.id&&x.id!=='benchmark-speaking')!

@@ -5,12 +5,13 @@ const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5193'
 const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5193','--strictPort'])
 ;(async()=>{
  if(server)for(let i=0;i<90;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,120))}
- const b=await chromium.launch()
+ const b=await chromium.launch(process.env.CHROME?{channel:'chrome'}:{})
  try{
   const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
   await p.goto(origin+'/')
-  await p.getByRole('button',{name:'Skip',exact:true}).click()
+  await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
+  await p.getByRole('link',{name:'Flowt home'}).click()
   await p.getByText('Ideas, tasks, reminders, thoughts',{exact:true}).click()
   await p.getByRole('heading',{name:'Notes',exact:true}).waitFor()
   assert(!/nexus/i.test(await p.locator('body').innerText()))

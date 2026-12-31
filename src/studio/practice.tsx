@@ -1,3 +1,4 @@
+import {FlowTabs} from './flow-tabs'
 import {Navigate} from 'react-router'
 import {FlowHome} from './flow-home'
 import {benchmarkState,benchmarkUrl} from './benchmark'
@@ -94,7 +95,7 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
   async function save(){
     set('saving')
     try{
-      const label=result.config.track==='train'?'Flow':'Train'
+      const label=result.config.track==='train'?'Practice':'Apply'
       const body=[skill.issue,skill.correction,skill.nextDrill&&drills.find(d=>d.id===skill.nextDrill)?.name].filter(Boolean).join('\n\n')
       set(await saveSkillInsight(result.id,skill.name,label+' · '+skill.name+' · '+result.config.title,body))
     }catch{set('failed')}
@@ -601,6 +602,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       sheet.focus({preventScroll:true})
     })
   }
+  const fromApply=useLocation().state?.fromApply
   const repeatId=useLocation().state?.repeatId
   const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
@@ -670,7 +672,8 @@ export function PracticePage({ track:route }: { track: Track }) {
   const bench=benchmarkState(workspace.sessions)
   const testing=!isFlow&&drill.id==='benchmark-speaking'
   if(!active&&!testing&&!bench.latest&&(connecting||practice.recovering))return <p role="status">Loading practice…</p>
-  if(!active&&!testing&&!bench.latest)return <Navigate replace to={benchmarkUrl}/>
+  const browsing=isFlow?!sales&&!interview&&!studio&&!practice.result:!search.has('drill')&&!search.has('today')
+  if(!active&&!testing&&!bench.latest&&!browsing)return <Navigate replace to={benchmarkUrl} state={{fromApply:route==='flow'}}/>
   if(!active&&!practice.result&&!testing&&!isFlow&&!search.has('drill')&&!presentation){
     if(connecting||practice.recovering)return <p role="status">Loading practice…</p>
     return <FlowHome sessions={workspace.sessions} today={search.has('today')}/>
@@ -682,7 +685,7 @@ export function PracticePage({ track:route }: { track: Track }) {
     return <div className="flow-index space-y-4">
       <LivePanel practice={practice}/>
       {!active&&<>
-      {bench.latest&&<Link className="return-link" to="/studio/train">‹ Flow</Link>}
+      <Link className="return-link" to={fromApply?"/studio/flow":"/studio/train"}>‹ Flow</Link>
       {result&&<div ref={practice.scorePanel} tabIndex={-1} className="space-y-4">
         {accepted?<Report sessions={workspace.sessions}/>:<p role="alert">This attempt couldn’t establish a reliable benchmark. Try again with a clear recording.</p>}
         <Scorecard result={result} previous={previousComparable(workspace.sessions,result)}/>
@@ -694,17 +697,18 @@ export function PracticePage({ track:route }: { track: Track }) {
           <ul className="my-4 list-disc space-y-2 pl-5 text-sm"><li>State your point.</li><li>Give two reasons.</li><li>Share a real example.</li><li>Finish with a clear conclusion.</li></ul>
           {!connected&&!connecting?<button className={secondary} onClick={()=>void connect()}>Retry connection</button>:!geminiConfigured&&!connecting?<Link className={button+' w-full'} to="/studio/settings?api=1">Set up API key</Link>:<button type="button" className={button+' w-full'} disabled={connecting||practice.recovering} onClick={start}><Icon name="mic"/>{bench.latest?'Start benchmark':'Start baseline'}</button>}
         </section>
-        {!bench.latest&&<p className="text-center text-sm text-muted">Complete your baseline to unlock Flow and Train.</p>}
+        {!bench.latest&&<p className="text-center text-sm text-muted">Complete your baseline to unlock Practice and Apply.</p>}
       </>}
       </>}
     </div>
   }
   const startButton = <button className={`${button} w-full`} disabled={soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
-  return <div className={!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? <PageTitle label={sales?"Sales calls":"Train"} title={sales?"Sales calls":"Train"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Train</Link><PageTitle label="Train" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
+  const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
+  return <div className={applyHome?'flow-index':!active && isFlow ? 'pb-24 md:pb-0' : ''}>
+    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation||workplace)?<><Link className="return-link" to="/studio/flow">‹ Apply</Link><PageTitle label="Apply" title={workplace?"Business Vocabulary":presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
     {studio&&<>
-    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Train</Link>
+    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Apply</Link>
     <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
@@ -727,7 +731,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       <LivePanel practice={practice} />
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.start} /></div>}
       {interview&&<div hidden={active}><Interview disabled={practice.recovering} start={practice.start}/></div>}
-      {!active&&isFlow&&!interview&&!sales&&!studio&&shortcut<0&&<div className="train-menu">
+      {!active&&applyHome&&shortcut<0&&<div className="train-menu">
 
         <Link to="/studio/flow?interview=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-medium text-primary"><Icon name="case" size={22}/><span className="flex-1">Interview Preparation</span><Icon name="arrow"/></Link>
         <Link to="/studio/flow?sales=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="phone" size={22}/><span>Sales calls</span></Link>
@@ -736,7 +740,7 @@ export function PracticePage({ track:route }: { track: Track }) {
         <Link to="/studio/flow?drill=workwords-sentences" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="book" size={22}/><span>Business Vocabulary</span></Link>
         <Link to="/studio/flow?experiment=1" className="interview-entry flex min-h-16 items-center gap-3 rounded-2xl px-4 font-medium"><Icon name="mic" size={22}/><span>Experiment</span></Link>
       </div>}
-      {!active&&sales&&<Link className="return-link" to="/studio/flow">‹ Train</Link>}
+      {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
       {!active&&presentation&&<PresentationSetup sessions={workspace.sessions} repeatId={repeatId} cue={application} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
       {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
           <p className={eyebrow}>Step {flowStep+1} of 4</p>

@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const {spawn}=require('child_process')
-const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5197'
-const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5197'])
+const origin=process.env.FLOWT_ORIGIN||'http://127.0.0.1:5469'
+const server=process.env.FLOWT_ORIGIN?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5469'])
 ;(async()=>{
 if(server)for(let i=0;i<180;i++){if(await fetch(origin).then(r=>r.ok).catch(()=>false))break;await new Promise(resolve=>setTimeout(resolve,100))}
 const browser=await chromium.launch(process.env.CHROME?{channel:'chrome'}:{})
@@ -15,10 +15,10 @@ await page.evaluate(()=>document.fonts.ready)
 for(const width of [320,360,390,430,768,1280]){
 await page.setViewportSize({width,height:800})
 const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
-if(route!=='notes'){
+{
 const nav=page.getByRole('navigation',{name:width<768?'Studio mobile navigation':'Studio',exact:true})
 const labels=await nav.getByRole('link').allTextContents()
-if(labels.map(x=>x.trim()).join('|')!=='Flow|Train|Read|Track|Settings')throw Error('Navigation '+width+' '+labels)
+if(labels.map(x=>x.trim()).join('|')!=='Flow|Read|Notes|Track|Settings')throw Error('Navigation '+width+' '+labels)
 }
 if(route==='train'){
 const skills=page.locator('.flow-index .settings-group a')
@@ -44,7 +44,7 @@ await page.getByRole('group',{name:'Training shortcuts'}).waitFor()
 const boxes=await page.getByRole('group',{name:'Training shortcuts'}).getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect()))
 if(boxes.length!==3||boxes.some(b=>b.y!==boxes[0].y||Math.abs(b.width-boxes[0].width)>1))throw Error('Shortcut alignment '+JSON.stringify(boxes))
 }
-if(route==='flow')await page.getByRole('heading',{name:'Train',exact:true}).waitFor()
+if(route==='flow')await page.getByRole('heading',{name:'Flow',exact:true}).waitFor()
 if(route==='tools')await page.getByRole('heading',{name:'External Tools',exact:true}).waitFor()
 if(route==='settings'){
  await page.getByText('Account & data',{exact:true}).click()
