@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 
 // Only unpack the container, package and spine documents. Never load embedded resources.
-export async function epub(file: File,cover?:(url:string)=>void) {
+export async function epub(file: File,cover?:(url:string)=>void, author?:(name:string)=>void) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let remaining = 24 * 1024 * 1024;
   const files = unzipSync(bytes, {
@@ -23,6 +23,8 @@ export async function epub(file: File,cover?:(url:string)=>void) {
   const path = xml("META-INF/container.xml").querySelector("rootfile")?.getAttribute("full-path");
   if (!path) throw Error("Invalid EPUB package.");
   const pkg = xml(path);
+  const creator = pkg.getElementsByTagNameNS("*","creator")[0]?.textContent?.trim();
+  if(creator) author?.(creator);
   const manifest = new Map(
     Array.from(pkg.querySelectorAll("manifest > item"), (i) => [
       i.getAttribute("id"),

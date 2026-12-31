@@ -11,7 +11,7 @@ async function verify(p,origin){
  await tap('Add to bookshelf')
  await tap('Listen')
  await tap('Full screen')
- await tap('Show text')
+ await p.locator('.audio-title .print-art').waitFor()
  await p.evaluate(()=>{
    window.say=[]
    speechSynthesis.speak=u=>window.say.push(u)
@@ -93,6 +93,14 @@ async function verify(p,origin){
    return [new Set(utterances).size,say.length]
  }),[2,0])
  await p.getByRole('button',{name:'Play',exact:true}).waitFor()
+ await p.getByLabel('Voice',{exact:true}).selectOption('Puck')
+ await p.route('https://generativelanguage.googleapis.com/**',r=>r.fulfill({status:429,headers:{'retry-after':'120','access-control-expose-headers':'Retry-After'},json:{}}))
+ await tap('Play')
+ await tap('Continue with device voice')
+ assert.equal(await p.getByLabel('Voice',{exact:true}).inputValue(),'')
+ assert.equal(await p.evaluate(()=>say[0].text),await p.locator('[data-active-passage]').textContent())
+ await tap('Stop player')
+ console.log('Quota fallback to device voice passed')
  console.log('Both playback modes stop after the last passage without repeating')
 }
 module.exports=verify

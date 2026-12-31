@@ -210,7 +210,7 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  assert((await p.locator('.covers').boundingBox()).y > (await p.locator('.reader-deck').boundingBox()).y)
  await snap('player')
  await click('Full screen')
- await p.locator('.album-view').waitFor()
+ await p.locator('.audio-title').waitFor()
  await snap('album')
  await p.evaluate(()=>{speechSynthesis.speak=u=>{window.testNarration=u};speechSynthesis.cancel=()=>{}})
  await click('Play')
@@ -219,7 +219,7 @@ function samplePdf(sentence='Synthetic mountain lesson'){
  await click('Next passage')
  await click('Stop player')
  await click('Previous passage')
- await click('Show text')
+
  await p.getByLabel('Book text').waitFor()
  await snap('listening-text')
  await click('Exit full screen')

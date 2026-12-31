@@ -3,6 +3,11 @@ import { narrate } from "./narration";
 const segmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter("en", { granularity: "sentence" }) : null;
 
+export function sentenceStarts(text:string){
+  return new Set(segmenter ? Array.from(segmenter.segment(text), s=>s.index) :
+    Array.from(text.matchAll(/[.!?]+\s+/g),m=>m.index+m[0].length))
+}
+
 export function sentenceAt(text: string, at: number) {
   const segment = segmenter?.segment(text).containing(at);
   if (segment) return [segment.index, segment.index + segment.segment.length];
@@ -46,7 +51,7 @@ export type ClipCache = Map<string,AudioBuffer>;
 
 export function streamBook(ctx:AudioContext, signal:AbortSignal, pages:string[], first:number,
   from:number, voice:string, rate:number, cache:ClipCache,
-  progress:(n:number,offset:number)=>void, finish:(error?:Error)=>void, completed:(n:number,from:number)=>void) {
+  progress:(n:number,offset:number)=>void, finish:(error?:Error, missed?:number)=>void, completed:(n:number,from:number)=>void) {
   let playing=first, next=first, end=0, pumping=false;
   let failure:Error|undefined;
   const pending=new Map<number,Promise<AudioBuffer|Error>>();
@@ -105,7 +110,7 @@ export function streamBook(ctx:AudioContext, signal:AbortSignal, pages:string[],
           completed(n,n===first?from:0);
           playing=n+1;
           while(timeline.length && timeline[0].n<=n)timeline.shift();
-          if(!timeline.length && (failure||playing===pages.length)){finish(failure);return}
+          if(!timeline.length && (failure||playing===pages.length)){finish(failure,next);return}
           tick();
           void pump();
         };
@@ -117,7 +122,7 @@ export function streamBook(ctx:AudioContext, signal:AbortSignal, pages:string[],
       }
     } catch(e){
       failure=e instanceof Error?e:new Error("Playback failed.");
-      if(!signal.aborted && !timeline.length)finish(failure);
+      if(!signal.aborted && !timeline.length)finish(failure,next);
     } finally { pumping=false }
   }
   void pump();

@@ -3,7 +3,7 @@ import {heard,useReadingCoverage} from "./recall-history"
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { WordPopup } from "./word-popup";
-import { streamBook, tappedOffset, sentenceAt, type ClipCache } from "./listen";
+import { streamBook, tappedOffset, sentenceAt, sentenceStarts, type ClipCache } from "./listen";
 import { narrators } from "./narration";
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
@@ -18,6 +18,7 @@ import { extractReading } from "./reading";
 
 type Book = {
   cover?:string;
+  author?:string;
   id: string;
   title: string;
   page: number;
@@ -44,6 +45,7 @@ const BookBlock = memo(function BookBlock({
   listening: boolean;
   marks: Map<number, Highlight[]>;
 }) {
+  const breaks=useMemo(()=>listening ? pages.slice(start,start+blockSize).map(sentenceStarts) : [],[pages,start,listening])
   return (
     <>
       {pages.slice(start, start + blockSize).map((paragraph, i) => {
@@ -59,13 +61,14 @@ const BookBlock = memo(function BookBlock({
             className="mx-auto mb-[1em] max-w-[62ch] last:mb-0"
           >
             {n !== active && !highlights
-              ? paragraph
+              ? !listening ? paragraph : [...new Set([0,...breaks[i]])].map((at,j,all)=>
+                  <span key={at} data-break={at>0?"":undefined}>{paragraph.slice(at,all[j+1])}</span>)
               : paragraph.split(" ").map((w, j) => {
                   const a = offset;
                   offset += w.length + 1;
                   const current = n === active && cursor >= a && cursor < offset;
                   return (
-                    <span key={j} data-sentence={sentence && a>=sentence[0] && a<sentence[1] ? "" : undefined} data-current={current ? "" : undefined}>
+                    <span key={j} data-break={a>0 && breaks[i]?.has(a)?"":undefined} data-sentence={sentence && a>=sentence[0] && a<sentence[1] ? "" : undefined} data-current={current ? "" : undefined}>
                       {current || highlights?.some((h) => a < h.end && offset - 1 > h.start) ? (
                         <mark>{w}</mark>
                       ) : (
@@ -187,7 +190,7 @@ export function Reader() {
   const [following,follow] = useState(true)
   const deviceTick=useRef<number|undefined>(undefined)
   const clips=useRef<ClipCache>(new Map())
-  const [showText, setShowText] = useState(false)
+  const [inlineText, setShowText] = useState(false)
   const options = useRef<HTMLDetailsElement>(null)
   const [params,setParams]=useSearchParams()
   const library=params.has('library')
@@ -219,6 +222,8 @@ export function Reader() {
     alive = useRef(false),
     controller = useRef<AbortController | null>(null),
     attempt = useRef<{ audio: Blob; seconds: number } | null>(null);
+  const player=full && mode===2;
+  const showText=player || inlineText;
   const page = book?.page ?? 0,
     text = pages[page] || "",
     marked = book?.marks.includes(page),
@@ -307,11 +312,11 @@ export function Reader() {
     reset();
     lock(true);
     try {
-      let cover:string|undefined;
+      let cover:string|undefined, author:string|undefined;
       let source = "",
         title = "";
       if (file) {
-        source = await extractReading(file,uri=>{cover=uri});
+        source = await extractReading(file,uri=>{cover=uri},name=>{author=name});
         title = file.name;
       } else if (input === "URL") {
         const req = new AbortController();
@@ -329,7 +334,7 @@ export function Reader() {
       const b = {
         id: "book:" + crypto.randomUUID(),
         page: 0,
-        title, cover,
+        title, cover, author,
         sections,
         count: content.length,
         marks: [],
@@ -380,6 +385,8 @@ export function Reader() {
   function turnLeaf(direction:number){
     const pane=article.current
     if(!pane||disabled)return
+    centering.current=false;scrollingTo.current=null;
+    if(speaking && mode===2)follow(false);
     pane.scrollBy({top:direction*Math.max(1,pane.clientHeight-40),behavior:'instant'})
     flash()
   }
@@ -463,9 +470,11 @@ export function Reader() {
     scrollingTo.current = pane.scrollTop;
     flash(n);
   }
+  const centering=useRef(false)
   function scrollBook() {
     const pane = article.current;
     if (!pane || !book) return;
+    if(player && centering.current)return;
     if (scrollingTo.current !== null && Math.abs(pane.scrollTop - scrollingTo.current) < 1) {
       scrollingTo.current = null;
       return;
@@ -507,6 +516,8 @@ export function Reader() {
     const pane = article.current;
     const target = pane?.children[page] as HTMLElement | undefined;
     if (!pane || !target) return;
+    if(player && speaking)return;
+    centering.current=false;
     if(mode===2 && speaking && !following){flash(page);return}
     if (
       speaking &&
@@ -547,6 +558,18 @@ export function Reader() {
     if (!pane || !word) return;
     const box = pane.getBoundingClientRect(),
       rect = word.getBoundingClientRect();
+    if(player){
+      const first=pane.querySelector("[data-sentence]")?.getBoundingClientRect()||rect
+      const last=pane.querySelector("[data-sentence]:not(:has(+ [data-sentence]))")?.getBoundingClientRect()||rect
+      const y=last.bottom-first.top>box.height*.7 ? rect.top : (first.top+last.bottom)/2
+      const top=Math.max(0,Math.min(pane.scrollHeight-box.height,pane.scrollTop+y-box.top-box.height*.47))
+      if(Math.abs(top-pane.scrollTop)>2 && Math.abs(top-(scrollingTo.current??-100))>2){
+        centering.current=true
+        scrollingTo.current=top
+        pane.scrollTo({top,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})
+      }
+      return
+    }
     if (rect.bottom > box.bottom-10 || rect.top < box.top+5) {
       pane.scrollTop += rect.top - box.top - box.height / 3;
       scrollingTo.current=pane.scrollTop;
@@ -559,8 +582,9 @@ export function Reader() {
     void audio.current?.close().catch(() => {});
     audio.current = null;
   }
-  function speak(n: number, token: number, from = 0) {
+  function speak(n: number, token: number, from = 0, voice=prefs.voice) {
     if (!book || !alive.current || token !== run.current) return;
+    follow(true);
     play(true);
     let current=page;
     const update=(i:number,offset:number)=>{
@@ -570,12 +594,13 @@ export function Reader() {
       highlight(offset);
     };
     update(n,from);
-    const finish=(e?:Error)=>{
+    const finish=(e?:Error,missed?:number)=>{
       if(token!==run.current)return;
+      if(e && missed!==undefined && missed<pages.length)update(missed,missed===n?from:0);
       stop();
       if(e)warn(/voice|API key|narration/i.test(e.message)?e.message:"Playback failed. Try the default voice.");
     };
-    if(prefs.voice){
+    if(voice){
       try {
         const ctx=new AudioContext();
         audio.current=ctx;
@@ -744,6 +769,17 @@ export function Reader() {
     }
     return groups;
   }, [book?.highlights]);
+  const lengths=useMemo(()=>{
+    const offsets=[0]
+    for(const part of pages) offsets.push(offsets[offsets.length-1]+part.length)
+    return offsets
+  },[pages])
+  const chapter=book?.sections?.filter(s=>s.page<=page).at(-1)?.title
+  const elapsed=(lengths[page]||0)+Math.max(0,cursor)
+  function estimate(chars:number){
+    const sec=Math.round(Math.max(0,chars)/(15*prefs.rate))
+    return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")
+  }
   if(library){
     const visible=shelf.filter(b=>b.title.toLowerCase().includes(query.trim().toLowerCase()))
     return <div className="mx-auto max-w-2xl">
@@ -881,12 +917,17 @@ export function Reader() {
                 : "space-y-3 scroll-mt-20"
             }
           >
+            {player && <header className="audio-title">
+              <Artwork title={book.title} cover={book.cover}/>
+              <div><h2>{book.title}</h2><small>{book.author || chapter || "Now playing"}</small></div>
+              <button aria-label="Exit full screen" title="Minimise player" onClick={()=>expand(false)}><Glyph name="forward"/></button>
+            </header>}
             <div className="reader-bar">
               <button aria-label={full?"Exit full screen":"Full screen"} title={full?"Exit full screen":"Full screen"}
                 onClick={()=>{options.current?.removeAttribute('open');expand(!full)}}>
                 <Glyph name={full?"back":"expand"}/>
               </button>
-              <span className="truncate">{full&&mode===2&&!showText?"Now playing":full?(book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title):modes[mode]}</span>
+              <span className="truncate">{full?(book.sections?.filter(s=>s.page<=page).at(-1)?.title||book.title):modes[mode]}</span>
               {mode===2&&<button aria-label="Show text" title="Show text" aria-pressed={showText} onClick={()=>{follow(true);setShowText(!showText)}}><Glyph name="text"/></button>}
               <button className="text-sm font-medium px-1" disabled={disabled} onClick={()=>{
                 pauseNarration()
@@ -983,11 +1024,6 @@ export function Reader() {
               </button>
             </div>
 
-            {mode===2&&!showText&&full&&<div className="album-view">
-              <Artwork title={book.title} cover={book.cover}/>
-              <h2>{book.title}</h2>
-              <small>{book.sections?.filter(s=>s.page<=page).at(-1)?.title || "Passage "+(page+1)}</small>
-            </div>}
             <div className={"reader-paper "+(full ? "relative min-h-40 flex-1" : "relative h-[50svh]")} hidden={mode===2&&!showText}>
               <article
                 tabIndex={0}
@@ -1009,6 +1045,10 @@ export function Reader() {
                 }}
                 className="relative h-full mx-auto max-w-[70ch] px-[clamp(14px,4vw,46px)] py-6 [overflow-wrap:anywhere] overflow-y-auto [overflow-anchor:none]"
                 onScroll={scrollBook}
+                onTouchMove={()=>{centering.current=false;scrollingTo.current=null}}
+                onPointerDown={()=>{centering.current=false;scrollingTo.current=null}}
+                onWheel={()=>{centering.current=false;scrollingTo.current=null}}
+                onKeyDown={()=>{centering.current=false;scrollingTo.current=null}}
                 style={{
                   background: bg,
                   color,
@@ -1047,12 +1087,17 @@ export function Reader() {
               article={article}
             />
             <div className="reader-deck">
+              {player && <>
+                <div className="audio-meta"><span className="truncate">{chapter || "Listening"}</span><span>Page {page+1}</span></div>
+                <div className="audio-times" title="Estimated time at selected speed"><span>≈ {estimate(elapsed)}</span><span>−{estimate(lengths[lengths.length-1]-elapsed)}</span></div>
+              </>}
               <button aria-label="Previous passage" title="Previous passage" className="nav-previous"
                 disabled={disabled || !page}
                 onClick={() => seekPassage(page - 1)}
               ><Glyph name="previous"/></button>
               <input
                 aria-label="Jump to passage"
+                style={player?{background:"linear-gradient(to right,currentColor "+100*page/Math.max(1,book.count-1)+"%,var(--color-border) 0) center / 100% 4px no-repeat"}:undefined}
                 className="order-first col-span-2 min-w-0 w-full"
                 type="range"
                 min={0}
@@ -1119,9 +1164,9 @@ export function Reader() {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={speaking&&!paused?"M5 3h5v18H5zM14 3h5v18h-5z":"M5 2v20l16-10z"}/></svg><span>{speaking ? (paused ? "Resume" : "Pause") : "Play"}</span>
                 </button>
                 <select className={field} aria-label="Sleep timer" value={sleepAt?String(sleepAt):"0"} onChange={e=>sleep(+e.target.value?Date.now()+Number(e.target.value)*60000:0)}><option value="0">Sleep timer</option>{sleepAt>0&&<option disabled value={sleepAt}>Until {new Date(sleepAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</option>}{[10,20,30,60].map(n=><option key={n} value={n}>{n} min</option>)}</select>
-                {speaking && (
-                  <button aria-label="Stop player" title="Stop player" className="stop-playback" onClick={stop}>
-                    <Glyph name="stop" fill/>
+                {(speaking || player) && (
+                  <button disabled={!speaking} aria-label="Stop player" title="Stop player" className="stop-playback" onClick={stop}>
+                    <Glyph name="stop" fill={!player}/>{player && "Stop"}
                   </button>
                 )}
 
@@ -1187,7 +1232,15 @@ export function Reader() {
                 )}
               </div>
             )}
-            {full && error && <p role="alert">{error}</p>}
+            {full && error && <p role="alert">{error}
+              {player && !speaking && prefs.voice && window.speechSynthesis && /voice limit/i.test(error) &&
+                <button className="block underline min-h-11" onClick={()=>{
+                  warn("")
+                  style({voice:""})
+                  const [i,offset]=position(2)
+                  speak(i,++run.current,offset,"")
+                }}>Continue with device voice</button>}
+            </p>}
           </div>
         </>
       )}

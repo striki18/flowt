@@ -1,8 +1,8 @@
 // Parse text only. Never render embedded objects or execute document scripts.
-export async function extractReading(file:File,cover?:(url:string)=>void) {
+export async function extractReading(file:File,cover?:(url:string)=>void, author?:(name:string)=>void) {
   if(file.size>20*1024*1024)throw new Error('Choose a file under 20 MB.')
   let body=''
-  if(/\.epub$/i.test(file.name))body=await (await import('./epub')).epub(file,cover)
+  if(/\.epub$/i.test(file.name))body=await (await import('./epub')).epub(file,cover,author)
   else if(/\.(txt|md)$/i.test(file.name))body=(await file.text()).trim()
   else if(/\.pdf$/i.test(file.name)){
     const pdf=await import('pdfjs-dist')
@@ -10,6 +10,11 @@ export async function extractReading(file:File,cover?:(url:string)=>void) {
     const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),useWorkerFetch:false,disableFontFace:true})
     try{
       const doc=await task.promise
+      if(author){
+        const meta=await doc.getMetadata().catch(()=>null)
+        const name=(meta?.info as {Author?:unknown})?.Author
+        if(typeof name==="string")author(name.trim())
+      }
       if(doc.numPages>400)throw new Error('Choose a shorter document of up to 400 pages.')
       const pages:string[]=[]
       for(let n=1;n<=doc.numPages;n++){
