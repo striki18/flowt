@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import ts from 'typescript'
 const source=readFileSync(new URL('../src/studio/drop-speech.ts',import.meta.url),'utf8')
-const code=ts.transpileModule(source.replace(/^import .*$/gm,'').replace('export async','async'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText
+const code=ts.transpileModule(source.replace(/^import .*$/gm,'').replaceAll('export async','async'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText
 function recognize(samples,decode) {
  const mock=class {
    constructor(channels,frames,rate){assert.equal(channels,1);assert.equal(rate,16000)}

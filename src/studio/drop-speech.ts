@@ -40,7 +40,21 @@ function clockSuffix(original:Word[],timing:Word[]){
   }
 }
 
-async function decode(samples:Float32Array,timeOnly:boolean){
+// Both Drop and Flow share a single native recognizer. Serialize whole clips.
+let pending:Promise<void>=Promise.resolve()
+function decode(samples:Float32Array,timeOnly:boolean){
+  const job=pending.then(()=>decodeClip(samples,timeOnly))
+  pending=job.then(()=>{},()=>{})
+  return job
+}
+
+export async function localWords(audio:Blob){
+  if(Capacitor.getPlatform()!=='android')throw Error('Android only')
+  const buffer=await new OfflineAudioContext(1,1,16000).decodeAudioData(await audio.arrayBuffer())
+  return (await decode(buffer.getChannelData(0),false)).tokens
+}
+
+async function decodeClip(samples:Float32Array,timeOnly:boolean){
   const tokens:Word[]=[]
   const id=crypto.randomUUID()
   const words:string[]=[]
