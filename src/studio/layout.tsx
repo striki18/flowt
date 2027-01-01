@@ -1,7 +1,6 @@
 import './studio-polish.css'
 import {flowPath,rememberFlow} from './flow-tabs'
 import {firstVisit} from './learning'
-import {daily,onPhone} from './phone-reminders'
 import {combineSessions,readSessions} from './practice-local'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {useAccountSync} from './account'
@@ -62,27 +61,6 @@ export function PageTitle({ label, title, description, action }: { label: string
     <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
     {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
   </div>{action}</div>
-}
-
-function Reminder() {
-  const { workspace: { settings }, patchSettings } = useStudio()
-  const [now, setNow] = useState(() => new Date())
-  const today = dateKey(now)
-  useEffect(()=>{if(onPhone)void daily(settings.reminder,settings.time).catch(()=>{})},[settings.reminder,settings.time])
-  const due = settings.reminder && now.toTimeString().slice(0, 5) >= settings.time
-  useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 15_000); return () => window.clearInterval(id) }, [])
-  useEffect(() => {
-    if (onPhone)return
-    if (due && settings.notifiedOn !== today && settings.dismissedOn !== today && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      try {
-        const notification = new Notification('Flowt Studio', { body: 'Daily drills due: Articulation and Flow.' })
-        notification.onclick = () => window.focus()
-        patchSettings({ notifiedOn: today })
-      } catch { /* The in-app reminder is still available. */ }
-    }
-  }, [due, settings.notifiedOn, settings.dismissedOn, today, patchSettings])
-  if (!due || settings.dismissedOn === today) return null
-  return <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-accent p-3 text-sm"><Icon name="bell" /><p className="flex-1">Daily drills due: Articulation and Flow — two minutes each.</p><Link to="/studio/train" className={button}>Open Flow</Link><button className={secondary} onClick={() => patchSettings({ dismissedOn: today })}>Dismiss</button></div>
 }
 
 export function StudioLayout() {
@@ -147,7 +125,6 @@ export function StudioLayout() {
       </header>
       <main data-page={pathname.split("/").at(-1)} className="studio-main mx-auto w-full min-w-0 max-w-5xl flex-1 px-3.5 py-4 sm:px-5 sm:py-8">
         {error && !(!connected && ['/studio/train','/studio/flow'].includes(pathname)) && pathname!=='/studio/notes' && pathname!=='/studio/read' && <p role="alert" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{error}</p>}
-        {connected && pathname!=="/studio/notes" && <Reminder />}
         {ready?<Outlet />:<p role="status">Syncing…</p>}
       </main>
       {pathname!=="/studio/notes"&&<footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 px-4 pb-6 pt-2 text-sm text-muted sm:px-5 sm:pb-8"><span>Flowt</span><Link className="inline-flex min-h-11 items-center underline" to="/features">About Flowt</Link></footer>}

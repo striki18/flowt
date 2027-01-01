@@ -354,7 +354,6 @@ function usePractice(track:Track) {
   useEffect(()=>{
     if(run?.config.itemId==='one-minute-talk'&&run.config.context.includes('Book takeaway ·')&&run.duration>=60&&run.status==='live'){void finish();return}
     if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
-    if(run?.config.subtitle.includes('5-minute practice')&&run.duration>=300&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
   },[run?.duration,run?.status,pause])
   useEffect(() => {
@@ -742,9 +741,8 @@ export function PracticePage({ track:route }: { track: Track }) {
     }
     if(isFlow&&mode.id==='objection'&&threeStep)config.context+='\nApproach: Acknowledge, ask permission, ask a question.'
     if(salesPack){
-      config.subtitle+=' · 5-minute practice'
       const material=source.trim()||"QueuePilot routes support tickets and warns teams before SLA breaches. It works with an existing help desk. Offer a pilot in one queue and agree on how to measure missed SLAs."
-      const context=config.context+'\nFive-minute exercise. Use the reference as product facts. Ask for a concrete next step.\nPractice source (reference only):\n'+material
+      const context=config.context+'\nUse the reference as product facts. Ask for a concrete next step.\nPractice source (reference only):\n'+material
       if(context.length>4000){setSourceError('Shorten your product notes to fit this scenario.');return}
       config.context=context
     }
@@ -783,6 +781,12 @@ export function PracticePage({ track:route }: { track: Track }) {
       </>}
     </div>
   }
+  if(isFlow&&search.has('conversation')&&!active){
+    return <div className="flow-index conversation-page">
+      <Link className="return-link" to="/studio/flow"><span aria-hidden="true">‹</span> Back to Apply</Link>
+      <ConversationEntry/>
+    </div>
+  }
   const startButton = <button className={`${button} w-full`} disabled={sourceLoading || soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
@@ -814,25 +818,16 @@ export function PracticePage({ track:route }: { track: Track }) {
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.retry} /></div>}
       {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
       {!active&&applyHome&&shortcut<0&&<div className="flow-index">
-        {search.has('conversation')?<ConversationEntry/>:<NextConversationLink/>}
+        <NextConversationLink/>
         <h2>Real situations</h2>
         <div className="settings-group">{([
           ['interview=1','case','Interview preparation','Answer questions about your target role'],
           ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
-          ['sales=1&pack=cold-call','phone','Cold calls','Practise a five-minute B2B call'],
+          ['sales=1&pack=cold-call','phone','Cold calls','Practise a B2B opener and next step'],
           ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
           ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
         ] as const).map(([path,icon,name,sub])=><Link key={path} to={'/studio/flow?'+path}><Icon name={icon} size={19}/><span>{name}<small className="block text-muted">{sub}</small></span></Link>)}</div>
-        <div className="settings-group quick-practice"><details>
-          <summary>Five-minute practice</summary>
-          <div className="flex flex-wrap gap-2 pb-2 text-sm">
-            <Link className={secondary} to="/studio/flow?interview=1&amp;pack=star">Job interviews · STAR</Link>
-            <Link className={secondary} to="/studio/flow?sales=1&amp;pack=cold-call">B2B cold calls</Link>
-            <Link className={secondary} to="/studio/flow?sales=1&amp;pack=objections">Objection handling</Link>
-            <Link className={secondary} to="/studio/flow?drill=presentation&amp;pack=pitch">Client pitches</Link>
-          </div>
-        </details></div>
       </div>}
       {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
@@ -842,7 +837,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       </fieldset>}
       {!active&&salesPack&&<section className={panel}>
         <h2 className={h2}>{pack==='objections'?'B2B objection handling':'B2B cold call'}</h2>
-        <p className="mt-2 text-sm">Five minutes with an operations buyer. Sell QueuePilot, a support ticket routing and SLA alert tool, or use your own product notes.</p>
+        <p className="mt-2 text-sm">Practise with a B2B buyer. Use QueuePilot or your own product notes.</p>
         <details className="mt-2"><summary>Use your own product notes</summary>
           <textarea value={source} onChange={e=>setSource(e.target.value)} maxLength={1600}
             aria-label="Product notes" placeholder="Paste a short excerpt" className="mt-2 w-full rounded-xl border border-border bg-background p-3"/>

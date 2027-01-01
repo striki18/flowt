@@ -34,7 +34,6 @@ export default defineConfig(async env=>{
     swap('<VocabularyPractice sessions={sessions}/>','<VocabularyPractice sessions={sessions.filter(verifiedAttempt)}/>')
     swap('const flowSessions=sessions.filter(s=>s.config.track', 'const flowSessions=sessions.filter(s=>verifiedAttempt(s)&&s.config.track')
     swap('const training=sessions.find(s=>s.finishedAt', 'const training=sessions.find(s=>verifiedAttempt(s)&&s.finishedAt')
-    swap('!track || validScoredAttempt(item)', '!track || verifiedAttempt(item) && validScoredAttempt(item)')
     swap('item.config.track === track && !item.config.benchmark','verifiedAttempt(item) && item.config.track === track && !item.config.benchmark')
     swap('<SpeechPatterns sessions={sessions}/>','<SpeechPatterns sessions={sessions.filter(verifiedAttempt)}/>')
    }

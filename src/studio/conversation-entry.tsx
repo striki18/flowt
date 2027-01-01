@@ -50,7 +50,7 @@ export function ConversationEntry(){
    }catch{setError('Could not save your line to Drop.')}
  }
  return <section className={panel+' space-y-3'} aria-label="Your next conversation">
-  <h2 className="text-lg font-semibold">What’s coming up?</h2>
+  <h1 className="font-display">Plan a conversation</h1>
   <form className="space-y-2" onSubmit={e=>{e.preventDefault();find()}}>
     <label className="block text-sm">Situation<textarea className={field} required maxLength={820} rows={2} value={situation} onChange={e=>setSituation(e.target.value)}/></label>
     <label className="block text-sm">What do you want to happen?<input className={field} required maxLength={380} value={outcome} onChange={e=>setOutcome(e.target.value)}/></label>

@@ -1,6 +1,6 @@
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {Info} from "./info"
-import {daily,onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks} from './phone-reminders'
+import {onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks} from './phone-reminders'
 import {VoiceSettings} from "./voice-settings"
 import {FocusSettings} from './learning'
 import {Account} from './account'
@@ -16,7 +16,7 @@ import { Link, useSearchParams } from 'react-router'
 import { tools } from './catalog'
 import { scenarioVersion } from './scenario-depth'
 import { ReviewPanel, VocabularyPractice } from './review-panel'
-import { button, dateKey, daysFrom, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
+import { button, dateKey, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
 import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
 import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
@@ -78,60 +78,7 @@ export function ToolsPage() {
   </>
 }
 
-function weekStart(date: Date) { return daysFrom(date, -((date.getDay() + 6) % 7)) }
-
-function streaks(sessions: Result[], today: Date) {
-  const dateFor = (result: Result) => new Date(result.finishedAt)
-  const activeDays = new Set(sessions.map(result => dateKey(dateFor(result))))
-  const activeWeeks = new Set(sessions.map(result => dateKey(weekStart(dateFor(result)))))
-  let daily = 0, weekly = 0, best = 0, current = 0, last: Date | undefined
-  let cursor = activeDays.has(dateKey(today)) ? today : daysFrom(today, -1)
-  while (activeDays.has(dateKey(cursor))) { daily++; cursor = daysFrom(cursor, -1) }
-  cursor = weekStart(today)
-  if (!activeWeeks.has(dateKey(cursor))) cursor = daysFrom(cursor, -7)
-  while (activeWeeks.has(dateKey(cursor))) { weekly++; cursor = daysFrom(cursor, -7) }
-  for (const day of [...activeDays].sort()) {
-    current = last && dateKey(daysFrom(last, 1)) === day ? current + 1 : 1
-    best = Math.max(best, current)
-    last = new Date(`${day}T12:00:00`)
-  }
-  const week = dateKey(weekStart(today))
-  return { daily, weekly, best, thisWeek: sessions.filter(result => dateKey(weekStart(dateFor(result))) === week).length, practised: activeDays.has(dateKey(today)) }
-}
-
-type Range = 'day' | 'week' | 'month'
-const ranges: { id: Range; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Month' }]
 const trackName = (track: Track) => track === 'flow' ? 'Apply' : 'Practice'
-const trackClass = (track: Track) => track === 'flow' ? 'bg-primary' : 'bg-[#a66823]'
-
-function periods(sessions: Result[], range: Range, today: Date) {
-  const formatter = new Intl.DateTimeFormat(undefined, range === 'month' ? { month: 'short' } : { month: 'short', day: 'numeric' })
-  const bucket = (date: Date) => range === 'week' ? dateKey(weekStart(date)) : range === 'month' ? dateKey(date).slice(0, 7) : dateKey(date)
-  return Array.from({ length: 7 }, (_, i) => {
-    const offset = i - 6
-    const date = range === 'month' ? new Date(today.getFullYear(), today.getMonth() + offset, 1) : range === 'week' ? daysFrom(weekStart(today), offset * 7) : daysFrom(today, offset)
-    const key = bucket(date)
-    return { key, label: formatter.format(date), sessions: sessions.filter(item => bucket(new Date(item.finishedAt)) === key) }
-  })
-}
-
-function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?: Track }) {
-  const tracks: Track[] = track ? [track] : ['flow', 'train']
-  const values = data.map(period => ({
-    ...period, data: tracks.map(kind => {
-      const list = period.sessions.filter(item => item.config.track === kind && (!track || validScoredAttempt(item) && !item.config.benchmark))
-      return { kind, count: list.length, value: list.length }
-    }),
-  }))
-  const max = Math.max(1, ...values.flatMap(item => item.data.map(entry => entry.value)))
-  return <figure className="mt-3">
-    <div className="grid grid-cols-7 gap-1" aria-hidden="true">{values.map(item => <div key={item.key} className="min-w-0 text-center">
-      <div className="flex h-24 items-end justify-center gap-0.5 rounded-t bg-background">{item.data.map(entry => <span key={entry.kind} className={`w-2.5 rounded-t ${trackClass(entry.kind)} ${entry.value ? '' : 'opacity-20'}`} style={{ height: `${entry.value ? entry.value / max * 100 : 2}%` }} />)}</div>
-      <span className="mt-1 block text-xs leading-tight text-muted">{item.label}</span>
-    </div>)}</div>
-    <figcaption className="sr-only">{values.map(item => item.label+": "+item.data.map(entry => trackName(entry.kind)+" "+entry.value+" sessions").join(", ")).join(". ")}</figcaption>
-  </figure>
-}
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
   const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && ['flowt-v2','flowt-v3','flowt-v4'].includes(item.score.rubricVersion||''))
@@ -143,7 +90,6 @@ function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] 
 
 export function TrackPage() {
   const { workspace } = useStudio()
-  const [range, setRange] = useState<Range>('day')
   const [filter, setFilter] = useState<Track | 'all'>('all')
   const [skillFilter,setSkillFilter]=useState('all')
   const [exerciseFilter,setExerciseFilter]=useState('all')
@@ -155,9 +101,6 @@ export function TrackPage() {
   const today = new Date()
   const sessions = workspace.sessions
   const spoken = sessions.filter(row=>row.duration>0 && row.transcript.some(turn=>turn.speaker==='user' && turn.text.trim()))
-  const streak = streaks(spoken, today)
-  const sevenDays = periods(spoken, 'day', today)
-  const trend = periods(spoken, range, today)
   const history = sessions.filter(item => (!query.has("day")||dateKey(new Date(item.finishedAt))===query.get("day"))&& (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
@@ -172,12 +115,6 @@ export function TrackPage() {
     const training=sessions.find(s=>s.finishedAt>first.finishedAt&&(!follow||s.finishedAt<follow.finishedAt)&&s.config.track==='train'&&validScoredAttempt(s)&&s.config.itemId===recommend(first).drill.id)
     return training?[{first,follow,training,weakness}]:[]
   })[0]
-  const metrics = [
-    ['Daily streak', `${streak.daily} ${streak.daily === 1 ? 'day' : 'days'}`],
-    ['Weekly streak', `${streak.weekly} ${streak.weekly === 1 ? 'week' : 'weeks'}`],
-    ['This week', `${streak.thisWeek} ${streak.thisWeek === 1 ? 'session' : 'sessions'}`],
-    ['Best streak', `${streak.best} ${streak.best === 1 ? 'day' : 'days'}`],
-  ]
   if(session)return <>
     <Link className="return-link" to="/studio/track?section=history">‹ Session history</Link>
     <Scorecard key={session.id} result={session} previous={previousComparable(sessions,session)} />
@@ -242,7 +179,6 @@ const accents: { id: Accent; name: string }[] = [{ id: 'us', name: 'US English' 
 export function SettingsPage() {
   const [params]=useSearchParams()
   const { workspace: { settings }, connected, connect, patchSettings } = useStudio()
-  const [permission,setPermission]=useState<NotificationPermission|'unsupported'>(()=>onPhone?'default':typeof Notification==='undefined'?'unsupported':Notification.permission)
   const [taskAlerts,setTaskAlerts]=useState(notesEnabled)
   const [summary,setSummary]=useState(taskTime)
   const [alertError,reportAlert]=useState("")
@@ -251,16 +187,6 @@ export function SettingsPage() {
   const [keySaved,setKeySaved]=useState(()=>!!getGeminiKey())
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
   const checkClass='size-4 accent-primary'
-  async function notifications() {
-    if(onPhone){
-      const enabled=await phonePermission(true)
-      setPermission(enabled?'granted':'denied')
-      if(enabled)await daily(true,settings.time)
-      return
-    }
-    try {if(typeof Notification!=='undefined')setPermission(await Notification.requestPermission())}
-    catch{/* Browser notification permission unavailable. */}
-  }
   return <>
     <PageTitle label="Settings" title="Settings" />
     <div className="settings-page max-w-2xl">
@@ -272,12 +198,6 @@ export function SettingsPage() {
       <h2>Flow</h2><div className="settings-group">
         <details name="preferences"><summary className="with-info"><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Practice and Apply. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
-      </section></fieldset></details>
-        <details name="preferences"><summary><Icon name="bell" size={19}/>Daily reminder</summary><fieldset disabled={!connected}><section className={panel}>
-        <div className="mt-4 flex flex-wrap gap-4"><label className={toggleClass}><input className={checkClass} type="checkbox" checked={settings.reminder} onChange={e=>patchSettings({reminder:e.target.checked,dismissedOn:'',notifiedOn:''})} /> Remind me daily</label><input className={textField} type="time" aria-label="Reminder time" value={settings.time} onChange={e=>patchSettings({time:e.target.value||'18:00',dismissedOn:'',notifiedOn:''})} /></div>
-        {settings.reminder&&permission==='default'&&<button className={`${secondary} mt-4`} onClick={()=>void notifications()}>Allow notifications</button>}
-        {settings.reminder&&(permission==='denied'||permission==='unsupported')&&<p className="mt-3 text-sm text-muted">Browser notifications are unavailable. You’ll still see the in-app reminder.</p>}
-        <p className="mt-4 text-sm leading-relaxed text-muted">{onPhone?<button onClick={()=>void allowExact()}>Android alarm settings</button>:"The reminder appears in Studio after the chosen time. Notifications cannot fire when Flowt is closed."}</p>
       </section></fieldset></details>
         <DeviceCheck/>
       </div>

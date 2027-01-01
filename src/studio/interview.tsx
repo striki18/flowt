@@ -188,13 +188,13 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
       {step===7&&<div className="interview-goals"><Goals id="interview" level={level}/></div>}
       {step<7?<button className={button} disabled={!valid} onClick={next}>{onPhone&&step===6?"Save details":"Continue"}</button>:
       <button className={button} disabled={(researchCompany&&!scenario&&!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
-        track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role)+(starPack?' · 5-minute practice':''),other:role,
+        track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role),other:role,
         scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
       },JSON.stringify({
         position:scenario||detailsAdded?position.trim()||"General interview":"General interview",
         company:scenario||detailsAdded?company.trim()||"Practice interview":"Practice interview",
         companyFacts:skip||!researchCompany||scenario?undefined:research?.facts.map(f=>f.text),
-        job:(starPack?"Five-minute STAR interview. Ask for a specific situation, the candidate's task, their own actions, and the result. Follow up on the weakest part. ":"")+
+        job:(starPack?"STAR interview. Ask for a specific situation, the candidate's task, their own actions, and the result. Follow up on the weakest part. ":"")+
           ((scenario||detailsAdded)&&job.trim()?job:"General interview. Ask about past work, strengths and decisions. Use the candidate's background if available and ask what type of role they are targeting."),
         profile:quick?"No résumé provided. Ask for examples directly.":profile
       }))}>Start interview</button>}

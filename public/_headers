@@ -4,7 +4,11 @@
   Permissions-Policy: microphone=(self), camera=(), geolocation=()
   X-Frame-Options: DENY
 
+/
+  Cache-Control: no-store
 /sw.js
-  Cache-Control: no-cache
+  Cache-Control: no-store
+/studio
+  Cache-Control: no-store
 /studio/*
-  Cache-Control: no-cache
+  Cache-Control: no-store

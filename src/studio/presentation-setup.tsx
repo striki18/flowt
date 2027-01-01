@@ -56,7 +56,6 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
    const plan=index?fromSection(p,index):p
    try{
     const config=setupPlan(plan,level)
-    if(pitchPack)config.subtitle+=" · 5-minute practice"
     checkpoint(plan,0);start(config)
    }catch(e){warn((e as Error).message)}
  }

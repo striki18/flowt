@@ -14,7 +14,6 @@ const channel = "flowt-reminders";
 const dailyId = 1;
 export const taskPermissionMessage = "Tasks saved. Allow notifications in Settings.";
 const notesKey = "flowt.phoneNotes" + scope;
-const dailyKey = "flowt.phoneDaily" + scope;
 const local = "flowt.profile";
 export const notesEnabled = () =>
   onPhone
@@ -165,31 +164,6 @@ export function syncNotes(items?: MemoryItem[]) {
     if (plan.length && notesEnabled() && !allowed) throw Error(taskPermissionMessage);
   });
 }
-export function daily(enabled: boolean, time: string) {
-  if (!onPhone) return Promise.resolve();
-  localStorage.setItem(dailyKey, enabled ? time : "");
-  return serial(async () => {
-    if (!valid()) return;
-    const old = (await alarms.getPending()).notifications.find((x) => x.id === dailyId);
-    if (enabled && old?.extra?.time === time && old.extra.scope === scope) return;
-    if (old) await alarms.cancel({ notifications: [{ id: dailyId }] });
-    if (!enabled || !(await phonePermission())) return;
-    await setup();
-    const [hour, minute] = time.split(":").map(Number);
-    await alarms.schedule({
-      notifications: [
-        {
-          id: dailyId,
-          title: "Flowt",
-          body: "Time for your daily practice.",
-          schedule: { on: { hour, minute }, allowWhileIdle: true },
-          channelId: channel,
-          extra: { time, scope },
-        },
-      ],
-    });
-  });
-}
 export function clearPhone() {
   if (!onPhone) return Promise.resolve();
   return serial(async () => {
@@ -208,6 +182,15 @@ export function initPhone() {
     window.setInterval(() => void checkBrowser().catch(() => {}), 15000);
     return;
   }
+  // Clear the former speaking alarm without touching Drop alarms.
+  void serial(async () => {
+    const { notifications } = await alarms.getPending();
+    if (notifications.some((alarm) => alarm.id === dailyId))
+      await alarms.cancel({ notifications: [{ id: dailyId }] });
+    const { notifications: delivered } = await alarms.getDeliveredNotifications();
+    const old = delivered.filter((alarm) => alarm.id === dailyId);
+    if (old.length) await alarms.removeDeliveredNotifications({ notifications: old });
+  }).catch(() => {});
   void alarms.addListener("localNotificationActionPerformed", ({ notification }) => {
     const data = notification.extra;
     if (data?.scope === scope && valid())
@@ -215,8 +198,6 @@ export function initPhone() {
   });
   function refresh() {
     void syncNotes().catch(() => {});
-    const time = localStorage.getItem(dailyKey);
-    if (time) void daily(true, time).catch(() => {});
   }
   void App.addListener("resume", refresh);
   window.addEventListener("flowt-profile-update", refresh);
