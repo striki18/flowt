@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react'
 import {FlowTabs} from './flow-tabs'
 import {Link} from 'react-router'
 import {benchmarkState,benchmarkUrl} from './benchmark'
@@ -10,7 +11,7 @@ import {languageReviews} from './retention'
 import {learnable} from './comparison'
 import type {Result} from './services'
 const flow='/studio/train'
-export function FlowHome({sessions,today,browse,section}:{sessions:Result[],today:boolean,browse?:boolean,section?:string|null}){
+export function FlowHome({sessions,today,browse,section,actions}:{sessions:Result[],today:boolean,browse?:boolean,section?:string|null,actions?:ReactNode}){
  const b=benchmarkState(sessions)
  const focus=recommend(b.latest&&learnable(b.latest)?b.latest:undefined)
  const next=nextPractice(sessions)
@@ -27,7 +28,7 @@ export function FlowHome({sessions,today,browse,section}:{sessions:Result[],toda
  <h2>Up next</h2><div className="settings-group"><Link to={flow+'?drill='+second}><Icon name="mic"/>{drills.find(d=>d.id===second)?.name} · 2 min</Link><Link to={apply} state={useNext?{repeatId:next.repeatId,customConfig:sessions.find(s=>s.id===next.repeatId&&s.config.itemId==='custom-conversation')?.config}:undefined}><Icon name="phone"/>{useNext?next.label:'Negotiation'} · 4 min</Link></div>
  {due&&<div className={panel}><b>Use it again</b><p>{due.entry.hint||due.entry.intent}</p></div>}
  </div>
- if(onPhone){
+ if(onPhone||browse){
  const selected=sections.find(item=>item.id===section)
  const drillList='/studio/train?library=1'
  if(browse||selected)return <div className="flow-index">
@@ -37,7 +38,7 @@ export function FlowHome({sessions,today,browse,section}:{sessions:Result[],toda
      ? drills.filter(d=>d.id!=='benchmark-speaking'&&practiceSectionId(d.category,true)===selected.id).map(d=><FlowOptionLink key={d.id} to={flow+'?section='+selected.id+'&drill='+d.id} icon={categoryIcons[selected.id]} title={d.name} detail={d.tagline}/>)
      : sections.map(c=><FlowOptionLink key={c.id} to={drillList+'&section='+c.id} icon={categoryIcons[c.id]} title={c.name} detail={c.blurb}/>)}</div>
  </div>
- return <div className="flow-index"><FlowTabs/>{!b.latest&&weekly}
+ return <div className="flow-index"><FlowTabs/>{actions}{!b.latest&&weekly}
    <div className="settings-group flow-option-list">
      <FlowOptionLink to={flow+'?today=1'} icon="mic" title="Today’s practice" detail="A short guided session"/>
      <FlowOptionLink to={drillList} icon="grid" title="Speaking drills" detail="Browse by skill"/>
@@ -45,7 +46,7 @@ export function FlowHome({sessions,today,browse,section}:{sessions:Result[],toda
    </div>
  </div>
  }
- return <div className="flow-index"><FlowTabs/>{!b.due&&weekly}
+ return <div className="flow-index"><FlowTabs/>{actions}{!b.due&&weekly}
  <Link className={'growth-link'+(b.due?' feature':'')} to={flow+'?today=1'}><span>Today’s practice<small>8 min · {focus.weakest?.name||'Fluency'} &amp; {second==='word-endings'?'articulation':'pacing'}</small></span><Icon name="arrow"/></Link>
  <h2>Speaking drills</h2><div className="settings-group flow-option-list">{sections.map(c=>{
  const d=drills.find(x=>practiceSectionId(x.category,onPhone)===c.id&&x.id!=='benchmark-speaking')!

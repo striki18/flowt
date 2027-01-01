@@ -639,7 +639,7 @@ function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> })
   </dialog>
 }
 
-function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
+function LivePanel({ practice, onReturn }: { practice: ReturnType<typeof usePractice>; onReturn:()=>void }) {
   const { run,message }=practice
   const captions=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
@@ -660,6 +660,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const noCaption=run.duration>=10&&!practice.turns.some(t=>t.speaker==='user'&&t.text.trim())
   const stalled=run.duration>=3&&performance.now()-mic.last>2500
   return <section className={`${panel} scroll-mt-24 border-primary/30`} data-active={started||undefined} ref={practice.runPanel} tabIndex={-1} aria-label="Practice session" data-live={run.config.itemId==='interview'?'interview':'practice'}>
+    {started&&run.status!=='reconnecting'&&<button type="button" className="return-link self-start" onClick={onReturn}>‹ Pause and return</button>}
     {run.config.itemId==='interview'&&<div className="speaker-badge" aria-hidden="true">{run.config.other==='Hiring manager'?'HM':run.config.other==='Owner'?'O':run.config.other}</div>}
     <div className="session-heading flex flex-wrap items-start justify-between gap-4">
       <div><p className={eyebrow}>Live session</p><h2 className={`${h2} mt-2`}>{run.config.itemId==='interview'?run.config.other:run.config.title}</h2><p className="mt-1 text-sm text-muted break-words">{practice.jobLabel||run.config.subtitle}</p></div>
@@ -758,6 +759,82 @@ export function PracticePage({ track:route }: { track: Track }) {
   }
   const [soloBusy,setSoloBusy]=useState(false)
   const active = practice.run !== null
+  const [parked,setParked]=useState(false)
+  const [replaceAttempt,confirmReplace]=useState(false)
+  const [newAfterDiscard,openNewAfterDiscard]=useState(false)
+  const applyChoices=useRef<HTMLHeadingElement>(null)
+  const resumed=useRef(false)
+  useEffect(()=>{
+    if(!active)setParked(false)
+    if(active&&!parked&&resumed.current){
+      resumed.current=false
+      practice.runPanel.current?.focus()
+    }
+  },[active,parked,practice.runPanel])
+  const status=practice.run?.status
+  const unfinished=status==='live'||status==='paused'||status==='disconnected'||status==='reconnecting'
+  const recoveredSave=status==='save_failed'&&(parked||!search.size)
+  const showHome=parked||recoveredSave
+  const onApply=route==='flow'
+  useEffect(()=>{
+    if(!active&&newAfterDiscard){
+      openNewAfterDiscard(false)
+      setSearch(onApply?{}:{library:'1'},{replace:true})
+      if(onApply)requestAnimationFrame(()=>applyChoices.current?.focus())
+    }
+  },[active,newAfterDiscard,onApply,setSearch])
+  const newLabel=onApply?'New scenario':'New drill'
+  function showNew(){
+    if(active){confirmReplace(true);return}
+    if(onApply){
+      applyChoices.current?.focus()
+      applyChoices.current?.scrollIntoView({block:'nearest'})
+    }else setSearch({library:'1'})
+  }
+  function continueAttempt(){
+    resumed.current=true
+    setParked(false)
+    if(status==='paused')practice.resume()
+    else if(status==='disconnected')void practice.reconnect()
+  }
+  function pauseToHome(){
+    if(status==='live')practice.pause()
+    setParked(true)
+    window.scrollTo(0,0)
+  }
+  const homeActions=<div className="mb-4 space-y-2" aria-label={onApply?'Apply session actions':'Practice session actions'}>
+    <div className="flex flex-wrap gap-2">
+      {unfinished&&<button type="button" className={button} onClick={continueAttempt}>Continue</button>}
+      <button type="button" className={unfinished?secondary:button} onClick={showNew}>{newLabel}</button>
+    </div>
+    {(unfinished||recoveredSave)&&<p className="text-sm text-muted">{practice.run?.config.title}{unfinished?' · Unfinished':' · Save pending'}</p>}
+    {recoveredSave&&<div className="flex flex-wrap gap-2">
+      <button type="button" className={secondary} onClick={()=>{setParked(true);void practice.save()}}>Retry save</button>
+      <button type="button" className={secondary} onClick={()=>confirmReplace(true)}>Discard unsaved attempt</button>
+      {practice.message&&<p role="status" className="w-full text-sm text-muted">{practice.message}</p>}
+    </div>}
+  </div>
+  const replaceDialog=replaceAttempt&&<section className={panel+' mb-4'} aria-label="Replace current attempt">
+    <h2 className={h2}>{recoveredSave?'Discard the unsaved attempt?':'Discard the unfinished session?'}</h2>
+    <p className="my-2 text-sm text-muted">The current attempt and its recording will be lost.</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={secondary} autoFocus onClick={()=>confirmReplace(false)}>Keep attempt</button>
+      <button type="button" className={button} onClick={()=>{confirmReplace(false);practice.discard();setParked(false);openNewAfterDiscard(true)}}>Discard and start new</button>
+    </div>
+  </section>
+  const applyList=<div className="flow-index">
+    <NextConversationLink/>
+    <h2 tabIndex={-1} ref={applyChoices}>Real situations</h2>
+    <div className="settings-group flow-option-list">{([
+      ['interview=1','case','Interview preparation','Answer questions about your target role'],
+      ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
+      ['sales=1&pack=cold-call','phone','Cold calls','Opening, probing, pitching and closing'],
+      ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
+      ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
+      ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
+    ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
+  </div>
+  const applyHomeActions=<>{homeActions}{replaceDialog}</>
   useEffect(()=>{
     if(!studio&&shortcut>=0)setShortcut(-1)
     if(shortcut>=0)window.scrollTo(0,0)
@@ -834,19 +911,25 @@ export function PracticePage({ track:route }: { track: Track }) {
   }
   const bench=benchmarkState(workspace.sessions)
   const testing=!isFlow&&drill.id==='benchmark-speaking'
+  if(showHome)return <>
+    <LeaveDialog practice={practice}/>
+    {onApply?<div className="flow-index"><FlowTabs apply/>{applyHomeActions}{applyList}</div>:
+      <FlowHome sessions={workspace.sessions} today={false} actions={applyHomeActions}/>}
+  </>
   if(!active&&!testing&&!bench.latest&&(connecting||practice.recovering))return <p role="status">Loading practice…</p>
   const browsing=isFlow?!sales&&!interview&&!studio&&!practice.result:!search.has('drill')&&!search.has('today')
   if(!active&&!testing&&!bench.latest&&!browsing)return <Navigate replace to={benchmarkUrl} state={{fromApply:route==='flow'}}/>
   if(!active&&!practice.result&&!testing&&!isFlow&&!search.has('drill')&&!presentation){
     if(connecting||practice.recovering)return <p role="status">Loading practice…</p>
-    return <FlowHome sessions={workspace.sessions} today={search.has('today')} browse={search.has('library')} section={search.get('section')}/>
+    return <FlowHome sessions={workspace.sessions} today={search.has('today')} browse={search.has('library')} section={search.get('section')} actions={homeActions}/>
   }
   if(testing||(!active&&practice.result?.config.benchmark&&!search.has('drill'))){
     const result=practice.result?.config.benchmark?practice.result:null
     const accepted=result&&bench.all.some(r=>r.id===result.id)
     const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry,repeatResult):practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking benchmark',subtitle:'Speaking benchmark',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt}))
     return <div className="flow-index space-y-4">
-      <LivePanel practice={practice}/>
+      <LeaveDialog practice={practice}/>
+      <LivePanel practice={practice} onReturn={pauseToHome}/>
       {!active&&<>
       <Link className="return-link" to={fromApply?"/studio/flow":"/studio/train"}>‹ Flow</Link>
       {result&&<div ref={practice.scorePanel} tabIndex={-1} className="space-y-4">
@@ -878,7 +961,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && (isFlow||presentation||negotiation) ? 'flow-detail' : ''}>
-    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview||sales?null:<>
+    {!active && <>{isFlow ? applyHome?<><FlowTabs apply/>{homeActions}</>:studio||interview||sales?null:<>
       <Link className="return-link" to="/studio/flow">‹ Back</Link>
       <PageTitle label="Flow" title="Flow"/>
     </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Back</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to={onPhone&&search.has('section')?'/studio/train?library=1&section='+encodeURIComponent(search.get('section')!):'/studio/train'}>‹ Back</Link>}
@@ -903,22 +986,11 @@ export function PracticePage({ track:route }: { track: Track }) {
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&!takeaway&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
-      <LivePanel practice={practice} />
+      <LivePanel practice={practice} onReturn={pauseToHome} />
       {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry,repeatResult)}>Start same prompt</button>}
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.retry} /></div>}
       {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
-      {!active&&applyHome&&shortcut<0&&<div className="flow-index">
-        <NextConversationLink/>
-        <h2>Real situations</h2>
-        <div className="settings-group flow-option-list">{([
-          ['interview=1','case','Interview preparation','Answer questions about your target role'],
-          ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
-          ['sales=1&pack=cold-call','phone','Cold calls','Opening, probing, pitching and closing'],
-          ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
-          ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
-          ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
-        ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
-      </div>}
+      {!active&&applyHome&&shortcut<0&&applyList}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
       {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className="sales-setup">
           <div className="flow-step-header">
