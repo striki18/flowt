@@ -23,4 +23,6 @@
  .studio-main .track-overview{gap:10px}
  .studio-main .track-side{gap:10px}
  .studio-main .flow-index .growth-link{margin-bottom:8px}
+ .studio-main:has(.practice-start-dock){padding-bottom:calc(174px + env(safe-area-inset-bottom))}
+ .studio-main .practice-start-dock{position:fixed;z-index:20;bottom:calc(88px + env(safe-area-inset-bottom));inset-inline:0;background:var(--color-background);padding:8px max(20px,env(safe-area-inset-left));border-top:1px solid var(--color-border)}
 }

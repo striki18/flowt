@@ -103,7 +103,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
         <blockquote aria-label="Your prompt">{drill.prompt}</blockquote>
         <Goals id={drill.id} level={level}/>
         {challenge&&skill.id!=="workwords"&&!isBenchmark&&<details className="mb-3 text-sm"><summary className="cursor-pointer py-1">Level challenge</summary>{challenge}</details>}
-        {startAction}
+        <div className="practice-start-dock">{startAction}</div>
       </section>
     </div>
     {!negotiating&&<details className="exercise-picker md:hidden">

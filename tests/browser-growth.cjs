@@ -79,6 +79,11 @@ assert(!/since baseline/.test(await p.locator('body').innerText()))
 sessions=[row(1,6.1)]
 await page('train','In 6 days')
 await page('train?drill=no-fillers','Start drill')
+await p.evaluate(()=>window.scrollTo(0,0))
+const startButton=await p.getByRole('button',{name:'Start drill',exact:true}).boundingBox()
+const navBounds=await nav.boundingBox()
+assert(startButton&&navBounds&&startButton.y>=0&&startButton.y+startButton.height<=navBounds.y,'Start drill should be visible above mobile navigation')
+
 await page('train','Speaking drills')
 assert.equal(await p.locator('.conversation-link').count(),0)
 await page('flow','What’s coming up?')
