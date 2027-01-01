@@ -53,6 +53,8 @@ export function reminderTime(input:string, now=new Date()):number|undefined {
   date.setHours(hour,minute,0,0)
   if(date.getHours()!==hour)return
   if(date<=now && !today&&!tomorrow&&!relative&&day<0&&!iso&&!named)date.setDate(date.getDate()+1)
+  const beforeDate=/\bbefore (?:(?:the |next )?)(?:\d{4}-\d\d-\d\d|(?:\d{1,2}(?:st|nd|rd|th)? (?:of )?)?(?:january|february|march|april|may|june|july|august|september|october|november|december)|today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.test(text)
+  if(beforeDate)date.setTime(date.getTime()-(time?24:48)*3600000)
   if(date>now)return date.getTime()
 }
 
@@ -89,5 +91,7 @@ export function captureKind(input:string):"note"|"task"|"reminder" {
 }
 
 export function reminderSuggestion(input:string, now=new Date()):string|undefined {
-  if(captureKind(input)==="reminder")return suggestedTime(input,now)
+  if(captureKind(input)!=="reminder")return
+  if(/\bbefore\b/i.test(input)&&reminderTime(input,now)===undefined)return ''
+  return suggestedTime(input,now)
 }

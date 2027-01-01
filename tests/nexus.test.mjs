@@ -188,3 +188,14 @@ test('five-letter project names connect notes in either order, four letters alon
   assert.deepEqual(related(previous,[aliases,hub]).map(r=>r.item.id),[hub.id])
   assert.equal(related(makeMemory('note','Luma draft'),[makeMemory('note','Luma launch')]).length,0)
 })
+
+test('Drop proposes a date for named months and an earlier date for deadlines',async()=>{
+  const src=await fs.readFile(new URL('../src/studio/nexus-reminders.ts',import.meta.url),'utf8')
+  const {reminderSuggestion}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText).toString('base64'))
+  const now=new Date(2027,0,1,12)
+  assert.equal(reminderSuggestion('Remind me to call on Feb 20',now),'2027-02-20T09:00')
+  assert.equal(reminderSuggestion('Send the report before Jan 20',now),'2027-01-18T09:00')
+  assert.equal(reminderSuggestion('Submit this before Jan 20 at 5 pm',now),'2027-01-19T17:00')
+  assert.equal(reminderSuggestion('Submit this before tomorrow',now),'')
+  assert.equal(reminderSuggestion('The last report was sent before Jan 20',now),undefined)
+})

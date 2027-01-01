@@ -122,7 +122,7 @@ export function syncNotes(items?: MemoryItem[]) {
       return;
     }
     const allowed = notesEnabled() && (await (requesting ?? phonePermission()));
-    const wanted = allowed ? plan.filter((a) => !a.at || a.at > Date.now()) : [];
+    const wanted = allowed ? plan : [];
     const old = (await alarms.getPending()).notifications.filter((x) => x.id !== dailyId);
     const used = new Set(old.map((x) => x.id));
     const keep = new Set<number>();
@@ -142,6 +142,8 @@ export function syncNotes(items?: MemoryItem[]) {
         keep.add(same.id);
         continue;
       }
+      // Android may still have a late alarm queued. Preserve it above, but never create a past alert.
+      if (at && at <= Date.now()) continue;
       while (used.has(id)) id++;
       const [hour, minute] = (time || "00:00").split(":").map(Number);
       add.push({

@@ -876,7 +876,7 @@ export function NotesPage() {
     >
       <title>Drop — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 font-display text-4xl">{view==="home"&&<Icon name="drop" size={22}/>} {view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
+        <h1 className="flex items-center gap-2 font-display text-4xl">{view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
         <div className="flex items-center gap-4">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
             <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>
@@ -897,25 +897,15 @@ export function NotesPage() {
         </div>
       </div>
       {view === "home" && !searching && !active && !recording && due.length > 0 && (
-        <section className="max-h-28 overflow-auto rounded-xl bg-accent p-3 text-sm">
-          <h2 className="font-medium">Due tasks</h2>
-          {due.map((item) => (
-            <div key={item.id} className="mt-2 flex items-center justify-between gap-3">
-              <button
-                className="truncate text-left underline"
-                onClick={() => {
-                  focus(item.id);
-                  setView("home");
-                }}
-              >
-                {titleFor(item)}
-              </button>
-              <button className={quiet} disabled={disabled} onClick={() => schedule(item,undefined,true)}>
-                Done
-              </button>
-            </div>
-          ))}
-        </section>
+        <details className="settings-group drop-due">
+          <summary><Icon name="bell" size={18}/>Due tasks <span className="text-muted">{due.length}</span></summary>
+          <div className="max-h-32 overflow-auto">
+          {due.map(item=><div key={item.id} className="drop-due-row">
+            <button className="min-w-0 truncate text-left" onClick={()=>focus(item.id)}>{titleFor(item)}</button>
+            <button className="drop-icon-action" aria-label={'Complete '+titleFor(item)} disabled={disabled} onClick={()=>schedule(item,undefined,true)}>Done</button>
+          </div>)}
+          </div>
+        </details>
       )}
       {!active&&view!=="graph"&&(
               <input
@@ -951,21 +941,21 @@ export function NotesPage() {
       </nav>
       {lateWarning&&<button className="text-sm underline" onClick={()=>void allowExact()}>Allow precise alerts in Android settings</button>}
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
-      <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-3 text-foreground backdrop:bg-black/30">
-        {menu&&<div className="grid gap-1" onClick={()=>sheet.current?.close()}>
-          {menu.task==='open'&&<button className={quiet} onClick={()=>setTask(menu,'done')}>Done</button>}
-          {menu.remindAt&&menu.task!=='done'&&<button className={quiet} onClick={()=>schedule(menu,Date.now()+10*60000,false,true)}><Icon name="clock"/> Snooze 10 min</button>}
-          <button className={quiet} onClick={()=>pin(menu)}><Icon name="pin"/> {menu.pinned?'Unpin':'Pin'}</button>
-          <button className={quiet} onClick={()=>openReminder(menu)}><Icon name="bell"/> {menu.remindAt?'Edit reminder':'Convert to reminder'}</button>
-          <button className={quiet} onClick={()=>focus(menu.id)}>Edit</button>
-          {!menu.bookId&&<button className={quiet} onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
-          <button className={quiet} onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
-          <button className={quiet} onClick={async()=>{
+      <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="drop-action-menu fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-2 text-foreground backdrop:bg-black/30">
+        {menu&&<div className="grid" onClick={()=>sheet.current?.close()}>
+          {menu.task==='open'&&<button className="drop-menu-row" onClick={()=>setTask(menu,'done')}>Done</button>}
+          {menu.remindAt&&menu.task!=='done'&&<button className="drop-menu-row" onClick={()=>schedule(menu,Date.now()+10*60000,false,true)}><Icon name="clock"/> Snooze 10 min</button>}
+          <button className="drop-menu-row" onClick={()=>pin(menu)}><Icon name="pin"/> {menu.pinned?'Unpin':'Pin'}</button>
+          <button className="drop-menu-row" onClick={()=>openReminder(menu)}><Icon name="bell"/> {menu.remindAt?'Edit reminder':'Convert to reminder'}</button>
+          <button className="drop-menu-row" onClick={()=>focus(menu.id)}>Edit</button>
+          {!menu.bookId&&<button className="drop-menu-row" onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
+          <button className="drop-menu-row" onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
+          <button className="drop-menu-row" onClick={async()=>{
             try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
             catch{setError("Unable to copy this message.")}
           }}>Copy</button>
-          <button className={quiet+' text-red-600'} onClick={()=>removeItem(menu)}>Delete</button>
-          <button className={quiet}>Cancel</button>
+          <button className="drop-menu-row text-red-600" onClick={()=>removeItem(menu)}>Delete</button>
+          <button className="drop-menu-row">Cancel</button>
         </div>}
       </dialog>
       {status && (

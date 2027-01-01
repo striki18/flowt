@@ -93,3 +93,9 @@
  .studio-main .drop-more{opacity:.55}
  .studio-main .drop-card:hover .drop-more,.studio-main .drop-card:focus-within .drop-more{opacity:1}
 }
+
+.studio-main .drop-menu-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;text-align:left;border-radius:7px;font-size:.875rem}
+.studio-main .drop-menu-row:hover{background:var(--color-accent)}
+.studio-main .drop-due summary{min-height:44px;font-size:.875rem;gap:8px}
+.studio-main .drop-due-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--color-border);font-size:.875rem}
+.studio-main .drop-due-row .drop-icon-action{padding-inline:4px}

@@ -96,7 +96,7 @@ function Scene({ index }: { index: number }) {
       <div className="tour-intro">
         <Wave />
         <div className="tour-brand">
-          {(["mic", "book", "drop"] as const).map((k, i) => (
+          {(["mic", "book", "note"] as const).map((k, i) => (
             <span key={k}>
               <Icon name={k} size={26} />
               {["Flow", "Read", "Drop"][i]}

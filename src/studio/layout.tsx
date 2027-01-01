@@ -18,7 +18,7 @@ const paths = {
   case:'M3 7h18v14H3zM8 7V4h8v3M3 12l9 2 9-2M12 13v3',
   backup:'M5 17H4a4 4 0 0 1 1-8 7 7 0 0 1 14 0 4 4 0 0 1 0 8h-1M12 21V10m-4 4 4-4 4 4',
   chat:'M21 11a9 8 0 0 1-12 7.5L3 21l1.6-5.5A9 8 0 1 1 21 11Z M8 11h.1m4 0h.1m4 0h.1',
-  drop:'M4 4h16v16H4z M12 7v8m-3-3 3 3 3-3',
+  drop:'M12 3S6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11Z',
   pin:'M8 4h8m-7 0v6l-3 4v2h12v-2l-3-4V4m-3 12v5',
   clock:'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0Zm-10-6v6l4 2',
   more:'M5 12h.1m6.9 0h.1m6.9 0h.1',
@@ -136,7 +136,7 @@ export function StudioLayout() {
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-5 md:py-3">
           <Link to="/home" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
-            {navigation.map(([id, label, icon]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}><Icon name={icon}/>{label}</NavLink>)}
+            {navigation.map(([id, label, icon]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{id!=='notes'&&<Icon name={icon}/>} {label}</NavLink>)}
           </nav>
         </div>
       </header>

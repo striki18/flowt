@@ -69,6 +69,11 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
     pending.slice(1).map((a) => a.title),
     ["Due in 10 minutes", "Due now"],
   );
+  const late={...timed,remindAt:Date.now()-1000}
+  const old=plan.taskPlan([late],"09:00")[2]
+  pending.push({id:99,title:old.title,body:old.body,extra:{key:old.key,scope:""}})
+  await syncNotes([late])
+  assert.deepEqual(pending.map(item=>item.id),[1,99])
   await syncNotes([{ ...timed, task: "done" }]);
   assert.deepEqual(pending, [{ id: 1 }]);
 });
