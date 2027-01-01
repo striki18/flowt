@@ -761,8 +761,6 @@ export function PracticePage({ track:route }: { track: Track }) {
   const active = practice.run !== null
   const [parked,setParked]=useState(false)
   const [replaceAttempt,confirmReplace]=useState(false)
-  const [newAfterDiscard,openNewAfterDiscard]=useState(false)
-  const applyChoices=useRef<HTMLHeadingElement>(null)
   const resumed=useRef(false)
   useEffect(()=>{
     if(!active)setParked(false)
@@ -776,21 +774,6 @@ export function PracticePage({ track:route }: { track: Track }) {
   const recoveredSave=status==='save_failed'&&(parked||!search.size)
   const showHome=parked||recoveredSave
   const onApply=route==='flow'
-  useEffect(()=>{
-    if(!active&&newAfterDiscard){
-      openNewAfterDiscard(false)
-      setSearch(onApply?{}:{library:'1'},{replace:true})
-      if(onApply)requestAnimationFrame(()=>applyChoices.current?.focus())
-    }
-  },[active,newAfterDiscard,onApply,setSearch])
-  const newLabel=onApply?'New scenario':'New drill'
-  function showNew(){
-    if(active){confirmReplace(true);return}
-    if(onApply){
-      applyChoices.current?.focus()
-      applyChoices.current?.scrollIntoView({block:'nearest'})
-    }else setSearch({library:'1'})
-  }
   function continueAttempt(){
     resumed.current=true
     setParked(false)
@@ -802,12 +785,9 @@ export function PracticePage({ track:route }: { track: Track }) {
     setParked(true)
     window.scrollTo(0,0)
   }
-  const homeActions=<div className="mb-4 space-y-2" aria-label={onApply?'Apply session actions':'Practice session actions'}>
-    <div className="flex flex-wrap gap-2">
-      {unfinished&&<button type="button" className={button} onClick={continueAttempt}>Continue</button>}
-      <button type="button" className={unfinished?secondary:button} onClick={showNew}>{newLabel}</button>
-    </div>
-    {(unfinished||recoveredSave)&&<p className="text-sm text-muted">{practice.run?.config.title}{unfinished?' · Unfinished':' · Save pending'}</p>}
+  const homeActions=(unfinished||recoveredSave)&&<div className="mb-4 space-y-2" aria-label={onApply?'Apply session actions':'Practice session actions'}>
+    {unfinished&&<button type="button" className={button} onClick={continueAttempt}>Continue</button>}
+    <p className="text-sm text-muted">{practice.run?.config.title}{unfinished?' · Unfinished':' · Save pending'}</p>
     {recoveredSave&&<div className="flex flex-wrap gap-2">
       <button type="button" className={secondary} onClick={()=>{setParked(true);void practice.save()}}>Retry save</button>
       <button type="button" className={secondary} onClick={()=>confirmReplace(true)}>Discard unsaved attempt</button>
@@ -815,16 +795,16 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div>}
   </div>
   const replaceDialog=replaceAttempt&&<section className={panel+' mb-4'} aria-label="Replace current attempt">
-    <h2 className={h2}>{recoveredSave?'Discard the unsaved attempt?':'Discard the unfinished session?'}</h2>
+    <h2 className={h2}>Discard the unsaved attempt?</h2>
     <p className="my-2 text-sm text-muted">The current attempt and its recording will be lost.</p>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={secondary} autoFocus onClick={()=>confirmReplace(false)}>Keep attempt</button>
-      <button type="button" className={button} onClick={()=>{confirmReplace(false);practice.discard();setParked(false);openNewAfterDiscard(true)}}>Discard and start new</button>
+      <button type="button" className={button} onClick={()=>{confirmReplace(false);practice.discard();setParked(false)}}>Discard unsaved attempt</button>
     </div>
   </section>
   const applyList=<div className="flow-index">
     <NextConversationLink/>
-    <h2 tabIndex={-1} ref={applyChoices}>Real situations</h2>
+    <h2>Real situations</h2>
     <div className="settings-group flow-option-list">{([
       ['interview=1','case','Interview preparation','Answer questions about your target role'],
       ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
