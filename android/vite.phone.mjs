@@ -21,8 +21,8 @@ export default defineConfig(async env=>{
    }
    if(file==='comparison.ts'){
     swap('return validScoredAttempt(r)&&r.score.rubricVersion','return trusted(r)&&validScoredAttempt(r)&&r.score.rubricVersion')
-    swap("r.config.itemId!=='no-fillers'","(r.config.itemId!=='no-fillers'||phoneFillerCount(r)!==undefined)")
-    swap("fillerClaim.test([goal.label,goal.note].join(' '))","(fillerClaim.test([goal.label,goal.note].join(' '))&&phoneFillerCount(attempt)===undefined)")
+    swap("r.config.itemId!=='no-fillers'","(r.config.itemId!=='no-fillers'||verifiedPhoneFillerCount(r)!==undefined)")
+    swap("fillerClaim.test([goal.label,goal.note].join(' '))","(fillerClaim.test([goal.label,goal.note].join(' '))&&verifiedPhoneFillerCount(attempt)===undefined)")
    }
    if(file==='voice-settings.tsx'){
     swap('const [ready, list]', 'const [checked,check]=useState(false);const [ready, list]')
@@ -86,7 +86,7 @@ export default defineConfig(async env=>{
     swap('    {score.analytics&&<div', '    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>\n    {score.analytics&&(trusted(result)||score.analytics.source===\'recording-estimate\')&&<div')
    }
    changed.add(file)
-   return "import {AttemptReview,playMoment} from '../../android/attempt-review.jsx'\nimport {phoneFillerCount,phoneFillerCues,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
+   return "import {AttemptReview,playMoment} from '../../android/attempt-review.jsx'\nimport {phoneFillerCount,verifiedPhoneFillerCount,phoneFillerCues,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
   },
   buildEnd(error){if(!error&&changed.size!==8)throw Error('Missing Android evidence integration')}
  })

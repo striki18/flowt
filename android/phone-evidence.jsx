@@ -163,6 +163,10 @@ export function phoneFillerCount(row){
   return checking(row)?undefined:attemptMetrics(row,read(row)).fills
 }
 
+export function verifiedPhoneFillerCount(row){
+  return trusted(row)?phoneFillerCount(row):undefined
+}
+
 export function phoneFillerCues(row){
   const local=(read(row)?.acoustic||[]).map(({at,label})=>({second:at/1000,word:label}))
   const reviewed=(row.score.coverage?.events||[]).filter(event=>

@@ -20,13 +20,30 @@ test('a mismatch only blanks the metric it affects',()=>{
 
 test('replay points to learner evidence and chooses one correction',()=>{
   assert.equal(reviewMoment(row,mic).label,'Filler')
-  const partial={...mic,words:null}
+  const partial={...mic,words:null,acoustic:[{...mic.acoustic[0],label:'uh'}]}
   assert.equal(reviewMoment(row,partial).label,'Possible filler')
   assert.equal(reviewMoment(row,partial).correction,undefined)
   assert.equal(reviewMoment(row,{...partial,acoustic:[]}).label,'Pause · 2.2 s')
   assert.equal(reviewMoment(row,{...partial,acoustic:[]}).correction,undefined)
   assert.equal(reviewMoment(row,{...partial,acoustic:[],gaps:[{at:10,length:1790}]}).at,1000)
   assert.equal(reviewMoment({...row,recording:false},mic),null)
+})
+
+test('matching positive audio counts survive a Vosk miss, while zero requires usable agreement',()=>{
+  for(const words of [null,{...mic.words,consistent:false,review:[3000]}]){
+    assert.equal(attemptMetrics(row,{...mic,words}).fills,1)
+  }
+  const zero={...row,score:{...row.score,coverage:{events:[],uncertain:false}}}
+  assert.equal(attemptMetrics(zero,{...mic,acoustic:[]}).fills,0)
+  for(const measurement of [
+    {...mic,acoustic:null},
+    {...mic,acoustic:[],words:null},
+    {...mic,acoustic:[],words:{...mic.words,consistent:false,review:[2000]}},
+    {...mic,acoustic:[],words:{...mic.words,review:[2000]}},
+  ]) assert.equal(attemptMetrics(zero,measurement).fills,undefined)
+  assert.equal(attemptMetrics({...zero,score:{...zero.score,coverage:{events:[],uncertain:true}}},{...mic,acoustic:[]}).fills,undefined)
+  assert.equal(attemptMetrics(row,{...mic,acoustic:[{...mic.acoustic[0],label:'uh'}]}).fills,undefined)
+  assert.equal(attemptMetrics({...row,score:{...row.score,analytics:{fillers:51}}},mic).fills,undefined)
 })
 
 test('compare exact retries and reject changed prompts, conditions and private interview briefs',()=>{

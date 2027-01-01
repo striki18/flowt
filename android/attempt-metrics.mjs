@@ -1,15 +1,29 @@
 import {corroborates} from './acoustic.mjs'
 
+function fillerType(word){
+  const text=typeof word==='string'?word.trim().toLowerCase():''
+  return /^u+h*m+$/.test(text)?'um':/^u+h+$/.test(text)?'uh':undefined
+}
+
+function confirmedPhoneFillers(row,m){
+  const coverage=row.score.coverage
+  if(!m?.ok||m.reconstructed||!row.score.audioAnalyzed||!coverage||coverage.uncertain||coverage.reviewTimes?.length||
+    !Array.isArray(m.acoustic)||!Array.isArray(coverage.events))return
+  const events=coverage.events
+  const serverCount=row.score.analytics?.fillers
+  if((Number.isInteger(serverCount)&&serverCount!==events.length)||
+    !events.every(event=>fillerType(event?.word))||!corroborates(m.acoustic,events))return
+  if(events.length===0)return m.words?.aligned&&m.words.consistent&&!m.words.review?.length?0:undefined
+  const byTime=[...events].sort((a,b)=>a.second-b.second)
+  if(m.acoustic.every((event,i)=>event.label===fillerType(byTime[i].word)))return events.length
+}
+
 export function attemptMetrics(row,m){
   if(!m?.ok||m.reconstructed)return {}
   const words=m.words
   const pace=words?.aligned&&words.matched>=.8*Math.max(words.total,words.heard)&&
     Math.abs(words.total-words.heard)<=Math.max(1,words.total*.1)?m.pace:undefined
-  const coverage=row.score.coverage
-  const fills=row.score.audioAnalyzed&&coverage&&!coverage.uncertain&&!coverage.reviewTimes?.length&&words?.consistent&&Array.isArray(m.acoustic)&&
-    Array.isArray(coverage.events)&&coverage.events.every(event=>/^(u+h*m+|u+h+)$/i.test(event.word?.trim()))&&
-    corroborates(m.acoustic,coverage.events)?m.acoustic.length:undefined
-  return {pace,fills,pauses:m.longPauseCount}
+  return {pace,fills:confirmedPhoneFillers(row,m),pauses:m.longPauseCount}
 }
 
 export function sameRetryPrompt(a,b,sameBrief=false){

@@ -61,6 +61,10 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
         {previous&&<td>{key==='fills'&&before[key]===0?'None confirmed':before[key]??'—'}</td>}<td>{key==='fills'&&now[key]===0?'None confirmed':now[key]??'—'}</td>
       </tr>)}</tbody>
     </table>
+    {now.fills>0&&measured?.words&&!measured.words.consistent&&
+      <p className="mt-1 text-xs text-muted">Both audio checks agree. The on-device transcript disagrees, so this count is excluded from adaptive practice.</p>}
+    {now.fills>0&&!measured?.words&&
+      <p className="mt-1 text-xs text-muted">Both audio checks agree. The on-device transcript check is unavailable, so this count is excluded from adaptive practice.</p>}
     <p className="mt-1 text-xs text-muted">A dash means the recording did not verify that measurement.</p>
     </details>
   </section>
