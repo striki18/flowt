@@ -1,6 +1,7 @@
 import {repeatPracticePath} from './retention'
 import {ConversationEntry,NextConversationLink} from './conversation-entry'
 import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
+import {sessionReview} from './session-review'
 import {keepAudioRunning} from "./background-audio"
 import {onPhone} from "./phone-reminders"
 import {FlowTabs} from './flow-tabs'
@@ -120,6 +121,7 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
 }
 
 export function Scorecard({ result, previous, repeat }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void }) {
+  const reviewSessions=useStudio().workspace.sessions
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill, weakest } = recommend(result)
   const [ignored,ignore]=useState(()=>excluded(result.id))
@@ -135,6 +137,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
   const opening=result.transcript.find(turn=>turn.speaker==='user'&&plausibleTime(turn))
   const hear=(at:number,end:number,stay=false)=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:at,end,stay}}))
   const verifiedFillers=confirmedFillerCount(result.score)
+  const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
   const fillerCues=score.coverage?.events||[]
   const feedback=coachingCopy(score.feedback,verifiedFillers)
   const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
@@ -158,9 +161,28 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         className={secondary} aria-pressed={selfChoice?.id===result.id&&selfChoice.choice===choice} onClick={()=>setSelfChoice({id:result.id,choice})}>{choice}</button>)}</div>
     </section>}
     <div hidden={!coachVisible}>
-    {score.goals?.length&&previous?.score.goals?.length&&sameCoverage?<p className="mt-3 text-sm">{score.goals.filter(g=>goalVerdict(g,verifiedFillers)==='Met'&&previous.score.goals?.some(old=>old.label===g.label&&goalVerdict(old,confirmedFillerCount(previous.score))==='Not yet')).map(g=>'Met this time · '+g.label).join(' · ')}</p>:null}
-    {score.goals?.length?<section className="mt-4 mb-3"><h3 className="font-semibold mb-2">Your goals</h3>{score.goals.map(g=><details key={g.label} className="border-b border-border text-sm"><summary className="flex justify-between items-center gap-2 cursor-pointer py-3"><span>{g.label}</span><strong className="shrink-0 text-xs">{goalVerdict(g,verifiedFillers)}</strong></summary>{g.quote&&goalVerdict(g,verifiedFillers)!=='Unverified'?<blockquote className="text-muted">“{g.quote}”</blockquote>:null}<p className="py-2">{goalVerdict(g,verifiedFillers)==='Unverified'?'More evidence is needed.':g.note}</p></details>)}{score.goals.some(g=>g.status==='developing')&&<Link className="mt-2 inline-flex min-h-11 items-center font-medium text-primary" to="/studio/track?section=retention">Review goals ›</Link>}</section>:<p className="mt-3 text-sm text-muted">Goals · Unverified</p>}
+    <section className="my-4" aria-label="Attempt score">
+      {review.total>0?<div className="flex flex-wrap gap-x-8 gap-y-2 border-b border-border pb-3">
+        {review.firstMet!=null&&review.first&&<Link className="block" to={'/studio/track?section=history&session='+encodeURIComponent(review.first.id)}>
+          <span className="block text-xs text-muted">Baseline</span><strong>{review.firstMet}/{review.total} goals met</strong>
+        </Link>}
+        <div><span className="block text-xs text-muted">{review.first?'This attempt':'Baseline for this exercise'}</span>
+          <strong>{review.currentMet}/{review.total} goals met</strong></div>
+      </div>:<p className="mb-2 text-sm text-muted">Score unverified</p>}
+      {review.rows.map(({goal,verdict,before})=><details key={goal.label} className="border-b border-border text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
+          <span>{displayCopy(goal.label)}</span>
+          <strong className="shrink-0 text-xs">{before&&before!==verdict&&before!=='Unverified'&&verdict!=='Unverified'?before+' → ':''}{verdict}</strong>
+        </summary>
+        {verdict==='Unverified'?<p className="pb-2 text-muted">More evidence is needed.</p>:<>
+          {goal.quote&&<blockquote className="text-muted">“{displayCopy(goal.quote)}”</blockquote>}
+          {goal.note&&<p className="pb-2">{displayCopy(goal.note)}</p>}
+        </>}
+      </details>)}
+    </section>
     {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
+    <details className="mt-3 rounded-xl border border-border px-4">
+    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Assessment details</summary>
     <SectionReview result={result} repeat={repeat}/>
     {!ignored&&learnable(result)&&(weakest||score.goals?.some(g=>g.status==='developing'))&&<Replay key={result.id} result={result}/>}
 
@@ -196,6 +218,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
     {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='recording-estimate'?'Estimates from the saved recording and learner captions.':score.analytics.source==='mic-estimate'?'Live microphone estimates; timing can differ from the saved recording.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Confirmed fillers</dt><dd className="font-semibold">{fillerSummary(verifiedFillers)}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{(score.analytics.repeatedWords||[]).reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.elapsedPace!=null&&<div><dt>Pace with pauses</dt><dd className="font-semibold">{score.analytics.elapsedPace} words/min</dd></div>}{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥{score.analytics.source==='recording-estimate'?'0.36':'0.35'}s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking time</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
     {result.recording&&!!replayTimes.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Review possible hesitations</summary><p>These sounds may be ordinary speech. They weren’t counted.</p><div className="flex flex-wrap gap-2">{replayTimes.map(t=><button key={t} className={secondary} onClick={()=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:Math.max(0,t-.8),end:t+1}}))}>{time(Math.floor(t))}.{Math.floor(t*10)%10}</button>)}</div></details>}
     {verifiedFillers!==undefined&&!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
+    </details>
     {result.recording && !selfReview && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={ordered} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
       {score.quote && !ordered.some(s=>s.evidence?.includes(score.quote!)) && <p><strong>From your transcript:</strong> “{score.quote}”</p>}

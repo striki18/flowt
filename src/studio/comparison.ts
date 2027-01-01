@@ -37,8 +37,8 @@ export function targetOf(c:Result['config']){
 // A skill result can be compared only when the task and evidence conditions
 // match. Different difficulty, scenarios, rubric versions or audio coverage
 // must not be interpreted as improvement or regression.
-export function samePracticeConditions(a: Result, b: Result) {
-  return a.config.itemId!=='interview' && validScoredAttempt(a) && validScoredAttempt(b) &&
+export function sameReviewConditions(a: Result, b: Result) {
+  return a.config.itemId!=='interview' &&
     targetOf(a.config)===targetOf(b.config)&&a.config.track === b.config.track && a.config.itemId === b.config.itemId &&
     (!['presentation','custom-conversation','remix','solo'].includes(a.config.itemId)||a.config.context===b.config.context) &&
     (!/Book takeaway ·|Practice source \(reference only\):/.test(a.config.context+b.config.context)||a.config.context===b.config.context) &&
@@ -49,6 +49,10 @@ export function samePracticeConditions(a: Result, b: Result) {
     a.score.rubricVersion === b.score.rubricVersion &&
     a.score.model === b.score.model &&
     !!a.score.audioAnalyzed === !!b.score.audioAnalyzed
+}
+
+export function samePracticeConditions(a: Result, b: Result) {
+  return validScoredAttempt(a) && validScoredAttempt(b) && sameReviewConditions(a,b)
 }
 
 export function comparableScores(a: Result, b: Result) {

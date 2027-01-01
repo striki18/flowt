@@ -73,12 +73,12 @@ export default defineConfig(async env=>{
     swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat, retryFrom }')
     swap('previous?: Result; repeat?', 'previous?: Result; retryFrom?:Result|null; repeat?')
     swap('  const sameCoverage = previous && comparableScores(previous,result)',`  useChecks()
-  const allRows=useStudio().workspace.sessions
+  const allRows=reviewSessions
   const previous=previousComparable(allRows.filter(learnable),result)??(providedPrevious&&learnable(providedPrevious)?providedPrevious:undefined)
   const sameCoverage=previous&&learnable(result)&&comparableScores(previous,result)`)
     swap('  const verifiedFillers=confirmedFillerCount(result.score)', '  const verifiedFillers=phoneFillerCount(result)')
+    swap('sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))','sessionReview(result,reviewSessions,phoneFillerCount)')
     swap('  const fillerCues=score.coverage?.events||[]','  const fillerCues=phoneFillerCues(result)')
-    swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
     swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
     code=code.replaceAll('Confirmed fillers','Confirmed um / uh')
     swap('    {score.breakdown&&<p', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom}/>\n    {score.breakdown&&<p')

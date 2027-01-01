@@ -1,4 +1,5 @@
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
+import {hasLearnerSpeech} from './session-review'
 import {Info} from "./info"
 import {onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks,reminderSettings} from './phone-reminders'
 import {VoiceSettings} from "./voice-settings"
@@ -100,10 +101,10 @@ export function TrackPage() {
   const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Practice → Apply check"]],[["reading","Reading aloud"],["archive","Freestyle recordings and data downloads"]]]
   const today = new Date()
   const sessions = workspace.sessions
-  const spoken = sessions.filter(row=>row.duration>0 && row.transcript.some(turn=>turn.speaker==='user' && turn.text.trim()))
-  const history = sessions.filter(item => (!query.has("day")||dateKey(new Date(item.finishedAt))===query.get("day"))&& (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
-  const availableSkills=[...new Set(sessions.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
-  const exercises=[...new Map(sessions.map(s=>[s.config.itemId,s.config.title])).entries()]
+  const spoken = sessions.filter(row=>row.duration>0&&hasLearnerSpeech(row))
+  const history = spoken.filter(item => (!query.has("day")||dateKey(new Date(item.finishedAt))===query.get("day"))&& (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
+  const availableSkills=[...new Set(spoken.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
+  const exercises=[...new Map(spoken.map(s=>[s.config.itemId,s.config.title])).entries()]
   const benchmarks=sessions.filter(s=>s.config.benchmark&&validScoredAttempt(s)&&['flowt-v2','flowt-v3','flowt-v4'].includes(s.score.rubricVersion||''))
   const flowSessions=sessions.filter(s=>s.config.track==='flow'&&s.config.scenarioVersion===scenarioVersion&&validScoredAttempt(s)&&['flowt-v2','flowt-v3','flowt-v4'].includes(s.score.rubricVersion||''))
   const latestBenchmark=benchmarks[0]
@@ -124,8 +125,8 @@ export function TrackPage() {
     <div className="space-y-5">
       {section==='history'&&<>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">{query.has("day")?<Link to="/studio/track?section=history">{query.get("day")} · Show all</Link>:"Every call and drill, newest first."}</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Apply</option><option value="train">Practice</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
-        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{sessions.length ? 'No sessions yet for this track.' : 'Nothing tracked yet. Finish a call in Apply or a Practice drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">{query.has("day")?<Link to="/studio/track?section=history">{query.get("day")} · Show all</Link>:"Attempts with captured speech, newest first."}</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Apply</option><option value="train">Practice</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
+        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{spoken.length ? 'No matching sessions.' : 'Nothing tracked yet. Finish a call in Apply or a Practice drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" onClick={()=>go({section:"history",session:item.id})}>
               <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>

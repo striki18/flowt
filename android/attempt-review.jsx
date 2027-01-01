@@ -53,7 +53,8 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
     {repeat?<button className={action+' bg-primary text-white'} onClick={()=>repeat(row.config)}>Retry this exercise</button>:
       <Link className={action} to={repeatPracticePath(row.config)}
         state={{repeatId:row.id,reviewRetry:true,customConfig:row.config.itemId==='custom-conversation'?row.config:undefined}}>Retry this exercise</Link>}
-    <table className="mt-3 w-full text-left">
+    <details className="mt-2"><summary className="cursor-pointer py-2">Speech measurements</summary>
+    <table className="w-full text-left">
       <thead><tr><th scope="col" className="sr-only">Measurement</th>{previous&&<th scope="col">Previous</th>}<th scope="col">This try</th></tr></thead>
       <tbody>{metrics.map(([label,key])=><tr key={key}>
         <th scope="row" className="py-1 font-normal">{label}</th>
@@ -61,5 +62,6 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
       </tr>)}</tbody>
     </table>
     <p className="mt-1 text-xs text-muted">A dash means the recording did not verify that measurement.</p>
+    </details>
   </section>
 }

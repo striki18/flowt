@@ -110,6 +110,16 @@ await page('track','1 of 2 → 2 of 2 goals met')
 await p.getByText('Opened with a specific problem.').waitFor()
 assert.equal(await p.getByText('Agree on a next step').count(),0)
 assert.equal(await p.getByText('Avoid fillers').count(),0)
+await page('track?section=history&session=sample-3','This attempt')
+const comparison=p.getByRole('region',{name:'Attempt score'})
+await comparison.getByText('1/2 goals met',{exact:true}).waitFor()
+await comparison.getByText('2/2 goals met',{exact:true}).waitFor()
+assert.equal(await comparison.locator('details').count(),4)
+await comparison.getByText('Not yet → Met',{exact:true}).waitFor()
+sessions.push({...comparisonRows[1],id:'later-repeat',finishedAt:Date.now()-2*86400000})
+await page('track?section=history&session=later-repeat','This attempt')
+await comparison.getByText('1/2 goals met',{exact:true}).waitFor()
+await comparison.getByText('2/2 goals met',{exact:true}).waitFor()
 const partial=row(1,7)
 partial.id='partial-filler'
 partial.config={...partial.config,benchmark:false,itemId:'no-fillers',title:'No-filler challenge'}
@@ -118,8 +128,12 @@ partial.transcript=[{speaker:'coach',text:'Please go ahead.',startMs:0,endMs:200
 partial.score={...partial.score,status:'insufficient_evidence',goals:[{...goal('Plan with a short pause','achieved','Used a quiet pause.'),turn:1}],
  coverage:{eligible:false,needsRecording:[],events:[{word:'um',second:1},{word:'uh',second:5}]},
  analytics:{...partial.score.analytics,source:'recording-estimate',elapsedPace:150}}
-sessions=[partial]
+sessions=[partial,{...partial,id:'empty',transcript:[],config:{...partial.config,title:'Empty test attempt'}}]
+await page('track?section=history','Session history')
+await p.getByRole('button',{name:/^No-filler challenge/}).waitFor()
+assert.equal(await p.getByText('Empty test attempt',{exact:true}).count(),0)
 await page('track?section=history&session=partial-filler','Partial feedback')
+await p.getByText('Assessment details',{exact:true}).click()
 await p.getByText('150 words/min',{exact:true}).waitFor()
 const fullTranscript=p.locator('details').filter({has:p.getByText('Full transcript',{exact:true})})
 await fullTranscript.locator('summary').click()
