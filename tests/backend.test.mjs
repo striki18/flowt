@@ -8,9 +8,9 @@ const geminiKey='test-only-gemini-key-01234567890123456789'
 const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour).ts'.*$/gm,'')
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/coaching-rounds.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour|coaching-rounds).ts'.*$/gm,'')
 const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,locateQuote,agreesWithRecording,analytics}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {locateQuote,agreesWithRecording,analytics,handle,reconcile,liveSetup,rubric,performanceEvidence,variation}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const {locateQuote,agreesWithRecording,analytics,handle,reconcile,liveSetup,rubric,performanceEvidence,variation,scenarioSeconds,exhaustedRetries}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -18,9 +18,10 @@ const goodSkill={name:'Structure',value:8,evidence:['I walk each morning'],issue
 const goodResponse=(skills=[goodSkill])=>({feedback:'State the benefit more specifically.',exercise:'Try a clear closing line.',quote:'I walk each morning',repeated:[],alternatives:['I go for a brisk walk'],skills})
 let researchFixture
 let audioRow
+let retryFixture
 let transientFailures=0
 let requests=[], finalization, inserted, modelResponse, quota=false, sessionStatus='in_progress', storedConfig=config
-const row=()=>({id,workspace_id:w,config:storedConfig,finished_at:new Date().toISOString(),duration_ms:finalization?.p_duration_ms??0,status:sessionStatus,flowt_session_turns:finalization?.p_turns.map((x,ordinal)=>({speaker:x.speaker,text:x.text,start_ms:x.startMs,end_ms:x.endMs,ordinal}))||[],flowt_assessments:finalization?{...finalization.p_score,rubric_version:'flowt-v2',details:finalization.p_score,flowt_assessment_scores:finalization.p_score.skills.map(x=>({skill_label:x.name,score:x.value,evidence:x.evidence}))}:null,flowt_recordings:[]})
+const row=()=>({id,workspace_id:w,config:storedConfig,started_at:new Date(Date.now()-10000).toISOString(),finished_at:new Date().toISOString(),duration_ms:finalization?.p_duration_ms??0,status:sessionStatus,flowt_session_turns:finalization?.p_turns.map((x,ordinal)=>({speaker:x.speaker,text:x.text,start_ms:x.startMs,end_ms:x.endMs,ordinal}))||[],flowt_assessments:finalization?{...finalization.p_score,rubric_version:'flowt-v2',details:finalization.p_score,flowt_assessment_scores:finalization.p_score.skills.map(x=>({skill_label:x.name,score:x.value,evidence:x.evidence}))}:null,flowt_recordings:[]})
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(input),method=init.method||'GET',body=typeof init.body==='string'?JSON.parse(init.body):undefined
@@ -54,6 +55,7 @@ globalThis.fetch=async(input,init={})=>{
   if(path.endsWith('/flowt_sessions')){
     if(method==='POST'){inserted=body;storedConfig=body.config;return reply([{id}])}
     if(url.searchParams.has('started_at'))return reply([])
+    if(retryFixture&&url.searchParams.get('id')==='eq.'+retryFixture.id)return reply([retryFixture])
     if(url.searchParams.get('status')==='eq.completed')return reply(sessionStatus==='completed'?[row()]:[])
     return reply([row()])
   }
@@ -61,7 +63,7 @@ globalThis.fetch=async(input,init={})=>{
   throw Error('unexpected mock route '+path)
 }
 const invoke=(data,key=geminiKey)=>handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'Content-Type':'application/json',...(key?{'x-flowt-gemini-key':key}:{})},body:JSON.stringify(data)}))
-const reset=()=>{requests=[];finalization=undefined;inserted=undefined;quota=false;sessionStatus='in_progress';storedConfig=config;modelResponse=goodResponse()}
+const reset=()=>{retryFixture=undefined;requests=[];finalization=undefined;inserted=undefined;quota=false;sessionStatus='in_progress';storedConfig=config;modelResponse=goodResponse()}
 const geminiCalls=()=>requests.filter(r=>r.url.hostname==='generativelanguage.googleapis.com')
 const finish=(turns=[validTurn],duration=15,extra={})=>invoke({action:'finish',id,duration,turns,...extra})
 test('personal no-login workspace loads without exposing server or Gemini secrets',async()=>{
@@ -189,11 +191,9 @@ test('sales drills preserve the selected scenario without violating the call-onl
     assert.equal(inserted.config.scenarioId,'busy-morning')
     assert.equal(inserted.config.scenarioVersion,'flowt-scenario-v2')
     assert.equal(inserted.config.salesTier,5)
-    if(mode!=='call'){
-      const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
-      assert.match(prompt,/After the completed exchange, say “Coach feedback”/)
-      assert.match(prompt,/suggest one short line/)
-    }
+    const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+    assert.match(prompt,/Timed simulation override/)
+    assert.match(prompt,/No coaching, evaluation, feedback/)
   }
 })
 
@@ -647,4 +647,78 @@ test('temporary scoring outages retry without asking the learner to record again
   const res=await finish()
   assert.equal((await res.json()).result.score.status,'scored')
   assert.ok(geminiCalls().length>=2)
+})
+test('roleplay timers differ by format while practice ends after the fourth unsuccessful retry',()=>{
+  const call={...config,itemId:'buyer',track:'flow',other:'Buyer',mode:'call',scenarioId:'one'}
+  assert.equal(scenarioSeconds(config),undefined)
+  assert.equal(scenarioSeconds({...call,callKind:'cold'}),180)
+  assert.equal(scenarioSeconds({...call,callKind:'sales'}),300)
+  assert.equal(scenarioSeconds({...call,mode:'ai-screener',salesTier:5}),135)
+  assert.equal(scenarioSeconds({...call,itemId:'interview',context:'Mock job interview · Final round'}),600)
+  assert.match(liveSetup(call,'us').systemInstruction.parts[0].text,/No coaching, evaluation, feedback/)
+  assert.match(liveSetup(config,'us').systemInstruction.parts[0].text,/maximum of four retries/)
+  const answer={speaker:'user',text:'I recommend calling them tomorrow.'}
+  const ask={speaker:'coach',text:'Lead with why. Try again.'}
+  const four=[answer,ask,answer,ask,answer,ask,answer,ask,answer]
+  assert.equal(exhaustedRetries(four),false)
+  assert.equal(exhaustedRetries([...four,{speaker:'coach',text:'Give the reason earlier. Retry limit reached.'}]),true)
+  assert.equal(exhaustedRetries([...four,{speaker:'coach',text:'Next prompt. Describe a useful habit.'}]),false)
+  assert.equal(exhaustedRetries([answer,answer,answer,answer,answer,ask]),false)
+})
+test('scored review checks the spoken correction against the actual retry',async()=>{
+  const cue='State your main point in the first sentence.'
+  const after='A morning walk helps me think more clearly.'
+  for(const coachQuote of [cue,'Invented instruction']){
+    reset()
+    const response={verdict:'applied',note:'The benefit comes first.',quote:after,turn:2,coachQuote}
+    modelResponse={...goodResponse(),coaching:{suggestion:'Give one concrete example.',example:'On Tuesday I planned the meeting on my walk.',quote:after,response}}
+    const saved=await finish([validTurn,{speaker:'coach',text:cue+' Try again.'},{speaker:'user',text:after}],27)
+    assert.equal(saved.status,200)
+    const row=(await saved.json()).result.score
+    assert.equal(row.coaching?.quote,after)
+    assert.equal(row.coaching?.response?.suggestion,coachQuote===cue?cue:undefined)
+  }
+})
+test('each captured take keeps its place when one retry cannot be verified',async()=>{
+  reset()
+  const first='I think a walk is a good habit.'
+  const firstCue='Explain a specific benefit in the opening.'
+  const second='A walk helps me plan my work.'
+  const secondCue='Give a specific example.'
+  const final='On Tuesday I planned the team handoff during my walk.'
+  const turns=[
+    {speaker:'user',text:first},{speaker:'coach',text:firstCue+' Try again.'},
+    {speaker:'user',text:second},{speaker:'coach',text:secondCue+' Try again.'},
+    {speaker:'user',text:final}
+  ]
+  modelResponse={...goodResponse([]),coachingTakes:[
+    {index:0,turn:0,quote:first,note:'The benefit is vague.',advice:'',verdict:'observed'},
+    {index:1,turn:4,quote:final,note:'Unsupported revision.',advice:firstCue,verdict:'applied'},
+    {index:2,turn:4,quote:final,note:'Gave a specific real example.',advice:secondCue,verdict:'applied'}
+  ]}
+  const saved=await finish(turns,45)
+  assert.equal(saved.status,200)
+  const history=(await saved.json()).result.score.coachingTakes
+  assert.equal(history.length,3)
+  assert.equal(history[0].note,'The benefit is vague.')
+  assert.equal(history[1].first,2)
+  assert.equal(history[1].verdict,undefined)
+  assert.equal(history[2].advice,secondCue)
+  assert.equal(history[2].verdict,'applied')
+})
+test('a later timed attempt checks the actual saved suggestion and keeps its previous attempt link',async()=>{
+  reset()
+  storedConfig={...config,track:'flow',itemId:'founder',mode:'opener',scenarioId:'busy-morning',callKind:'cold',other:'Buyer'}
+  const suggestion='State why the buyer should give you a moment.'
+  retryFixture={...row(),id:'30000000-0000-4000-8000-000000000000',status:'completed',
+    finished_at:new Date(Date.now()-60000).toISOString(),flowt_assessments:{details:{coaching:{suggestion,example:'I called because handoffs keep getting stuck.'}}}}
+  const quote='I called because your handoffs keep getting stuck.'
+  modelResponse={...goodResponse([]),coachingTakes:[{index:0,turn:1,quote,note:'The opener now names a reason relevant to the buyer.',advice:'',verdict:'applied'}]}
+  const saved=await finish([{speaker:'coach',text:'What are you calling about?'},{speaker:'user',text:quote}],46,{coachedFrom:retryFixture.id})
+  assert.equal(saved.status,200)
+  const score=(await saved.json()).result.score
+  assert.equal(score.coachedFrom,retryFixture.id)
+  assert.equal(score.coachingTakes[0].advice,suggestion)
+  assert.equal(score.coachingTakes[0].verdict,'applied')
+  assert(geminiCalls().some(request=>JSON.stringify(request.body).includes(suggestion)))
 })

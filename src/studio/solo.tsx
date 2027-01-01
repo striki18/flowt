@@ -1,3 +1,4 @@
+import {AttemptProgress} from './attempt-progress'
 import {coachingCopy,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {get as readPreference} from "./library-store"
 import {isNarrator} from "./voice-files"
@@ -31,9 +32,9 @@ function Clip({row}:{row:Solo}){
   </div>
 }
 let activeCapture=false
-export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,onSaved,onRecording,seconds=180,label="Freestyle practice · offline",freestyle,initial,initialScore,previous,references=[],onScored}:{
+export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,onSaved,onRecording,seconds=180,label="Freestyle practice · offline",freestyle,initial,initialScore,previous,previousResult,references=[],onScored}:{
  seconds?:number;label?:string;onRecording?:(active:boolean)=>void;title:string;prompt:string;disabled?:boolean;onSaved?:(row:Solo)=>void
- freestyle?:boolean;initial?:Solo;initialScore?:Result;previous?:SessionConfig;references?:{id:string;style:string}[];onScored?:(r:Result)=>void
+ freestyle?:boolean;initial?:Solo;initialScore?:Result;previous?:SessionConfig;previousResult?:Result;references?:{id:string;style:string}[];onScored?:(r:Result)=>void
 }){
   const [variant,choose]=useState(()=>Math.max(0,variations.findIndex(([name])=>previous?.title==='Freestyle · '+name)))
   const [review,setReview]=useState(previous)
@@ -57,6 +58,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
   const variation=review||title.startsWith('Replay · ')?'':recordingVariation(workspace.sessions,kind,title,level)
   const constraint=[baseConstraint,variation].filter(Boolean).join(' ')
   const [scored,score]=useState<Result|undefined>(initialScore)
+  const coachedAttempt=useRef(previousResult??initialScore)
   async function assessClip(row:Solo){
     if(!row.audio)return
     setBusy(true);setError('')
@@ -66,8 +68,8 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
         const audio=stored.find(s=>s.id===ref.id)?.audio
         return audio?[{audio,style:ref.style}]:[]
       })
-      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level,comparisons,row.variation)
-      score(result);onScored?.(result)
+      const {result}=await cloud.recordedPractice(row.audio,row.title,row.prompt,Math.max(1,Math.round(row.duration/1000)),level,comparisons,row.variation,coachedAttempt.current?.id)
+      coachedAttempt.current=result;score(result);onScored?.(result)
       update(old=>({...old,sessions:[result,...old.sessions.filter(s=>s.id!==result.id)]}))
     }catch(e){setError(e instanceof Error?e.message:'Assessment unavailable.')}
     finally{setBusy(false)}
@@ -149,7 +151,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
   return <details className={panel}>
     <summary className="cursor-pointer font-medium">{label}</summary>
     {freestyle?<select aria-label="Freestyle exercise" disabled={recording||busy} className="mt-3 w-full rounded-xl border border-border bg-background p-2" value={variant} onChange={e=>{
-      choose(Number(e.target.value));setReview(undefined);setSubject(topic(subject));setLatest(undefined);score(undefined);setError('')
+      choose(Number(e.target.value));coachedAttempt.current=undefined;setReview(undefined);setSubject(topic(subject));setLatest(undefined);score(undefined);setError('')
     }}>{variations.map(([label],i)=><option key={label} value={i}>{label}</option>)}</select>:<p className="mt-3 text-sm font-medium">{title}</p>}
     <p className="my-2 text-sm">{impromptu&&!recording&&!latest?'Your topic appears when recording starts.':prompt}</p>
     {constraint&&<p className="text-sm">{constraint}</p>}{!title.startsWith("Replay · ")&&<Goals id={kind} level={level} round={kind==="remix"||freestyle?title.split(" · ")[1]:undefined}/> }
@@ -160,7 +162,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>
-      {scored?<div className="mt-3 text-sm"><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
+      {scored?<div className="mt-3 text-sm"><AttemptProgress result={scored} sessions={workspace.sessions}/><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
     </div>}
   </details>
 }

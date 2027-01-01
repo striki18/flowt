@@ -1,3 +1,5 @@
+import {AttemptProgress} from './attempt-progress'
+import {exhaustedRetries,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {repeatPracticePath} from './retention'
 import {ConversationEntry,NextConversationLink} from './conversation-entry'
 import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
@@ -140,6 +142,8 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
   const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
   const fillerCues=score.coverage?.events||[]
   const feedback=coachingCopy(score.feedback,verifiedFillers)
+  const coached=score.coaching&&coachingCopy(score.coaching.suggestion+' '+score.coaching.example,verifiedFillers)?score.coaching:undefined
+  const applied=coached?.response&&coachingCopy(coached.response.suggestion+' '+coached.response.note,verifiedFillers)?coached.response:undefined
   const interviewDebrief=result.config.itemId==='interview'&&result.transcript.slice().reverse().find(turn=>turn.speaker==='coach'&&/^coach feedback\b/i.test(turn.text.trim()))?.text.replace(/^\s*coach feedback\s*[:.\-–]?\s*/i,'')
   const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
   const replayTimes=[...new Set([...(score.coverage?.reviewTimes||[]),...(verifiedFillers===undefined?score.coverage?.events?.map(e=>e.second)||[]:[])])].filter(t=>Number.isFinite(t)&&t>=0&&t<result.duration).sort((a,b)=>a-b)
@@ -181,6 +185,12 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         </>}
       </details>)}
     </section>
+    <AttemptProgress result={result} sessions={reviewSessions} fillers={verifiedFillers}/>
+    {coached&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
+      <h4 className="font-semibold">Coach’s correction</h4>
+      {applied&&!score.coachingTakes?.some(take=>take.verdict)&&<p><strong>{applied.verdict==='applied'?'Applied on retry':'Still needs practice'}</strong> · {applied.suggestion} {applied.note} “{applied.quote}”</p>}
+      <p>{coached.suggestion}</p><p>“{coached.example}”</p>
+    </section>}
     {interviewDebrief&&<section className="my-3 text-sm" aria-label="Spoken interview feedback"><h4 className="font-semibold">Interviewer debrief</h4><p>{interviewDebrief}</p></section>}
     {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
     <details className="mt-3 rounded-xl border border-border px-4">
@@ -302,14 +312,21 @@ function usePractice(track:Track) {
   const saveFor=useRef<number|null>(null)
   const durableDraft=useRef(false)
   const benchmarkMode=useRef(false)
+  const coachedLimitReached=useRef(false)
+  const timedFeedback=useRef<SpeechSynthesisUtterance|null>(null)
+  function stopTimedFeedback(){
+    if(timedFeedback.current){window.speechSynthesis?.cancel();timedFeedback.current=null}
+  }
   const plan=useRef<Plan|undefined>(undefined)
   const markers=useRef<number[]>([])
+  const retryTurns=useRef<number[]>([])
   const [section,selectSection]=useState(0)
   function advance(retry=false){
     const p=plan.current
     if(!p||phase.current!=='live')return
     const index=retry?section:section+1
     if(index>=p.sections.length)return
+    if(retry)retryTurns.current.push(transcript.current.length)
     if(!retry){markers.current.push(Math.round(clock.current.milliseconds));selectSection(index);checkpoint(p,index)}
     voice.current?.prompt((retry?'Retry':'Start')+' section '+(index+1)+'. Let me speak before giving feedback.')
   }
@@ -334,7 +351,7 @@ function usePractice(track:Track) {
     transportAbort.current?.abort();transportAbort.current=null
   }
   function cleanup() {
-    backgroundAudio.current?.();backgroundAudio.current=undefined
+    stopTimedFeedback();backgroundAudio.current?.();backgroundAudio.current=undefined
     window.clearTimeout(autoTimer.current);clock.current.pause()
     stopRecorder();closeTransport();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
     if(audioContext.current && audioContext.current.state!=='closed')void audioContext.current.close().catch(()=>{})
@@ -396,6 +413,9 @@ function usePractice(track:Track) {
     return ()=>{active=false;document.removeEventListener('visibilitychange',visible);window.clearTimeout(retryTimer);releaseWake();clearInterval(interval)}
   }, [run?.status])
   useEffect(()=>{
+    if(run?.status==='live'&&coachedLimitReached.current){void finish();return}
+    const limit=run&&scenarioSeconds(run.config)
+    if(run?.status==='live'&&limit&&run.duration>=limit){void finish(true);return}
     if(run?.config.itemId==='one-minute-talk'&&run.config.context.includes('Book takeaway ·')&&run.duration>=60&&run.status==='live'){void finish();return}
     if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
@@ -444,6 +464,10 @@ function usePractice(track:Track) {
         if(meter.current)meter.current.value=Math.min(1,Math.sqrt(level*5))
       },
       onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
+      onCoachDone:value=>{
+        if(request!==pending.current||version!==transportVersion.current||track!=='train'||benchmarkMode.current||(plan.current&&plan.current.style!=='Guided'))return
+        if(exhaustedRetries(value))coachedLimitReached.current=true
+      },
       onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
       onDisconnect:error=>disconnected(error,request,version),
     },{quiet:benchmarkMode.current||plan.current?.style==='Rehearsal',muted:()=>mutedRef.current,interview:!!briefRef.current,now:()=>clock.current.milliseconds,initial:continuation?captured.current:undefined,signal:controller.signal})
@@ -467,12 +491,13 @@ function usePractice(track:Track) {
   const [jobLabel,labelJob]=useState('')
   const briefRef=useRef<string|undefined>(undefined)
   const retryFrom=useRef<Result|null>(null)
-  async function start(config:SessionConfig,brief?:string,exact=false) {
+  async function start(config:SessionConfig,brief?:string,exact=false,previous?:Result) {
     if(phase.current||recovering)return
-    retryFrom.current=exact?result:null
+    stopTimedFeedback();coachedLimitReached.current=false
+    retryFrom.current=exact?(previous??result):null
     if(!exact&&!config.benchmark)config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
     mutedRef.current=false;setMuted(false)
-    benchmarkMode.current=!!config.benchmark;plan.current=planOf(config);markers.current=[];selectSection(0)
+    benchmarkMode.current=!!config.benchmark;plan.current=planOf(config);markers.current=[];retryTurns.current=[];selectSection(0)
     briefRef.current=brief
     if(brief){
       const {company,position}=JSON.parse(brief)
@@ -555,7 +580,7 @@ function usePractice(track:Track) {
     phase.current='finishing';setRun(old=>old?{...old,status:'finishing',duration:data.duration}:old)
     try{
       expireDraftAudio(data)
-      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt,data.config.benchmark?[]:spokenTargets(workspace.sessions,data.turns))
+      const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt,data.config.benchmark?[]:spokenTargets(workspace.sessions,data.turns),data.coachedFrom)
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
       void removePending(data.config.track,data.id).catch(()=>{})
@@ -563,12 +588,21 @@ function usePractice(track:Track) {
       void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
       clearCheckpoint(data.config);setResult(saved.result);setRun(null);setRecording(false);setMessage(displayCopy(saved.warning||''))
+      const coaching=saved.result.score.coaching
+      if(data.timedEnd&&voiceSettings.current.readAloud&&coaching&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
+        const text=[coaching.response?.note,coaching.suggestion,coaching.example].map(part=>coachingCopy(part)).filter(Boolean).join(' ')
+        if(!text)return
+        const feedback=new SpeechSynthesisUtterance(text+' Try the scenario again in your own words.')
+        feedback.lang={uk:'en-GB',au:'en-AU',us:'en-US'}[voiceSettings.current.accent]
+        feedback.onend=feedback.onerror=()=>{if(timedFeedback.current===feedback)timedFeedback.current=null}
+        timedFeedback.current=feedback;window.speechSynthesis.speak(feedback)
+      }
     }catch(e){if(request===pending.current){
       phase.current='save_failed';setRun(old=>old?{...old,status:'save_failed'}:old)
       setMessage((e instanceof Error?e.message:'Could not save session.')+' Retry to save the same attempt.'+(durableDraft.current?' Your draft is saved on this device.':' Keep this page open; local draft storage is unavailable.'))
     }}finally{if(saveFor.current===request)saveFor.current=null}
   }
-  async function finish() {
+  async function finish(timedEnd=false) {
     if(!run || !['live','paused','disconnected','reconnecting'].includes(phase.current||''))return
     window.clearTimeout(autoTimer.current);clock.current.pause();setPhase('finishing');releaseWake()
     const request=pending.current,active=stopRecorder(),id=sessionId.current
@@ -581,15 +615,15 @@ function usePractice(track:Track) {
     let audio:Blob|undefined
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
-    if(plan.current)activity={...activity,markers:markers.current}
-    const data:PendingSave={id,recordedAt:Date.now(),config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity}
+    if(plan.current)activity={...activity,markers:markers.current,retryTurns:retryTurns.current}
+    const data:PendingSave={id,recordedAt:Date.now(),config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity,timedEnd,coachedFrom:retryFrom.current?.id}
     pendingSave.current=data
     // Keep the audio Blob and transcript together until the server acknowledges
     // this exact session. Reloading after a failed save can now recover it.
     try{await putPending(data);if(request===pending.current){durableDraft.current=true;setDraftOnDevice(true)}}catch{if(request===pending.current)setMessage('Local draft storage is unavailable; keep this page open until the attempt is saved.')}
     if(request===pending.current)await save()
   }
-  return {section,advance,meter,jobLabel,muted,toggleMic,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,retryFrom:retryFrom.current,retry:(config:SessionConfig)=>start(config,briefRef.current,true),warnTime:()=>voice.current?.prompt('Only twenty percent of the time remains. Briefly remind me of the deadline and ask a relevant audience question.'),next:()=>voice.current?.prompt(plan.current?'Ask the next audience question about my presentation.':undefined)}
+  return {section,advance,meter,jobLabel,muted,toggleMic,input,run,result,message,start,pause,resume,reconnect,finish,discard,save,turns,recording,recovering,draftOnDevice,showCaptions,setShowCaptions,blocker,runPanel,scorePanel,retryFrom:retryFrom.current,retry:(config:SessionConfig,previous?:Result)=>start(config,briefRef.current,true,previous),warnTime:()=>voice.current?.prompt('Only twenty percent of the time remains. Briefly remind me of the deadline and ask a relevant audience question.'),next:()=>voice.current?.prompt(plan.current?'Ask the next audience question about my presentation.':undefined)}
 }
 
 function LeaveDialog({ practice }: { practice: ReturnType<typeof usePractice> }) {
@@ -610,6 +644,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   const captions=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(captions.current)captions.current.scrollTop=captions.current.scrollHeight},[practice.turns,practice.showCaptions])
   const p=run&&planOf(run.config)
+  const limit=run&&scenarioSeconds(run.config)
   const warned=useRef(false)
   useEffect(()=>{
    if(!run){warned.current=false;return}
@@ -641,6 +676,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
        {p.style==='Guided'&&<button className={secondary} disabled={run.status!=='live'} onClick={()=>practice.advance(true)}>Retry section</button>}
        {practice.section+1<p.sections.length&&<button className={secondary} disabled={run.status!=='live'} onClick={()=>practice.advance()}>Next section</button>}
       </div>}
+      {limit&&<p className="mt-2 font-medium">{time(Math.max(0,limit-run.duration))} left · Feedback after the scenario</p>}
       <Signal meter={practice.meter} live={run.status==='live'}/>
       {p?.style!=='Rehearsal'&&practice.showCaptions&&<p className="live-question">{displayCopy(lastCoach?.text||'')|| (run.config.track==='train'&&run.config.itemId!=='custom-conversation'?run.config.prompts[0]:'')}</p>}
       <div className="session-mic mt-4 flex flex-wrap gap-3 text-sm text-muted"><span className="inline-flex items-center gap-2"><Icon name="mic" />{practice.muted?'Microphone muted':practice.recording?run.status==='live'?'Recording microphone':'Recording paused':run.status==='live'?'Live mic · recording off':'Mic paused'}</span><span>{practice.turns.filter(t=>t.speaker==='user').length} learner turns</span></div>
@@ -652,7 +688,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
       <div className="call-options"><button type="button" disabled={run.status!=='live'} aria-pressed={practice.muted} onClick={practice.toggleMic}><Icon name="mic"/>{practice.muted?'Unmute':'Mute'}</button><label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={practice.showCaptions} onChange={e=>practice.setShowCaptions(e.target.checked)} className="size-4 accent-primary" /> Show captions</label></div>
     </>}
     <div className="live-actions mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button>{(!p||p.style==='Realistic')&&<button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>{p?'Take questions':'Next prompt'} <Icon name="arrow" /></button>}</>}
+      {started && <><button className={`${button} col-span-2 min-h-12`} onClick={()=>void practice.finish()}>{run.config.itemId==='interview'?'End interview & score':run.config.track==='flow'?'End call & score':'End drill & score'}</button><button className={secondary} disabled={run.status==='reconnecting'||run.duration===1200} onClick={run.status==='live'?practice.pause:run.status==='paused'?practice.resume:()=>void practice.reconnect()}>{run.status==='live'?'Pause':run.status==='paused'?'Resume':run.status==='reconnecting'?'Reconnecting…':'Reconnect'}</button>{!limit&&(!p||p.style==='Realistic')&&<button className={secondary} disabled={run.status!=='live'} onClick={practice.next}>{p?'Take questions':'Next prompt'} <Icon name="arrow" /></button>}</>}
       {run.status==='starting' && <button className={secondary} onClick={practice.discard}>Cancel</button>}
       {run.status==='finishing' && <p role="status" className="text-sm text-muted">Saving your transcript and preparing feedback…</p>}
       {run.status==='save_failed' && <><button className={button} onClick={()=>void practice.save()}>Retry save</button><button className={secondary} onClick={practice.discard}>Discard unsaved attempt</button></>}
@@ -695,7 +731,8 @@ export function PracticePage({ track:route }: { track: Track }) {
   }
   const fromApply=useLocation().state?.fromApply
   const repeatId=useLocation().state?.repeatId
-  const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config
+  const repeatResult=workspace.sessions.find(s=>s.id===repeatId)
+  const repeatConfig=repeatResult?.config
   const reviewRetry=useLocation().state?.reviewRetry&&repeatConfig&&!["interview","solo","remix"].includes(repeatConfig.itemId)?repeatConfig:undefined
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
   const studio=isFlow&&!interview&&!sales&&(!!custom||['experiment','custom','remix','solo'].some(k=>search.has(k)))
@@ -785,6 +822,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: workplace?'Workplace counterpart':presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
+    if(sales)config.callKind=pack==='cold-call'?'cold':'sales'
     if(isFlow&&mode.id==='objection'&&threeStep)config.context+='\nApproach: Acknowledge, ask permission, ask a question.'
     if(sales){
       const material=source.trim()||sampleOffer
@@ -806,7 +844,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   if(testing||(!active&&practice.result?.config.benchmark&&!search.has('drill'))){
     const result=practice.result?.config.benchmark?practice.result:null
     const accepted=result&&bench.all.some(r=>r.id===result.id)
-    const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry):practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking benchmark',subtitle:'Speaking benchmark',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt}))
+    const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry,repeatResult):practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking benchmark',subtitle:'Speaking benchmark',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt}))
     return <div className="flow-index space-y-4">
       <LivePanel practice={practice}/>
       {!active&&<>
@@ -859,14 +897,14 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div>
     <div id="training-options" ref={shortcutPanel} className="training-options">
       {!active&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
-      {!active&&<Remix key={(repeatConfig?.itemId||'')+(repeatId||'')} previous={repeatConfig?.itemId==='remix'?repeatConfig:undefined} onRecording={setSoloBusy}/>}
-      {!active&&<SoloPractice freestyle previous={repeatConfig?.itemId==='solo'?repeatConfig:undefined} onRecording={setSoloBusy} key={(repeatConfig?.itemId||'')+(repeatId||'')||'freestyle'} title="Freestyle" prompt=""/>}
+      {!active&&<Remix key={(repeatConfig?.itemId||'')+(repeatId||'')} previous={repeatConfig?.itemId==='remix'?repeatConfig:undefined} previousResult={repeatConfig?.itemId==='remix'?repeatResult:undefined} onRecording={setSoloBusy}/>}
+      {!active&&<SoloPractice freestyle previous={repeatConfig?.itemId==='solo'?repeatConfig:undefined} previousResult={repeatConfig?.itemId==='solo'?repeatResult:undefined} onRecording={setSoloBusy} key={(repeatConfig?.itemId||'')+(repeatId||'')||'freestyle'} title="Freestyle" prompt=""/>}
     </div></>}
     {(!isFlow||sales||interview) && !connecting && (!connected || !geminiConfigured) && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-primary/20 bg-accent px-3 py-2 text-sm"><p className="flex-1">{!connected?'Workspace unavailable. Freestyle is available.':'Save your API key in Settings to practise.'}</p>{connected?<Link className="inline-flex min-h-11 items-center font-medium text-primary underline" to="/studio/settings">Settings</Link>:<button type="button" className="min-h-11 font-medium underline" onClick={()=>void connect()}>Retry</button>}</div>}</>}
     <div className="space-y-5">
       {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&!takeaway&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} />
-      {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry)}>Start same prompt</button>}
+      {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry,repeatResult)}>Start same prompt</button>}
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.retry} /></div>}
       {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
       {!active&&applyHome&&shortcut<0&&<div className="flow-index">

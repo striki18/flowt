@@ -23,6 +23,7 @@ const config = z.object({
   mode: z.enum(["call", "opener", "objection", "probing", "pitching", "closing", "permission", "follow-up", "gatekeeper", "ai-screener"]).optional(),
   salesTier: z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5)]).optional(),
   scenarioId: optional,
+  callKind: z.enum(["cold","sales"]).optional(),
   scenarioVersion: optional,
   level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
 });
@@ -64,6 +65,9 @@ const session = z.object({
     source: z.literal("gemini"),
     status: z.enum(["failed", "scored", "insufficient_evidence"]),
     overall: num.nullable(),
+    coachedFrom:optional,
+    coachingTakes:z.object({first:num,last:num,prompt:num,cue:n,quote:optional,note:optional,advice:optional,verdict:z.enum(["applied","partly-applied","needs-practice"]).optional()}).array().optional(),
+    coaching:z.object({suggestion:str,example:str,quote:str,response:z.object({verdict:z.enum(["applied","needs-practice"]),note:str,quote:str,suggestion:str}).optional()}).optional(),
     goals:z.object({label:str,status:z.enum(["achieved","developing","unobserved"]),quote:optional,note:optional}).array().optional(),
     breakdown:z.object({task:strings,exercise:num,communication:num.nullable(),weight:num}).optional(),
     skills: skill.array(),

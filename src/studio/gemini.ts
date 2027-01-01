@@ -3,7 +3,7 @@ import type { LiveSetup, Turn, VoiceSnapshot } from './services'
 
 // The caller owns the microphone, recording and active clock. A socket can
 // be replaced without destroying that capture or creating a new assessment.
-type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void }
+type Events = { onInput?:(level:number)=>void; onTurns:(turns:Turn[])=>void; onError:(error:Error)=>void; onDisconnect:(error:Error)=>void; onCoachDone?:(turns:Turn[])=>void }
 type Options = { quiet?:boolean; muted?:()=>boolean; interview?:boolean; now:()=>number; initial?:VoiceSnapshot; signal?:AbortSignal }
 export type VoiceConnection = {
   begin:(continuation?:boolean)=>void
@@ -54,6 +54,8 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
   const ws=new WebSocket(url);ws.binaryType='arraybuffer'
   let rejectSetup:(error:Error)=>void=()=>{}
   let timeout:number|undefined
+  let coachDoneTimer:number|undefined
+  let coachTurn=false
   let captionsTimer:number|undefined
   const android=Capacitor.getPlatform()==="android"
   let lastArrival=0,lastLength=0,jitter=0
@@ -110,6 +112,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
     closed=true;ready=false;stopAudio();finishWaiting?.()
     options.signal?.removeEventListener('abort',close)
     if(captionsTimer!==undefined)window.clearTimeout(captionsTimer)
+    window.clearTimeout(coachDoneTimer)
     capture.port.onmessage=null
     try{capture.disconnect();source.disconnect();silence.disconnect()}catch{}
     if(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)ws.close(1000)
@@ -127,7 +130,7 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
           const sc=msg.serverContent
           if(sc&&(begun||ending)){
             if(sc.interrupted){stopAudio();current=undefined}
-            if(!options.quiet&&(sc.modelTurn||sc.outputTranscription))coachSinceSpeech=true
+            if(!options.quiet&&(sc.modelTurn||sc.outputTranscription)){coachSinceSpeech=true;coachTurn=true;window.clearTimeout(coachDoneTimer)}
             if(sc.inputTranscription?.text&&(!paused||ending))caption('user',sc.inputTranscription.text)
             if(!options.quiet&&sc.outputTranscription?.text)caption('coach',sc.outputTranscription.text)
             for(const p of sc.modelTurn?.parts||[]){
@@ -153,6 +156,11 @@ export async function connectLive(ticket:LiveSetup,stream:MediaStream,context:Au
               playback.set(node,{start,duration:buffer.duration});node.onended=()=>accountAudio(node);node.start(start);playAt=start+buffer.duration
             }
             if(sc.turnComplete){
+              if(coachTurn&&!paused&&!ending&&events.onCoachDone){
+                const completed=snapshot().turns
+                coachDoneTimer=window.setTimeout(()=>{if(!closed&&!paused&&!ending)events.onCoachDone?.(completed)},Math.max(0,(playAt-context.currentTime)*1000))
+              }
+              coachTurn=false
               if(!options.quiet)current=undefined
               if(captionsTimer!==undefined)publishTurns()
               finishWaiting?.()

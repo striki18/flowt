@@ -194,7 +194,7 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
       {step<7?<button className={button} disabled={!valid} onClick={next}>{step===6?"Save details":"Continue"}</button>:
       <button className={button} disabled={(researchCompany&&!scenario&&!skip&&(!research||searching))||!connected||disabled||!agree||!geminiConfigured} onClick={()=>start({
         track:'flow',mode:'call',itemId:'interview',level,title:'Interview Preparation',subtitle:'Mock interview · '+(scenario?.interviewer??role),other:role,
-        scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role,prompts:['Begin the mock interview.']
+        scenarioId:'interview-'+(scenario?.id??roles.indexOf(role)),context:'Mock job interview with '+role+' · '+round,prompts:['Begin the mock interview.']
       },JSON.stringify({
         position:scenario||detailsAdded?position.trim()||"General interview":"General interview",
         company:scenario||detailsAdded?company.trim()||"Practice interview":"Practice interview",

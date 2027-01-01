@@ -43,7 +43,7 @@ export function sameReviewConditions(a: Result, b: Result) {
     (!['presentation','custom-conversation','remix','solo'].includes(a.config.itemId)||a.config.context===b.config.context) &&
     (!/Book takeaway ·|Practice source \((?:reference|product facts) only\):|SELLER-SELECTED BUYER:/.test(a.config.context+b.config.context)||a.config.context===b.config.context) &&
     a.config.mode === b.config.mode && a.config.scenarioId === b.config.scenarioId &&
-    a.config.salesTier === b.config.salesTier &&
+    a.config.salesTier === b.config.salesTier && a.config.callKind === b.config.callKind &&
     a.config.scenarioVersion === b.config.scenarioVersion &&
     !!a.config.benchmark === !!b.config.benchmark &&
     a.config.level === b.config.level &&

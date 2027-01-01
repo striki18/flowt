@@ -13,7 +13,7 @@ import { Icon,panel,secondary} from './layout'
 import type {Result,SessionConfig} from './services'
 import {learnable,samePracticeConditions,validScoredAttempt} from './comparison'
 
-export function Remix({onRecording,previous}:{onRecording:(value:boolean)=>void;previous?:SessionConfig}){
+export function Remix({onRecording,previous,previousResult}:{onRecording:(value:boolean)=>void;previous?:SessionConfig;previousResult?:Result}){
   const saved=previous&&restoreRound(previous.title,previous.context)
   const [message,setMessage]=useState(saved?.message||'Let’s replace our daily status meeting with a written update.')
   const [audience,setAudience]=useState(saved?.audience||'a complete stranger')
@@ -41,7 +41,7 @@ export function Remix({onRecording,previous}:{onRecording:(value:boolean)=>void;
       </label>
       <h3 className="font-semibold">Round {round+1} of 6 · {name} · {style}</h3>
       <p>{prompt} · {seconds}s</p>
-      <SoloPractice key={generation+'-'+round} initial={takes[round]} initialScore={scores[round]} references={references} previous={reviewing?previous:undefined} onScored={result=>setScores(old=>({...old,[round]:result}))} label="Record this round" title={'Remix · '+name} seconds={seconds} disabled={!message.trim()}
+      <SoloPractice key={generation+'-'+round} initial={takes[round]} initialScore={scores[round]} references={references} previous={reviewing?previous:undefined} previousResult={reviewing?previousResult:undefined} onScored={result=>setScores(old=>({...old,[round]:result}))} label="Record this round" title={'Remix · '+name} seconds={seconds} disabled={!message.trim()}
         prompt={remixPrompt(message,audience,round)} onRecording={recording} onSaved={take=>{
           setTakes(old=>({...old,[round]:take}))
           setScores(old=>{const copy={...old};delete copy[round];return copy})
