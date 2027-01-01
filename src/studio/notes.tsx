@@ -888,25 +888,8 @@ export function NotesPage() {
               <circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M11 8 6 15m7-7 5 7M8 18h8"/>
             </svg>{view==="graph"?"All notes":"Graph"}
           </button>
-          <Link
-            to="/studio/train"
-            className="hidden sm:block text-sm text-muted underline-offset-4 hover:underline"
-          >
-            Practice
-          </Link>
         </div>
       </div>
-      {view === "home" && !searching && !active && !recording && due.length > 0 && (
-        <details className="settings-group drop-due">
-          <summary><Icon name="bell" size={18}/>Due tasks <span className="text-muted">{due.length}</span></summary>
-          <div className="max-h-32 overflow-auto">
-          {due.map(item=><div key={item.id} className="drop-due-row">
-            <button className="min-w-0 truncate text-left" onClick={()=>focus(item.id)}>{titleFor(item)}</button>
-            <button className="drop-icon-action" aria-label={'Complete '+titleFor(item)} disabled={disabled} onClick={()=>schedule(item,undefined,true)}>Done</button>
-          </div>)}
-          </div>
-        </details>
-      )}
       {!active&&view!=="graph"&&(
               <input
                 id="nexus-search"
@@ -939,6 +922,17 @@ export function NotesPage() {
           </button>
         ))}
       </nav>
+      {view === "tasks" && !searching && !active && !recording && due.length > 0 && (
+        <details className="settings-group drop-due">
+          <summary><Icon name="bell" size={18}/>Due tasks <span className="text-muted">{due.length}</span></summary>
+          <div className="max-h-32 overflow-auto">
+          {due.map(item=><div key={item.id} className="drop-due-row">
+            <button className="min-w-0 truncate text-left" onClick={()=>focus(item.id)}>{titleFor(item)}</button>
+            <button className="drop-icon-action" aria-label={'Mark due task done: '+titleFor(item)} disabled={disabled} onClick={()=>schedule(item,undefined,true)}>Done</button>
+          </div>)}
+          </div>
+        </details>
+      )}
       {lateWarning&&<button className="text-sm underline" onClick={()=>void allowExact()}>Allow precise alerts in Android settings</button>}
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="drop-action-menu fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-2 text-foreground backdrop:bg-black/30">
@@ -1108,7 +1102,7 @@ export function NotesPage() {
                   <div key={id}>
                     {!searching &&
                       (!i || displayDate(shown[i - 1].createdAt) !== displayDate(createdAt)) && (
-                        <p className="my-3 text-center text-xs text-muted">
+                        <p className="drop-date text-center text-xs text-muted">
                           {displayDate(createdAt) === displayDate(clock)
                             ? "Today"
                             : displayDate(createdAt)}
@@ -1121,12 +1115,11 @@ export function NotesPage() {
                       </button>}
                       {item?.bookId ? (
                         <>
-                          <Link className="block text-left" to={"/studio/read?book="+encodeURIComponent(item.bookId)}>
+                          <Link className="drop-entry-copy block text-left" to={"/studio/read?book="+encodeURIComponent(item.bookId)}>
                             <strong className="block font-medium">{titleFor(item)}</strong>
                             <span className="line-clamp-3 whitespace-pre-wrap">{item.body.slice(0,500)}</span>
                             <span className="mt-2 block text-sm font-medium text-primary">Open in Read →</span>
                           </Link>
-                          <button className="min-h-10 text-sm text-muted underline" disabled={recording||transcribing||!!voiceDraft} onClick={()=>focus(item.id)}>Edit note</button>
                         </>
                       ) : item && (
                         <button
@@ -1137,7 +1130,7 @@ export function NotesPage() {
                           ]
                             .filter(Boolean)
                             .join(" ")}
-                          className="w-full text-left message-text"
+                          className="drop-entry-copy w-full text-left message-text"
                           disabled={recording || transcribing || !!voiceDraft}
                           onClick={() => focus(item.id)}
                         >
@@ -1159,7 +1152,7 @@ export function NotesPage() {
                             </span>
                           )}
                           {item.body && (
-                            <span className="line-clamp-5 whitespace-pre-wrap">
+                            <span className="line-clamp-3 whitespace-pre-wrap">
                               {item.body.slice(0, 900)}
                             </span>
                           )}
@@ -1169,8 +1162,8 @@ export function NotesPage() {
                       {item&&proposal?.id===item.id?
                         <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
                         item?.remindAt&&<button className="drop-reminder" aria-label="Scheduled reminder" disabled={disabled} onClick={()=>openReminder(item)}>
-                          <Icon name="bell" size={18}/><span><strong>{formatReminder(item.remindAt)}</strong>
-                          <small>{item.snoozed?'Snoozed · one alert':'Alerts · 30 min before, 10 min before, at the time'}</small></span>
+                          <Icon name="bell" size={15}/><span><strong>{formatReminder(item.remindAt)}</strong>
+                          {item.snoozed&&<small>Snoozed · one alert</small>}</span>
                         </button>}
                       {row && (
                         <div className="text-xs">
@@ -1238,7 +1231,7 @@ export function NotesPage() {
                           </div>
                         </div>
                       )}
-                      <div className="drop-meta flex items-center justify-end gap-1 text-[11px] text-muted">
+                      <div className="drop-meta flex items-center gap-2 text-[11px] text-muted">
                         {item?.pinned&&<span className="drop-pinned"><Icon name="pin"/>Pinned</span>}
                         {item?.favourite && <span>★</span>}
                         <time>
@@ -1248,11 +1241,13 @@ export function NotesPage() {
                             minute: "2-digit",
                           })}
                         </time>
-                        {item?.task==='open'&&!item.remindAt&&<button type="button" className="drop-icon-action" aria-label="Set task time" title="Set task time" disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>openReminder(item)}><Icon name="bell" size={18}/></button>}
+                      </div>
+                      {item&&<div className="drop-action-strip">
+                        {item.task==='open'&&!item.remindAt&&<button type="button" className="drop-icon-action" aria-label="Set task time" title="Set task time" disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>openReminder(item)}><Icon name="bell" size={17}/></button>}
                         {item&&<button type="button" className="drop-icon-action drop-more" aria-label={'Actions for '+titleFor(item)} title="Actions"
                           disabled={disabled||recording||transcribing||!!voiceDraft}
                           onClick={()=>openActions(item)}><Icon name="more" size={18}/></button>}
-                      </div>
+                      </div>}
                     </div>
                   </div>
                 ))}
