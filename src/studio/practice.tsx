@@ -146,7 +146,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         <span>{time(result.duration)}</span>
       </div>
       <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{result.config.title}</h3>
-      <p className="mt-2 text-sm text-white/90">{score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):feedback}</p>
+      <p className="mt-2 text-sm text-white/90">{!coachVisible?'':score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):feedback}</p>
     </div>
     {selfReview&&<section className="mt-4 space-y-2" aria-label="Self-review">
       {opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5),true)}>Hear a short clip</button>}

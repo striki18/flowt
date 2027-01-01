@@ -24,11 +24,14 @@ export function ConversationEntry({compact=false}:{compact?:boolean}){
  const [note,setNote]=useState('')
  const [result,setResult]=useState<NonNullable<RealConversation['report']>['result']>()
  const [oneLine,setLine]=useState('')
+ const [dump,setDump]=useState('')
+ const [pushback,setPushback]=useState('')
+ const [prepLevel,setPrepLevel]=useState('Beginner')
  const [hidden,hide]=useState(false)
  const [saved,markSaved]=useState(false)
  function find(){
    const entry={id:crypto.randomUUID(),situation:situation.trim(),outcome:outcome.trim(),kind,createdAt:Date.now()}
-   try{saveConversation(entry);choose(entry);setResult(undefined);setNote('');setLine('');hide(false);markSaved(false);setError('')}
+   try{saveConversation(entry);choose(entry);setResult(undefined);setNote('');setLine('');setDump('');setPushback('');hide(false);markSaved(false);setError('')}
    catch{setError('Could not save this conversation on this device.');return}
    if(compact)navigate(details)
  }
@@ -64,13 +67,14 @@ export function ConversationEntry({compact=false}:{compact?:boolean}){
    </div>
    <details><summary className="cursor-pointer py-2 font-medium">One line, then say it</summary>
       {!hidden&&<div className="space-y-2">
-       <label className="block text-sm">Get your thoughts down<textarea className={field} rows={2}/></label>
+       <label className="block text-sm">Level<select className={field} value={prepLevel} onChange={e=>setPrepLevel(e.target.value)}>{["Beginner","Intermediate","Advanced"].map(level=><option key={level}>{level}</option>)}</select></label>
+       <label className="block text-sm">Get your thoughts down<textarea className={field} rows={2} value={dump} onChange={e=>setDump(e.target.value)}/></label>
        <label className="block text-sm">Write the ask and reason in one sentence<textarea className={field} maxLength={500} value={oneLine} onChange={e=>{setLine(e.target.value);markSaved(false)}}/></label>
-       <label className="block text-sm">What might they push back on?<input className={field}/></label>
+       {prepLevel!=='Beginner'&&<label className="block text-sm">What might they push back on, and what would you say?<textarea className={field} rows={2} value={pushback} onChange={e=>setPushback(e.target.value)}/></label>}
       </div>}
       <div className="my-2 flex flex-wrap gap-2"><button type="button" className={secondary} disabled={!oneLine.trim()} onClick={()=>hide(!hidden)}>{hidden?'Show your notes':'Hide notes and say it'}</button>
       <button type="button" className={secondary} disabled={!oneLine.trim()||saved} onClick={()=>void saveLine()}>{saved?'Saved to Drop':'Save the one line to Drop'}</button></div>
-      {hidden&&<p className="text-sm">Say it in your own words. In rehearsal, listen for whether the other person understood the ask and the reason.</p>}
+      {hidden&&<p className="text-sm">{prepLevel==='Advanced'?'Say it to two different listeners. Change the emphasis while keeping the facts.':prepLevel==='Intermediate'?'Say it in your own words, then answer the likely pushback.':'Say the ask and reason in your own words.'}</p>}
    </details>
    <div className="space-y-2 border-t border-border pt-3">
     <h3 className="font-semibold">How did it go?</h3>
