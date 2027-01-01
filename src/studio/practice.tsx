@@ -1,7 +1,7 @@
 import {AttemptProgress} from './attempt-progress'
 import {exhaustedRetries,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {repeatPracticePath} from './retention'
-import {ConversationEntry,NextConversationLink} from './conversation-entry'
+import {ConversationEntry} from './conversation-entry'
 import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
 import {sessionReview} from './session-review'
 import {keepAudioRunning} from "./background-audio"
@@ -22,7 +22,7 @@ import {saveSkillInsight} from './nexus-store'
 import {Interview,resumeText} from './interview'
 import {displayCopy} from './display-copy'
 import {practiceMic} from './input'
-import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
+import {DailyWorkout,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -740,6 +740,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const studio=isFlow&&!interview&&!sales&&(!!custom||['experiment','custom','remix','solo'].some(k=>search.has(k)))
   const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)
   const shortcutPanel=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(search.has('custom'))setShortcut(0)},[search])
   const pack=search.get('pack')
   const salesPack=pack==='cold-call'||pack==='objections'
   const [threeStep,setThreeStep]=useState(false)
@@ -804,14 +805,13 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div>
   </section>
   const applyList=<div className="flow-index">
-    <NextConversationLink/>
     <h2>Real situations</h2>
     <div className="settings-group flow-option-list">{([
+      ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle'],
       ['interview=1','case','Interview preparation','Answer questions about your target role'],
       ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
       ['sales=1&pack=cold-call','phone','Cold calls','Opening, probing, pitching and closing'],
       ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
-      ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
     ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
   </div>
   const applyHomeActions=<>{homeActions}{replaceDialog}</>
@@ -933,12 +933,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       </>}
     </div>
   }
-  if(isFlow&&search.has('conversation')&&!active){
-    return <div className="flow-index conversation-page">
-      <Link className="return-link" to="/studio/flow"><span aria-hidden="true">‹</span> Back to Scenarios</Link>
-      <ConversationEntry/>
-    </div>
-  }
+  if(isFlow&&search.has('conversation')&&!active)return <Navigate replace to="/studio/flow?custom=1" state={locationState}/>
   const startButton = <button className={`${button} w-full`} disabled={sourceLoading || soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const sampleOffer=buyer.id==='founder'
     ? 'QueuePilot routes support tickets and flags potential SLA breaches in an existing help desk. An optional pilot covers one queue.'
@@ -963,8 +958,8 @@ export function PracticePage({ track:route }: { track: Track }) {
         <span id={"shortcut-hint-"+i} className="text-balance text-[11px] font-normal leading-tight text-muted">{["Talk it through","Vary delivery","Speak freely"][i]}</span>
       </button>})}
     </div>
-    <div id="training-options" ref={shortcutPanel} className="training-options">
-      {!active&&<CustomConversation previous={custom} disabled={soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>}
+    <div id="training-options" ref={shortcutPanel} className="training-options" hidden={active}>
+      <ConversationEntry key={repeatId??'rehearse'} previous={custom} disabled={active||soloBusy||practice.recovering||!geminiConfigured} start={config=>void practice.start(config)}/>
       {!active&&<Remix key={(repeatConfig?.itemId||'')+(repeatId||'')} previous={repeatConfig?.itemId==='remix'?repeatConfig:undefined} previousResult={repeatConfig?.itemId==='remix'?repeatResult:undefined} onRecording={setSoloBusy}/>}
       {!active&&<SoloPractice freestyle previous={repeatConfig?.itemId==='solo'?repeatConfig:undefined} previousResult={repeatConfig?.itemId==='solo'?repeatResult:undefined} onRecording={setSoloBusy} key={(repeatConfig?.itemId||'')+(repeatId||'')||'freestyle'} title="Freestyle" prompt=""/>}
     </div></>}

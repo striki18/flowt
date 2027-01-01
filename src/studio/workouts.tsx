@@ -172,25 +172,3 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
     </div>
   </details>
 }
-
-export function CustomConversation({previous,disabled,start}:{previous?:SessionConfig;disabled:boolean;start:(config:SessionConfig)=>void}){
-  const [situation,setSituation]=useState(previous?.context||'')
-  const [level,setLevel]=useState<NonNullable<SessionConfig['level']>>(previous?.level||'beginner')
-  const [consent,setConsent]=useState(false)
-  return <details className={panel} open={previous?true:undefined}>
-    <summary className="cursor-pointer font-medium">Rehearse a real conversation</summary>
-    <div className="mt-3 space-y-3 text-sm">
-      <label className="block">Who will you speak to, what is at stake and what outcome do you want?
-        <textarea aria-label="Conversation situation" maxLength={1500} rows={4} className="mt-2 w-full rounded-xl border border-border bg-background p-3" placeholder="I need to ask my manager for a deadline extension. The launch is in two days…" value={situation} onChange={e=>{setSituation(e.target.value);setConsent(false)}}/>
-      </label>
-      <select className="rounded-xl border border-border bg-background p-2" aria-label="Conversation pressure" value={level} onChange={e=>setLevel(e.target.value as typeof level)}>
-        <option value="beginner">Supportive</option><option value="intermediate">Sceptical</option><option value="advanced">Under pressure</option>
-      </select>
-      <Goals id="custom-conversation" level={level}/>
-      <label className="block"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Allow online AI processing. Others in this workspace can see the saved scenario and transcript.</label><p className="text-sm text-muted">Use fictional names and omit sensitive details.</p>
-      <button className={secondary} disabled={!consent||situation.trim().length<10||disabled} onClick={()=>start({
-        track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',level,other:'Counterpart',context:situation.trim(),prompts:['Open the exchange in character.']
-      })}>Start live rehearsal</button>
-    </div>
-  </details>
-}

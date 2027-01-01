@@ -1,27 +1,20 @@
 import {useState} from 'react'
 import {Link} from 'react-router'
-import {button,secondary,panel,Icon} from './layout'
+import {button,secondary,panel} from './layout'
 import {drills} from './catalog'
 import {makeMemory,openNexus,putRecord} from './nexus-store'
 import {recentConversations,saveConversation,situations,type RealConversation} from './real-conversation'
 import type {SessionConfig} from './services'
 
 const field='mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-base'
-const details='/studio/flow?conversation=1'
 const name=(id:string)=>drills.find(drill=>drill.id===id)?.name||id
-function rehearsal(item:RealConversation):SessionConfig{
- return {track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',
-   level:'beginner',other:'Counterpart',context:'Situation: '+item.situation+'\nIntended outcome: '+item.outcome,
-   prompts:['Open the exchange in character.']}
-}
-export function NextConversationLink(){
- return <Link className="growth-link feature conversation-link" to={details}><span>What’s coming up?<small>Rehearse a real conversation</small></span><Icon name="arrow"/></Link>
-}
-export function ConversationEntry(){
+export function ConversationEntry({previous,disabled,start}:{previous?:SessionConfig;disabled:boolean;start:(config:SessionConfig)=>void}){
  const [item,choose]=useState(()=>recentConversations()[0])
- const [situation,setSituation]=useState('')
- const [outcome,setOutcome]=useState('')
+ const [situation,setSituation]=useState(()=>previous?.context.replace(/^Situation: /,'').split('\nIntended outcome: ')[0]??'')
+ const [outcome,setOutcome]=useState(()=>previous?.context.split('\nIntended outcome: ')[1]??'')
  const [kind,setKind]=useState(0)
+ const [level,setLevel]=useState<NonNullable<SessionConfig['level']>>(previous?.level??'beginner')
+ const [consent,setConsent]=useState(false)
  const [error,setError]=useState('')
  const [note,setNote]=useState('')
  const [result,setResult]=useState<NonNullable<RealConversation['report']>['result']>()
@@ -31,10 +24,17 @@ export function ConversationEntry(){
  const [prepLevel,setPrepLevel]=useState('Beginner')
  const [hidden,hide]=useState(false)
  const [saved,markSaved]=useState(false)
- function find(){
-   const entry={id:crypto.randomUUID(),situation:situation.trim(),outcome:outcome.trim(),kind,createdAt:Date.now()}
-   try{saveConversation(entry);choose(entry);setResult(undefined);setNote('');setLine('');setDump('');setPushback('');hide(false);markSaved(false);setError('')}
-   catch{setError('Could not save this conversation on this device.');return}
+ function begin(){
+   const context=situation.trim()
+   if(context.length<10||disabled||!consent)return
+   const goal=outcome.trim()
+   const entry=item?.situation===context&&item.outcome===goal&&item.kind===kind?item:
+     {id:crypto.randomUUID(),situation:context,outcome:goal,kind,createdAt:Date.now()}
+   try{saveConversation(entry);choose(entry);if(entry!==item){setResult(undefined);setNote('')}setError('')}
+   catch{setError('The follow-up could not be saved on this device.')}
+   const prompt=previous?.context===context&&!goal?context:'Situation: '+context+(goal?'\nIntended outcome: '+goal:'')
+   start({track:'train',itemId:'custom-conversation',title:'Conversation rehearsal',subtitle:'Custom roleplay',
+     level,other:'Counterpart',context:prompt,prompts:['Open the exchange in character.']})
  }
  function reportBack(){
    if(!item||!result)return
@@ -49,23 +49,21 @@ export function ConversationEntry(){
      markSaved(true)
    }catch{setError('Could not save your line to Drop.')}
  }
- return <section className={panel+' space-y-3'} aria-label="Your next conversation">
-  <h1 className="font-display">Plan a conversation</h1>
-  <form className="space-y-2" onSubmit={e=>{e.preventDefault();find()}}>
-    <label className="block text-sm">Situation<textarea className={field} required maxLength={820} rows={2} value={situation} onChange={e=>setSituation(e.target.value)}/></label>
-    <label className="block text-sm">What do you want to happen?<input className={field} required maxLength={380} value={outcome} onChange={e=>setOutcome(e.target.value)}/></label>
+ return <details className={panel} open={previous?true:undefined}>
+  <summary className="cursor-pointer font-medium">Conversation setup</summary>
+  <div className="mt-3 space-y-3">
+  <form className="space-y-2" onSubmit={e=>{e.preventDefault();begin()}}>
+    <label className="block text-sm">Situation<textarea aria-label="Conversation situation" className={field} required maxLength={1500} rows={2} value={situation} onChange={e=>{setSituation(e.target.value);setConsent(false)}}/></label>
+    <label className="block text-sm">Intended outcome <span className="text-muted">· Optional</span><input className={field} maxLength={380} value={outcome} onChange={e=>{setOutcome(e.target.value);setConsent(false)}}/></label>
     <label className="block text-sm">Conversation type<select className={field} value={kind} onChange={e=>setKind(Number(e.target.value))}>{situations.map(([label],index)=><option value={index} key={label}>{label}</option>)}</select></label>
-    <button className={button} disabled={!situation.trim()||!outcome.trim()}>Find a rehearsal</button>
+    <label className="block text-sm">Conversation pressure<select className={field} value={level} onChange={e=>setLevel(e.target.value as typeof level)}>
+      <option value="beginner">Supportive</option><option value="intermediate">Sceptical</option><option value="advanced">Under pressure</option>
+    </select></label>
+    <label className="block text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Allow online AI processing. Others in this workspace can see the saved scenario and transcript.</label>
+    <p className="text-sm text-muted">Use fictional names and omit sensitive details.</p>
+    <button className={button} disabled={disabled||situation.trim().length<10||!consent}>Start rehearsal</button>
   </form>
   {error&&<p role="alert" className="text-sm">{error}</p>}
-  {item&&<>
-   <div className="space-y-2 border-t border-border pt-3">
-    <h3 className="font-medium">{item.situation}</h3><p className="text-sm text-muted">{item.outcome}</p>
-    <Link to="/studio/flow?custom=1" state={{customConfig:rehearsal(item)}} className={button}>Open Rehearse</Link>
-    <div className="flex flex-wrap gap-2">
-      {situations[item.kind]?.slice(1).map(id=><Link key={id} className={secondary} to={'/studio/train?drill='+id}>{name(id)}</Link>)}
-    </div>
-   </div>
    <details><summary className="cursor-pointer py-2 font-medium">One line, then say it</summary>
       {!hidden&&<div className="space-y-2">
        <label className="block text-sm">Level<select className={field} value={prepLevel} onChange={e=>setPrepLevel(e.target.value)}>{["Beginner","Intermediate","Advanced"].map(level=><option key={level}>{level}</option>)}</select></label>
@@ -77,17 +75,23 @@ export function ConversationEntry(){
       <button type="button" className={secondary} disabled={!oneLine.trim()||saved} onClick={()=>void saveLine()}>{saved?'Saved to Drop':'Save the one line to Drop'}</button></div>
       {hidden&&<p className="text-sm">{prepLevel==='Advanced'?'Say it to two different listeners. Change the emphasis while keeping the facts.':prepLevel==='Intermediate'?'Say it in your own words, then answer the likely pushback.':'Say the ask and reason in your own words.'}</p>}
    </details>
-   <div className="space-y-2 border-t border-border pt-3">
-    <h3 className="font-semibold">How did it go?</h3>
+   {item&&<details className="space-y-2 border-t border-border pt-3">
+    <summary className="cursor-pointer font-semibold">How did it go? <span className="text-sm font-normal text-muted">· Optional</span></summary>
+    <p className="text-sm">{item.situation}</p>{item.outcome&&<p className="text-sm text-muted">{item.outcome}</p>}
     {item.report?<p className="text-sm">Self-reported · {item.report.result}{item.report.note?' · '+item.report.note:''}</p>:<>
-      <label className="block text-sm">Did you get the outcome?<select className={field} value={result||''} onChange={e=>setResult(e.target.value as NonNullable<RealConversation['report']>['result'])}>
+      <label className="block text-sm">{item.outcome?'Did you get the outcome?':'Were you satisfied with how it went?'}<select className={field} value={result||''} onChange={e=>setResult(e.target.value as NonNullable<RealConversation['report']>['result'])}>
        <option value="">Choose an outcome</option>{['Yes','Partly','Not yet','Didn’t happen'].map(choice=><option key={choice}>{choice}</option>)}
       </select></label>
       <label className="block text-sm">Where did it get hard, or what did they misunderstand?<textarea className={field} rows={2} maxLength={800} value={note} onChange={e=>setNote(e.target.value)}/></label>
       <button type="button" className={secondary} disabled={!result} onClick={reportBack}>Save follow-up</button>
     </>}
     {item.report&&<><p className="text-sm">Try the weak spot again in another situation in a few days.</p><Link className={secondary} to="/studio/notes">Set a reminder in Drop</Link></>}
-   </div>
-  </>}
- </section>
+   </details>}
+   {item&&<details><summary className="cursor-pointer py-2">Related drills</summary>
+     <div className="flex flex-wrap gap-2">
+       {situations[item.kind]?.slice(1).map(id=><Link key={id} className={secondary} to={'/studio/train?drill='+id}>{name(id)}</Link>)}
+     </div>
+   </details>}
+  </div>
+ </details>
 }
