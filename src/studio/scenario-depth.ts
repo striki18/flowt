@@ -373,12 +373,15 @@ export const scenarioProfiles:Record<string,Profile>={
 
 type Buyer={id:string;name:string;role:string;company:string;tagline:string;pushback:string}
 type Scenario={id:string;title:string;brief:string}
-type Mode={id:'call'|'opener'|'objection';name:string;blurb:string}
-export function buildFlowConfig(buyer:Buyer,scenario:Scenario,mode:Mode,level:NonNullable<SessionConfig['level']>,priority:string):SessionConfig{
+type Mode={id:NonNullable<SessionConfig['mode']>;name:string;blurb:string}
+type BuyerSetup={tier:NonNullable<SessionConfig['salesTier']>;role:string;industry:string;cold?:boolean}
+export const followUpBrief=(priority:string)=>'In a brief previous call, the buyer named this priority: '+priority+' You didn’t agree a next step.'
+export function buildFlowConfig(buyer:Buyer,scenario:Scenario,mode:Mode,level:NonNullable<SessionConfig['level']>,priority:string,setup?:BuyerSetup):SessionConfig{
   const profile=scenarioProfiles[buyer.id+'/'+scenario.id]
   if(!profile)throw new Error('Missing scenario behaviour: '+buyer.id+'/'+scenario.id)
   const context=[
-    buyer.name+', '+buyer.role+' at '+buyer.company+'. Buyer personality: '+buyer.tagline+'. Priority: '+priority,
+    setup?'SELLER-SELECTED BUYER: '+JSON.stringify({name:buyer.name,role:setup.role.trim(),industry:setup.industry.trim()})+'. Buyer behaviour: '+buyer.tagline+'. Scenario priority: '+priority
+      :buyer.name+', '+buyer.role+' at '+buyer.company+'. Buyer personality: '+buyer.tagline+'. Priority: '+priority,
     'CURRENT SITUATION: '+profile.situation,
     'BUYING AUTHORITY: '+profile.authority,
     'NON-NEGOTIABLE CONSTRAINTS: '+profile.constraints,
@@ -387,7 +390,18 @@ export function buildFlowConfig(buyer:Buyer,scenario:Scenario,mode:Mode,level:No
     'WHAT EARNS PROGRESS: '+profile.progress,
     'WHEN TO DECLINE OR END: '+profile.exit,
     'MODE: '+mode.name+'. '+mode.blurb,
+    ...(setup?.cold&&mode.id!=='follow-up'?['OUTREACH: This is the first contact. Preserve the business problem but ignore any previous contact in the scenario. For a later-stage drill, simulate that part of this first call.']:[]),
+    ...(mode.id==='follow-up'?['PRIOR CONTACT: '+followUpBrief(priority)]:[]),
   ].join('\n')
-  const prompts=mode.id==='objection'?[profile.objections[0],...profile.objections.slice(1)]:[profile.opening,...profile.objections]
-  return {track:'flow',mode:mode.id,scenarioId:scenario.id,scenarioVersion,level,context,title:buyer.name,itemId:buyer.id,subtitle:mode.name+' · '+scenario.title,other:buyer.name,prompts}
+  const opening=mode.id==='objection'?profile.objections[0]:mode.id==='probing'
+    ? 'I have a minute. What would you like to know about how we work today?'
+    : mode.id==='pitching'?'Here’s what matters to me: '+priority+' How would your offer help?'
+    : mode.id==='closing'?'I need to go soon. What are you asking me to do next?'
+    : mode.id==='permission'?'Hello. I’m about to head into something. What’s this about?'
+    : mode.id==='gatekeeper'?'Who are you trying to reach, and what’s the call about?'
+    : mode.id==='ai-screener'?'Please state your name and the reason for your call.'
+    : mode.id==='follow-up'?'Hi. Could you remind me why you’re calling again?'
+    : setup?.cold?'Hello, this is '+buyer.name+'. What’s the call about?':profile.opening
+  const prompts=[opening,...(mode.id==='objection'?profile.objections.slice(1):profile.objections)]
+  return {track:'flow',mode:mode.id,scenarioId:scenario.id,scenarioVersion,level,context,title:buyer.name,itemId:buyer.id,subtitle:mode.name+' · '+scenario.title,other:mode.id==='ai-screener'?'AI screener':mode.id==='gatekeeper'?'Gatekeeper':buyer.name,prompts,...(setup?{salesTier:setup.tier}:{})}
 }

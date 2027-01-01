@@ -7,12 +7,13 @@ const load=async path=>{
   const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
   return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 }
-const {buyers,modes,buyerContext,drills,practiceSections,practiceSectionId}=await load('../src/studio/catalog.ts')
+const {buyers,modes,salesLevels,buyerContext,drills,practiceSections,practiceSectionId}=await load('../src/studio/catalog.ts')
 const {scenarioProfiles,buildFlowConfig,scenarioVersion}=await load('../src/studio/scenario-depth.ts')
 const cases=buyers.flatMap(buyer=>buyer.scenarios.map(scenario=>({buyer,scenario,key:buyer.id+'/'+scenario.id})))
 test('all 15 buyers and 40 existing scenarios have a unique behaviour profile',()=>{
   assert.equal(buyers.length,15)
   assert.equal(cases.length,40)
+  assert.deepEqual(salesLevels.flatMap(tier=>tier.buyers).sort(),buyers.map(buyer=>buyer.id).sort())
   assert.deepEqual(Object.keys(scenarioProfiles).sort(),cases.map(c=>c.key).sort())
   for(const field of ['situation','authority','constraints','hidden','progress','exit']){
     const values=Object.values(scenarioProfiles).map(p=>p[field])
@@ -26,7 +27,7 @@ test('all 15 buyers and 40 existing scenarios have a unique behaviour profile',(
     assert(p.objections.every(x=>x.length>10))
   }
 })
-test('all 120 scenario-mode combinations produce a bounded versioned conversation configuration',()=>{
+test('all scenario-mode combinations produce a bounded versioned conversation configuration',()=>{
   for(const {buyer,scenario,key} of cases)for(const mode of modes){
     const c=buildFlowConfig(buyer,scenario,mode,'intermediate',buyerContext[buyer.id].priority)
     const p=scenarioProfiles[key]
@@ -35,7 +36,10 @@ test('all 120 scenario-mode combinations produce a bounded versioned conversatio
     assert(c.context.length<=4000,key)
     for(const field of ['situation','authority','constraints','hidden','progress','exit'])assert(c.context.includes(p[field]),key+': '+field)
     assert(c.prompts.length<=10);assert(c.prompts.every(x=>x.length<=1000))
-    assert.equal(c.prompts[0],mode.id==='objection'?p.objections[0]:p.opening)
+    if(mode.id==='objection')assert.equal(c.prompts[0],p.objections[0])
+    else if(['call','opener'].includes(mode.id))assert.equal(c.prompts[0],p.opening)
+    else assert.notEqual(c.prompts[0],p.opening)
+    if(mode.id==='follow-up')assert.match(c.context,/PRIOR CONTACT:/)
   }
 })
 
@@ -68,7 +72,7 @@ test('behaviour coaching covers the existing catalogue and respects the benchmar
  for(const itemId of ['custom-conversation','solo','remix','interview']){
    assert.match(coachingFor({itemId},'assessment'),/existing goals/)
  }
- for(const mode of ['call','opener','objection']){
+ for(const {id:mode} of modes){
    const c={itemId:'skeptic',mode}
    assert.match(coachingFor(c,'live'),/buyer|caller/)
    assert.match(coachingFor(c,'assessment'),/observable behaviour/)
@@ -99,7 +103,7 @@ test('every progressive lesson changes its model twice',async()=>{
  const {drills,presentationDrill,trainLevelChallenge}=await load('../src/studio/catalog.ts')
  const {lessonFor}=await load('../src/studio/lessons.ts')
  const {goalsFor}=await load('../supabase/functions/flowt-api/goals.ts')
- const ids=drills.filter(d=>d.id!=='benchmark-speaking').map(d=>d.id).concat(presentationDrill.id,'custom-conversation','interview','solo','remix','opener','call','objection','Make the case','Compress it','Drop the jargon','Win trust','Recover','Tell a story')
+ const ids=drills.filter(d=>d.id!=='benchmark-speaking').map(d=>d.id).concat(presentationDrill.id,'custom-conversation','interview','solo','remix',...modes.map(mode=>mode.id),'Make the case','Compress it','Drop the jargon','Win trust','Recover','Tell a story')
  const levels=['beginner','intermediate','advanced']
  for(const id of ids)assert.equal(new Set(levels.map(level=>lessonFor(id,undefined,undefined,level)[2])).size,3,id)
  for(const level of levels){
@@ -181,4 +185,7 @@ test('Android groups every public-speaking, story and clarity drill without chan
   assert(practiceSections(false).some(section=>section.name==='Public speaking'))
   assert.equal(practiceSectionId('publicspeaking',false),'publicspeaking')
   assert.equal(practiceSectionId('negotiation',true),'negotiation')
+  const business=drills.filter(drill=>practiceSectionId(drill.category,true)==='business')
+  assert.deepEqual(business,drills.filter(drill=>['business','workwords'].includes(drill.category)))
+  assert(!practiceSections(true).some(section=>section.id==='workwords'))
 })

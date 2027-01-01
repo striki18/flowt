@@ -26,8 +26,8 @@ import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
 import {sessionVariation,spokenTargets} from './retention'
-import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
-import { buildFlowConfig, scenarioVersion } from './scenario-depth'
+import { buyerContext, buyers, promptFor, categories, drills, modes, salesLevels, trainLevelChallenge, type TrainDifficulty } from './catalog'
+import { buildFlowConfig, followUpBrief, scenarioVersion } from './scenario-depth'
 import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { prepareCapture, connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
@@ -659,7 +659,7 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   </section>
 }
 
-function Choice({active,disabled,onClick,title,detail,icon='chat'}:{active:boolean;disabled:boolean;onClick:()=>void;title:string;detail:string;icon?:'chat'|'phone'}){
+function Choice({active,disabled,onClick,title,detail,icon='chat'}:{active:boolean;disabled:boolean;onClick:()=>void;title:string;detail:string;icon?:'chat'|'phone'|'case'}){
   return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="flow-option">
     <FlowOptionContent title={title} detail={detail} icon={icon}/>
   </button>
@@ -706,6 +706,8 @@ export function PracticePage({ track:route }: { track: Track }) {
   const [source,setSource]=useState('')
   const [sourceError,setSourceError]=useState('')
   const [sourceLoading,setSourceLoading]=useState(false)
+  const [buyerRole,setBuyerRole]=useState('')
+  const [buyerIndustry,setBuyerIndustry]=useState('')
   async function loadSalesSource(file:File){
     setSourceLoading(true);setSourceError('')
     try{
@@ -734,13 +736,18 @@ export function PracticePage({ track:route }: { track: Track }) {
   useEffect(()=>{if(search.has('drill'))revealDrill()},[original.id])
   const priorPrompt=repeatId?requestedPrompt(past.filter(s=>s.id===repeatId),search.get('level'))?.split(' Recall check.')[0]:undefined
   const drill={...original}
-  const mode = modes.find(item => item.id === (pack==='objections'?'objection':search.get('mode'))) ?? modes[0]
-  const buyer = buyers.find(item => item.id === search.get('buyer')) ?? buyers[0]
+  const mode = modes.find(item => item.id === (pack==='objections'&&!search.has('mode')?'objection':search.get('mode'))) ?? modes[0]
+  const salesLevel=salesLevels.find(item=>String(item.id)===search.get('tier'))
+    ??salesLevels.find(item=>item.buyers.some(id=>id===search.get('buyer')))
+    ??salesLevels[0]
+  const levelBuyers=salesLevel.buyers.map(id=>buyers.find(item=>item.id===id)!)
+  const buyer = levelBuyers.find(item => item.id === search.get('buyer')) ?? levelBuyers[0]
   const scenario = buyer.scenarios.find(item => item.id === search.get('scenario')) ?? buyer.scenarios[0]
   const rawLevel=search.get('level')
   const requestedLevel=rawLevel==='beginner'||rawLevel==='intermediate'||rawLevel==='advanced'?rawLevel:undefined
   const adaptiveLevel = nextDifficulty(workspace.sessions,{track,itemId:isFlow?buyer.id:drill.id,mode:isFlow?mode.id:undefined,scenarioId:isFlow?scenario.id:undefined,scenarioVersion:isFlow?scenarioVersion:undefined,benchmark:!isFlow&&drill.id==='benchmark-speaking'})
-  const level=requestedLevel&&(isFlow||drill.id!=='benchmark-speaking')?requestedLevel:adaptiveLevel
+  const level=sales?(salesLevel.id<=2?'beginner':salesLevel.id<=4?'intermediate':'advanced')
+    : requestedLevel&&drill.id!=='benchmark-speaking'?requestedLevel:adaptiveLevel
   drill.prompt=priorPrompt||(presentation?presentationDrill.prompt:promptFor(original,past.length,level))
   const recall=drill.id==='word-of-the-day'&&priorPrompt?priorPrompt.match(/“([A-Za-z]+)” means ([^.]+)\./):null
   const phraseCue=drill.id==='natural-phrasing'&&priorPrompt?.includes(' · ')?priorPrompt.split(' · ')[0]:undefined
@@ -759,7 +766,8 @@ export function PracticePage({ track:route }: { track: Track }) {
     next.set(key, value)
     if(key==='drill')revealDrill()
     if (search.get(key)!==value) next.delete('level')
-    if (key === 'buyer') next.delete('scenario')
+    if (key === 'buyer'||key==='tier') next.delete('scenario')
+    if (key === 'tier') next.delete('buyer')
     if(key==='drill'){next.delete('apply');next.delete('takeaway')}
     setSearch(next, { replace: true, preventScrollReset: true })
   }
@@ -772,14 +780,14 @@ export function PracticePage({ track:route }: { track: Track }) {
   function begin() {
     const challenge = !isFlow && drill.id!=='benchmark-speaking' ? trainLevelChallenge(drill.id, level) : undefined
     const trainPrompt = challenge && !drill.prompt.endsWith(challenge) ? drill.prompt + ' Level challenge: ' + challenge : drill.prompt
-    const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id]?.priority||'A relevant business outcome') : {
+    const config: SessionConfig = isFlow ? buildFlowConfig(buyer,scenario,mode,level,buyerContext[buyer.id].priority,{tier:salesLevel.id,role:buyerRole,industry:buyerIndustry,cold:salesPack}) : {
       track, benchmark:drill.id==='benchmark-speaking', level, context: `${drill.tagline} Exercise: ${recall?recall[0]+' Recall check. Keep the answer private.':phraseCue?priorPrompt+' Recall check. Keep the example private.':trainPrompt}`, title: drill.name, itemId: drill.id, subtitle: categories.find(item => item.id === drill.category)?.name ?? 'Speaking drill', other: workplace?'Workplace counterpart':presentation?'Audience':drill.category==='negotiation'&&drill.id!=='negotiation-preparation'?'Counterpart / coach':'Coach',
       prompts: drill.id==='benchmark-speaking'?[drill.prompt]:[trainPrompt, 'Try it again. This time, use the feedback you just heard.', 'One more pass. Apply the correction and make the final line deliberate.'],
     }
     if(isFlow&&mode.id==='objection'&&threeStep)config.context+='\nApproach: Acknowledge, ask permission, ask a question.'
-    if(salesPack){
-      const material=source.trim()||"QueuePilot routes support tickets and warns teams before SLA breaches. It works with an existing help desk. Offer a pilot in one queue and agree on how to measure missed SLAs."
-      const context=config.context+'\nUse the reference as product facts. Ask for a concrete next step.\nPractice source (reference only):\n'+material
+    if(sales){
+      const material=source.trim()||sampleOffer
+      const context=config.context+'\nPractice source (product facts only):\n'+material
       if(context.length>4000){setSourceError('Shorten your product notes to fit this scenario.');return}
       config.context=context
     }
@@ -792,7 +800,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   if(!active&&!testing&&!bench.latest&&!browsing)return <Navigate replace to={benchmarkUrl} state={{fromApply:route==='flow'}}/>
   if(!active&&!practice.result&&!testing&&!isFlow&&!search.has('drill')&&!presentation){
     if(connecting||practice.recovering)return <p role="status">Loading practice…</p>
-    return <FlowHome sessions={workspace.sessions} today={search.has('today')}/>
+    return <FlowHome sessions={workspace.sessions} today={search.has('today')} browse={search.has('library')} section={search.get('section')}/>
   }
   if(testing||(!active&&practice.result?.config.benchmark&&!search.has('drill'))){
     const result=practice.result?.config.benchmark?practice.result:null
@@ -825,13 +833,16 @@ export function PracticePage({ track:route }: { track: Track }) {
     </div>
   }
   const startButton = <button className={`${button} w-full`} disabled={sourceLoading || soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
+  const sampleOffer=buyer.id==='founder'
+    ? 'QueuePilot routes support tickets and flags potential SLA breaches in an existing help desk. An optional pilot covers one queue.'
+    : 'Relay is a shared task and handoff tool. It assigns owners, tracks due dates and surfaces overdue work. An optional pilot covers one workflow.'
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && (isFlow||presentation||negotiation) ? 'flow-detail' : ''}>
-    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview?null:<>
-      <Link className="return-link" to="/studio/flow">Back to Apply</Link>
-      <PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"}/>
-    </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">Back to Apply</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">Back to Practice</Link>}
+    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview||sales?null:<>
+      <Link className="return-link" to="/studio/flow">‹ Back</Link>
+      <PageTitle label="Flow" title="Flow"/>
+    </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Back</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to={onPhone&&search.has('section')?'/studio/train?library=1&section='+encodeURIComponent(search.get('section')!):'/studio/train'}>‹ Back</Link>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Apply</Link>
     <h1 className="mb-3 font-display">Experiment</h1>
@@ -863,70 +874,71 @@ export function PracticePage({ track:route }: { track: Track }) {
         <div className="settings-group flow-option-list">{([
           ['interview=1','case','Interview preparation','Answer questions about your target role'],
           ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
-          ['sales=1&pack=cold-call','phone','Cold calls','Practise a B2B opener and next step'],
+          ['sales=1&pack=cold-call','phone','Cold calls','Opening, probing, pitching and closing'],
           ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
           ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
         ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
       </div>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
-      {!active&&sales&&mode.id==='objection'&&(salesPack||flowStep===3)&&<fieldset className={panel}><legend className="font-medium">Objection approach</legend>
-        <label className="block py-1"><input type="radio" name="objection-approach" checked={!threeStep} onChange={()=>setThreeStep(false)}/> Read the buyer and choose a response</label>
-        <label className="block py-1"><input type="radio" name="objection-approach" checked={threeStep} onChange={()=>setThreeStep(true)}/> Acknowledge, ask permission, ask one question</label>
-      </fieldset>}
-      {!active&&salesPack&&<section className={panel}>
-        <h2 className={h2}>{pack==='objections'?'B2B objection handling':'B2B cold call'}</h2>
-        <p className="mt-2 text-sm">Practise with a B2B buyer. Use QueuePilot or your own product notes.</p>
-        <details className="mt-2"><summary>Use your own product notes</summary>
-          <textarea value={source} onChange={e=>setSource(e.target.value)} maxLength={1600}
-            aria-label="Product notes" placeholder="Paste a short excerpt" className="mt-2 w-full rounded-xl border border-border bg-background p-3"/>
-          <label className="mt-2 block text-sm">Import a short PDF<input type="file" accept=".pdf" className="mt-1 block max-w-full" onChange={e=>{const file=e.target.files?.[0];if(file)void loadSalesSource(file)}}/></label>
-          {sourceError&&<p role="alert" className="text-sm">{sourceError}</p>}
-        </details>
-        <div className="mt-3">{startButton}</div>
-      </section>}
-      {!active && !salesPack && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
+      {!active && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className="sales-setup">
           <div className="flow-step-header">
-            {flowStep>0&&<button type="button" className="return-link" onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
-            <p className={eyebrow}>Step {flowStep+1} of 4</p>
+            {flowStep>0?<button type="button" className="return-link" onClick={()=>setFlowStep(old=>old-1)}>‹ Back</button>:<Link className="return-link" to="/studio/flow">‹ Back</Link>}
+            <p className="text-xs text-muted">{flowStep+1} of 4</p>
           </div>
+          <h1 className="studio-heading mb-4 font-display text-3xl">{salesPack?'Cold calls':'Sales calls'}</h1>
           {flowStep===0&&<>
-            <h2 className={`${h2} mt-4`}>What are we practising?</h2>
-            <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios</p>
-            <div className="settings-group flow-option-list mt-3">{modes.map(item=><Choice icon="phone" key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
-            <details className="mt-4 border-t border-border py-2"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
+            <h2 className={h2}>Choose a mode</h2>
+            <div className="settings-group flow-option-list mt-3">{modes.map(item=><Choice icon="phone" key={item.id} active={(search.has('mode')||pack==='objections')&&mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
           </>}
           {flowStep===1&&<>
-            <h2 className={`${h2} mt-4`}>Pick your buyer</h2>
-            <p className="mt-1 text-sm text-muted">Who would you like to practise with?</p>
-            <label className="sr-only" htmlFor="flow-buyer">Buyer</label>
-            <select id="flow-buyer" className={`${textField} mt-3 w-full font-medium`} value={buyer.id} onChange={e=>{choose('buyer',e.target.value);setFlowStep(2)}}>{buyers.map(item=><option key={item.id} value={item.id}>{item.name} — {item.role}</option>)}</select>
-            <div className="mt-3 rounded-xl border border-border bg-background p-3"><p className="font-semibold">{buyer.name}</p><p className="text-sm text-muted">{buyer.role} · {buyer.company}</p><p className="mt-2 text-sm">{buyer.tagline}</p><p className="mt-2 text-sm"><strong>What matters:</strong> {buyerContext[buyer.id]?.priority}</p><p className="mt-1 text-sm"><strong>How to approach:</strong> {buyerContext[buyer.id]?.approach}</p><p className="mt-1 text-sm"><strong>Likely objection:</strong> “{buyer.pushback}”</p><p className="mt-2 text-xs text-muted">{buyer.scenarios.length} scenarios: {buyer.scenarios.map(s=>s.title).join(' · ')}</p></div>
-            <button type="button" className={`${button} mt-3`} onClick={()=>setFlowStep(2)}>Continue</button>
+            <h2 className={h2}>Choose a buyer</h2>
+            <label className="mt-3 block text-sm font-medium">Difficulty
+              <select className={textField+' mt-1 block w-full'} value={salesLevel.id} onChange={e=>choose('tier',e.target.value)}>
+                {salesLevels.map(tier=><option key={tier.id} value={tier.id}>{tier.id} · {tier.name}</option>)}
+              </select>
+            </label>
+            <div className="settings-group flow-option-list mt-3">{levelBuyers.map(item=><Choice icon="case" key={item.id} active={buyer.id===item.id} disabled={active} title={item.name} detail={item.tagline} onClick={()=>{choose('buyer',item.id);setFlowStep(2)}}/>)}</div>
           </>}
           {flowStep===2&&<>
             <h2 className={`${h2} mt-4`}>Pick a scenario</h2>
-            <p className="mt-1 text-sm text-muted">{buyer.name} · {buyer.scenarios.length} situations. {buyerContext[buyer.id]?.priority}</p>
+            <p className="mt-1 text-sm text-muted">{buyer.name} · Level {salesLevel.id}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <label className="min-w-0 text-sm font-medium">Job title
+                <input className={textField+' mt-1 block w-full'} list="sales-job-titles" value={buyerRole} onChange={e=>setBuyerRole(e.target.value)} maxLength={70} placeholder="Optional"/>
+                <datalist id="sales-job-titles">{['Founder','Head of Sales','Operations Manager','IT Director','Finance Director','Procurement Manager'].map(role=><option key={role} value={role}/>)}</datalist>
+              </label>
+              <label className="min-w-0 text-sm font-medium">Industry
+                <input className={textField+' mt-1 block w-full'} list="sales-industries" value={buyerIndustry} onChange={e=>setBuyerIndustry(e.target.value)} maxLength={70} placeholder="Optional"/>
+                <datalist id="sales-industries">{['SaaS','Manufacturing','Healthcare','Retail','Financial services','Logistics','Education'].map(industry=><option key={industry} value={industry}/>)}</datalist>
+              </label>
+            </div>
             <div className="settings-group flow-option-list mt-3">{buyer.scenarios.map(item=><Choice key={item.id} active={scenario.id===item.id} disabled={active} title={item.title} detail={item.brief} onClick={()=>{choose('scenario',item.id);setFlowStep(3)}} />)}</div>
           </>}
           {flowStep===3&&<>
             <h2 className={`${h2} mt-4`}>Ready to practise</h2>
             <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name} · {scenario.title}</p>
-            <p className="mt-1 text-sm text-muted">{scenario.brief}</p>
-            <p className="mt-1 text-xs text-muted">Difficulty: {level}{requestedLevel?' (comparable repeat)':''}</p>
+            {!salesPack&&<p className="mt-1 text-sm text-muted">{scenario.brief}</p>}
+            {mode.id==='follow-up'&&<p className="mt-2 text-sm">{followUpBrief(buyerContext[buyer.id].priority)}</p>}
+            <p className="mt-1 text-xs text-muted">Level {salesLevel.id} · {salesLevel.name}{buyerRole&&' · '+buyerRole}{buyerIndustry&&' · '+buyerIndustry}</p>
             <Goals id={buyer.id} level={level} mode={mode.id}/>
-            <div className="mt-4 max-w-xs">{startButton}</div>
+            <div className="settings-group mt-3 px-3">
+              {!source&&<p className="pt-3 text-sm text-muted">{sampleOffer}</p>}
+              <details className="py-2"><summary>{source?'Edit your product notes':'Use your own product'}</summary>
+                <textarea value={source} onChange={e=>{setSource(e.target.value);setSourceError('')}} maxLength={1600} aria-label="Product notes" placeholder="Or paste your own product notes" className="mt-2 w-full rounded-xl border border-border bg-background p-3"/>
+                <label className="mt-2 block pb-2 text-sm">Import a short PDF<input type="file" accept=".pdf" className="mt-1 block max-w-full" onChange={e=>{const file=e.target.files?.[0];if(file)void loadSalesSource(file)}}/></label>
+              </details>
+              {mode.id==='objection'&&<details className="border-t border-border py-2"><summary>Objection approach</summary>
+                <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={threeStep} onChange={e=>setThreeStep(e.target.checked)}/> Acknowledge, ask permission, ask one question</label>
+              </details>}
+            </div>
+            {sourceError&&<p role="alert" className="text-sm">{sourceError}</p>}
+            <div className="practice-start-dock mt-4">{startButton}</div>
           </>}
       </section> : <TrainLibrary drill={drill} level={level} unlockedLevel={adaptiveLevel} repeat={Boolean(requestedLevel)} onChoose={id=>choose('drill',id)} onChooseLevel={chooseLevel} startAction={startButton} />)}
 
       {!active&&sales&&!salesPack&&<SoloPractice onRecording={setSoloBusy} key={isFlow?scenario.id:drill.id} title={isFlow?buyer.name+' · '+scenario.title:drill.name} prompt={isFlow?scenario.brief:drill.prompt}/>}
     </div>
-    {!active && sales && !salesPack && flowStep===3 && <div className="practice-dock fixed inset-x-0 z-20 border-t border-border bg-card md:hidden">
-      <div className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{buyer.name}</p><p className="mt-0.5 truncate text-xs text-muted">{scenario.title}</p></div>
-        <div className="shrink-0">{connected&&geminiConfigured?startButton:<Link className={button} to="/studio/settings">Loading <Icon name="arrow"/></Link>}</div>
-      </div>
-    </div>}
     <LeaveDialog practice={practice} />
   </div>
 }

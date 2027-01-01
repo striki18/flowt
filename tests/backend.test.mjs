@@ -180,14 +180,20 @@ test('unrecognized scenario versions and version tags on Train tasks are rejecte
   assert.equal(geminiCalls().length,0)
 })
 test('sales drills preserve the selected scenario without violating the call-only column constraint',async()=>{
-  for(const mode of ['call','opener','objection']){
+  for(const mode of ['call','opener','objection','probing','pitching','closing','permission','follow-up','gatekeeper','ai-screener']){
     reset()
     const flow={...config,track:'flow',itemId:'founder',mode,scenarioId:'busy-morning',
-      scenarioVersion:'flowt-scenario-v2',title:'Founder roleplay',other:'Rohan'}
+      scenarioVersion:'flowt-scenario-v2',title:'Buyer roleplay',other:'Rohan',salesTier:5}
     assert.equal((await invoke({action:'start',config:flow,accent:'uk'})).status,200)
     assert.equal(inserted.scenario_id,mode==='call'?'busy-morning':null)
     assert.equal(inserted.config.scenarioId,'busy-morning')
     assert.equal(inserted.config.scenarioVersion,'flowt-scenario-v2')
+    assert.equal(inserted.config.salesTier,5)
+    if(mode!=='call'){
+      const prompt=geminiCalls()[0].body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+      assert.match(prompt,/After the completed exchange, say “Coach feedback”/)
+      assert.match(prompt,/suggest one short line/)
+    }
   }
 })
 

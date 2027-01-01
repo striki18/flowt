@@ -8,6 +8,7 @@ import {trackProgress} from './track-progress'
 import {recentConversations} from './real-conversation'
 import type {Result} from './services'
 import {recommend} from './recommend'
+import {onPhone} from './phone-reminders'
 import './growth.css'
 import './track-overview.css'
 type Rows={sessions:Result[]}
@@ -39,11 +40,15 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
    return {key,count,intensity:date>today||!count?0:count<=2?1:count<=4?2:count<=7?3:4}
  })
  const sessionLink=(row:Result)=>url+'history&session='+encodeURIComponent(row.id)
- return <div className="track-overview">
+ return <div className="track-overview" data-phone-track={onPhone||undefined}>
    <section className="settings-group track-summary" aria-label="Speaking progress">
-   <div className="track-section"><h2>Improved on retry</h2>
+   <div className="track-section track-hero"><h2>{onPhone?'Retry improvement':'Improved on retry'}</h2>
      {retry?<><p>{retry.row.config.title} · {stamp(retry.row)}</p>
-       <p className="track-change">{retry.before} of {retry.total} → {retry.after} of {retry.total} goals met</p>
+       {onPhone?<div className="track-retry-pair">
+         <div><small>Earlier attempt</small><strong>{retry.before}<span> / {retry.total}</span></strong></div>
+         <div><small>Retry</small><strong>{retry.after}<span> / {retry.total}</span></strong></div>
+         <span className="track-pair-label">Verified goals met</span>
+       </div>:<p className="track-change">{retry.before} of {retry.total} → {retry.after} of {retry.total} goals met</p>}
        <ul className="track-changes">{retry.gains.map(goal=><li key={goal.label}>
          <strong>{goal.label}</strong><small className="track-badge">Not yet → Met</small>
          {goal.note&&<p>{goal.note}</p>}
@@ -52,7 +57,7 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
        <div className="track-comparison-links"><Link to={sessionLink(retry.prior)}>Earlier attempt</Link><Link to={sessionLink(retry.row)}>Retry</Link></div>
      </>:<p>Changes appear after two comparable attempts with verified goals.</p>}
    </div>
-   <div className="track-section"><h2>Stuck later</h2>
+   <div className="track-section"><h2>{onPhone?'Held up later':'Stuck later'}</h2>
      {held?<><Link to={sessionLink(held.row)} className="track-goal">{held.label} ›</Link>
        <p>Verified again {Math.floor((held.row.finishedAt-held.from)/86400000)} days later · {held.row.config.title}</p>
      </>:<p>No delayed match yet.</p>}

@@ -19,15 +19,18 @@ export const categoryIcons={
 type Category = typeof categories[number]['id']
 export function practiceSectionId(category:Category,mergeStructure:boolean):Category{
   if(mergeStructure&&(category==='publicspeaking'||category==='expression'))return 'control'
+  if(mergeStructure&&category==='workwords')return 'business'
   return category
 }
 
 export function practiceSections(mergeStructure:boolean){
   return categories
-    .filter(section=>section.id!=='expression'&&(!mergeStructure||section.id!=='publicspeaking'))
+    .filter(section=>section.id!=='expression'&&(!mergeStructure||!['publicspeaking','workwords'].includes(section.id)))
     .map(section=>mergeStructure&&section.id==='control'
       ? {...section,name:'Structure & story',blurb:'Organise ideas, tell stories and speak to an audience.'}
-      : section)
+      : mergeStructure&&section.id==='business'
+        ? {...section,blurb:'Workplace conversations and precise wording.'}
+        : section)
 }
 
 const drill = (category: Category, id: string, name: string, tagline: string, prompt: string) => ({ category, id, name, tagline, prompt })
@@ -291,8 +294,25 @@ export const buyerContext: Record<string,{priority:string;approach:string}> = {
 export const modes = [
   { id: 'call', name: 'Full call', blurb: 'Run the whole cold call, opener to next step.' },
   { id: 'opener', name: 'Opener drill', blurb: 'Your first 30 seconds — three tries, quick feedback.' },
+  { id: 'permission', name: 'Ask for time', blurb: 'Earn a brief moment or arrange a callback.' },
   { id: 'objection', name: 'Objection drill', blurb: 'Rapid-fire objections, one after another.' },
+  { id: 'probing', name: 'Probing', blurb: 'Uncover what matters to the buyer.' },
+  { id: 'pitching', name: 'Pitching', blurb: 'Connect your product to a buyer need.' },
+  { id: 'closing', name: 'Closing', blurb: 'Agree on a specific next step.' },
+  { id: 'follow-up', name: 'Follow-up', blurb: 'Reconnect with a reason and a clear ask.' },
+  { id: 'gatekeeper', name: 'Gatekeeper', blurb: 'State your purpose and ask for the right route.' },
+  { id: 'ai-screener', name: 'AI screener', blurb: 'Give a clear reason for calling or leave a message.' },
 ] as const
+export type SalesMode = typeof modes[number]['id']
+
+export const salesLevels = [
+  { id: 1, name: 'Supportive', buyers: ['founder','hardware','principal'] },
+  { id: 2, name: 'Busy', buyers: ['gatekeeper','owner','clinic'] },
+  { id: 3, name: 'Sceptical', buyers: ['skeptic','marketing','salesmanager'] },
+  { id: 4, name: 'Demanding', buyers: ['it-manager','hr','ecommerce'] },
+  { id: 5, name: 'High pressure', buyers: ['finance','procurement','plant'] },
+] as const
+export type SalesTier = typeof salesLevels[number]['id']
 
 const tool = (id: string, name: string, allowance: string, url: string, note: string, monthly = false) =>
   ({ id, name, allowance, url, note, monthly })

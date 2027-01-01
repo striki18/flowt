@@ -1,3 +1,4 @@
+import type {SalesMode,SalesTier} from './catalog'
 import {scope,identity} from './account-session'
 import {displayCopy} from './display-copy'
 export type Track = 'train' | 'flow'
@@ -13,7 +14,7 @@ export type Assessment = {
   attempts?:{first:number;last:number;value:number;note:string;quote:string}[]
   language?:{turn:number;kind:'word'|'phrase'|'sentence';intent:string;target:string;quote:string;hint:string;use:boolean}[]
  sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{baseline?:boolean;assisted?:boolean;eligible?:boolean;uncertain?:boolean;needsRecording:string[];reviewTimes?:number[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
-export type SessionConfig = { variant?:number;recall?:string;recallCue?:string; track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: 'call' | 'opener' | 'objection'; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
+export type SessionConfig = { variant?:number;recall?:string;recallCue?:string; track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: SalesMode; salesTier?: SalesTier; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }
 export type Workspace = { sessions: Result[]; used: Record<string, string>; settings: Settings }
 export type Connection = { workspace: Workspace; geminiConfigured: boolean; liveModel: string; assessModel: string }

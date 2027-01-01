@@ -1,4 +1,4 @@
-import {Icon} from './studio/layout'
+import {FlowtMark,Icon} from './studio/layout'
 import { Link, Navigate, useParams } from "react-router";
 import "./marketing.css";
 
@@ -67,7 +67,7 @@ const features = [
 
 function FeatureNav() {
   return <header className="feature-nav">
-    <Link to="/features" className="feature-brand"><span className="feature-mark"><Icon name="audio" size={18}/></span>Flowt</Link>
+    <Link to="/features" className="feature-brand"><span className="feature-mark"><FlowtMark size={19}/></span>Flowt</Link>
     <nav aria-label="Studio"><Link className="feature-button" to="/studio">Open Studio</Link></nav>
   </header>;
 }

@@ -296,9 +296,9 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 @media (max-width:767px) {
   .settings-group details[name=preferences][open]>summary::after {color:white;opacity:1}
   .settings-group details[name=preferences][open]>summary {
-    margin:4px -12px 10px;padding-inline:12px;border-radius:14px;background:var(--navy);color:white
+    margin:4px -12px 10px;padding-inline:12px;border-radius:14px;background:var(--control-fill);color:white
   }
-  .settings-group .theme-picker input:checked+span,
+  .settings-group .theme-picker input:checked+span{background:var(--control-fill);border-color:transparent;color:white}
 }
 
 

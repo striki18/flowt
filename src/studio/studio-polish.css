@@ -140,3 +140,42 @@
 .studio-main .library-shell .library-compose button[type=submit],
 .studio-main .reader-deck [data-play],
 .studio-main .reader-deck .voice-tuning button{background:var(--control-fill);color:white}
+
+.studio-main .sales-setup .flow-step-header{min-height:44px;margin-bottom:.5rem}
+.studio-main .sales-setup .flow-step-header p{letter-spacing:normal;text-transform:none}
+.studio-main .sales-setup .flow-option-detail{white-space:normal}
+.studio-main .sales-setup summary{display:flex;align-items:center;min-height:44px}
+
+.studio-main [data-phone-drop] .drop-header{gap:4px}
+.studio-main [data-phone-drop] .drop-header h1{font-size:1.85rem;letter-spacing:-.035em}
+.studio-main [data-phone-drop] .drop-header>div{gap:4px}
+.studio-main [data-phone-drop] .drop-segments{grid-auto-columns:max-content;justify-content:space-between;overflow-x:auto;scrollbar-width:thin;background:none;border:0;border-radius:0}
+.studio-main [data-phone-drop] .drop-segments>button{min-height:44px;border:0;border-radius:10px;padding-inline:8px;font-size:.75rem}
+.studio-main [data-phone-drop] .library-feed:not(.search-results)>div:first-child{margin-top:0}
+.studio-main [data-phone-drop] .library-feed>div{width:100%;min-width:0}
+.studio-main [data-phone-drop] .library-feed .drop-card{display:flex;flex-direction:column;width:100%;min-width:0;max-width:none;margin-inline:0;padding:4px 12px 10px;box-shadow:none}
+.studio-main [data-phone-drop] .library-feed .drop-card[data-task]{padding-inline:12px}
+.studio-main [data-phone-drop] :is(.drop-entry-copy,.drop-card:has([aria-label="Set task time"]) .drop-entry-copy){padding-inline-end:0}
+.studio-main [data-phone-drop] .drop-footer{order:-1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.studio-main [data-phone-drop] .drop-action-strip{position:static;align-items:center;margin:-4px -8px -2px auto}
+.studio-main [data-phone-drop] .drop-status-icon{display:grid;place-items:center}
+.studio-main [data-phone-drop] .drop-status-star{padding-inline:8px;color:#945c00}
+.studio-main [data-phone-drop] .drop-status-star svg{fill:currentColor}
+.studio-main [data-phone-drop] .drop-status-task{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:8px;border-radius:9px;color:#10715a;font-size:.75rem;font-weight:600}
+.studio-main [data-phone-drop] .drop-status-task:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+.studio-main [data-phone-drop] .drop-status-bell{color:#6c48a4}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .studio-main [data-phone-drop] .drop-status-star{color:#ffc65d}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .studio-main [data-phone-drop] .drop-status-task{color:#6bdfb5}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .studio-main [data-phone-drop] .drop-status-bell{color:#c7a6ff}
+.studio-main [data-phone-drop] .drop-card audio{max-width:100%}
+.studio-main [data-phone-drop] .drop-reminder{margin-block:4px 0}
+
+.studio-main [data-phone-track] .track-summary{display:grid;gap:10px;border:0;background:transparent;overflow:visible}
+.studio-main [data-phone-track] .track-summary>.track-section{border:1px solid var(--color-border);border-radius:16px;background:var(--color-card)}
+.studio-main [data-phone-track] .track-hero h2{font-size:1.05rem;letter-spacing:-.02em}
+.track-retry-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.track-retry-pair>div{background:var(--color-background);border-radius:12px;padding:8px 10px}
+.track-retry-pair>div:nth-child(2){background:var(--color-accent)}
+.track-retry-pair strong{display:block;font-size:1.65rem;font-variant-numeric:tabular-nums;font-weight:650;line-height:1.2}
+.track-retry-pair :is(small,strong>span,.track-pair-label){font-size:.75rem;color:var(--color-muted)}
+.track-pair-label{grid-column:1/-1}

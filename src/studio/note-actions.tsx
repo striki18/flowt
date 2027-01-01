@@ -12,7 +12,7 @@ export function formatReminder(at:number){
   return new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
 }
 
-export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:string;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean}){
+export function Suggestion({initial,existing,save,dismiss,disabled,allowCompletion=true}:{initial:string;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean;allowCompletion?:boolean}){
   const [when,setWhen]=useState(initial)
   const [editing,edit]=useState(!initial||existing)
   const at=new Date(when).getTime()
@@ -24,7 +24,7 @@ export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:str
     <div className="flex flex-wrap gap-x-3">
       <button disabled={disabled||!(at>Date.now())} className="min-h-10 font-semibold disabled:opacity-50" onClick={()=>at>Date.now()?save(at):edit(true)}>Confirm</button>
       {!editing&&<button onClick={()=>edit(true)}>Change time</button>}
-      {existing&&<><button disabled={disabled} onClick={()=>save(undefined,true)}>Complete</button><button disabled={disabled} onClick={()=>save()}>Remove</button></>}
+      {existing&&<>{allowCompletion&&<button disabled={disabled} onClick={()=>save(undefined,true)}>Complete</button>}<button disabled={disabled} onClick={()=>save()}>Remove</button></>}
       <button className="min-h-10" onClick={dismiss}>Dismiss</button>
     </div>
   </div>

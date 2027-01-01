@@ -48,7 +48,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
 
   const negotiating=skill.id==="negotiation"
   return <div className="min-w-0 space-y-4">
-    {!negotiating&&<>
+    {!negotiating&&!onPhone&&<>
     <div className="mb-1 flex items-center justify-between"><p className="kicker">Select skill</p><button className="min-h-11 px-2 text-sm font-medium text-primary lg:hidden" aria-controls="flow-skills" aria-expanded={expandedSkills} onClick={()=>expandSkills(v=>!v)}>{expandedSkills?"Show less":"Show all"}</button></div>
     <div id="flow-skills" ref={list} style={expandedSkills?{maxHeight:"none"}:undefined} className={`skill-strip flex min-w-0 gap-1 overflow-x-auto snap-x lg:grid ${onPhone?'lg:grid-cols-7':'lg:grid-cols-8'}`} role="group" aria-label="Choose a skill">
       {sections.filter(c=>c.id!=="negotiation").map(category => {
@@ -85,7 +85,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
           <details key={drill.id}>
             <summary className="drill-label">{skill.name} · {level}</summary>
             <div className="level-panel">
-            <p className="mb-3 text-sm text-muted">{skill.id==="workwords"?"Respond to a colleague or client, then try again in a new situation.":skill.id === "negotiation" && drill.id !== "negotiation-preparation" ? "Practise with a negotiating counterpart, then get spoken feedback before a retry." : "Your coach gives spoken feedback between attempts."}</p>
+            <p className="mb-3 text-sm text-muted">{drill.category==="workwords"?"Respond to a colleague or client, then try again in a new situation.":skill.id === "negotiation" && drill.id !== "negotiation-preparation" ? "Practise with a negotiating counterpart, then get spoken feedback before a retry." : "Your coach gives spoken feedback between attempts."}</p>
           {!isBenchmark && <div className="mt-1">
             <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Level</p>{repeat && <span className="text-xs text-muted">Fixed difficulty practice</span>}</div>
             <div role="group" aria-label="Exercise difficulty" className="studio-segments mt-2">
@@ -105,7 +105,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
 
         <blockquote aria-label="Your prompt">{drill.prompt}</blockquote>
         <Goals id={drill.id} level={level}/>
-        {challenge&&skill.id!=="workwords"&&!isBenchmark&&<details className="mb-3 text-sm"><summary className="cursor-pointer py-1">Level challenge</summary>{challenge}</details>}
+        {challenge&&drill.category!=="workwords"&&!isBenchmark&&<details className="mb-3 text-sm"><summary className="cursor-pointer py-1">Level challenge</summary>{challenge}</details>}
         <div className="practice-start-dock">{startAction}</div>
       </section>
     </div>

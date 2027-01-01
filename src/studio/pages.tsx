@@ -21,6 +21,7 @@ import { button, dateKey, eyebrow, h2, Icon, PageTitle, panel, secondary, useStu
 import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
 import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
+import {ProviderKeys} from './provider-keys'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
 
@@ -246,6 +247,7 @@ export function SettingsPage() {
           <button className={button} disabled={!geminiKey.trim()} type="submit">{keySaved?'Replace key':'Save key'}</button>
         </form>
         <p className="mt-3 text-xs text-muted">Get a free key at aistudio.google.com/apikey.</p>
+        <ProviderKeys/>
       </section></details>
         <DeviceBackup/>
         <Link className="return-link" to="/studio/track?section=archive">Data downloads ›</Link>

@@ -18,7 +18,7 @@ const paths = {
   case:'M3 7h18v14H3zM8 7V4h8v3M3 12l9 2 9-2M12 13v3',
   backup:'M5 17H4a4 4 0 0 1 1-8 7 7 0 0 1 14 0 4 4 0 0 1 0 8h-1M12 21V10m-4 4 4-4 4 4',
   chat:'M21 11a9 8 0 0 1-12 7.5L3 21l1.6-5.5A9 8 0 1 1 21 11Z M8 11h.1m4 0h.1m4 0h.1',
-  drop:'M4 5h16l-6 7v5l-4 2v-7L4 5Z',
+  drop:'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z M12 7.5v9m-3.5-3.5 3.5 3.5 3.5-3.5',
   pin:'M8 4h8m-7 0v6l-3 4v2h12v-2l-3-4V4m-3 12v5',
   clock:'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0Zm-10-6v6l4 2',
   more:'M5 12h.1m6.9 0h.1m6.9 0h.1',
@@ -33,11 +33,20 @@ const paths = {
   settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z M10 2h4l1 3 2 .8 3-1 2 3-2 2v3l2 2-2 3-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-3 2-2v-3l-2-2 2-3 3 1L9 5z',
   arrow: 'M5 12h14 M12 5l7 7-7 7',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21a2 2 0 0 0 4 0',
+  star:'M12 2.5 15 8.7l6.8 1-4.9 4.8 1.2 6.8-6.1-3.2-6.1 3.2 1.2-6.8-4.9-4.8 6.8-1Z',
+  task:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 13l2 2 5-5',
   key: 'M15 2a5 5 0 0 0-4.5 7.3L3 17v4h4v-3h3v-3l3-3A5 5 0 1 0 15 2Z M17 7h.01',
 }
 
 export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: number }) {
   return <svg aria-hidden="true" className="shrink-0" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'audio' ? 2.4 : 1.8} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+}
+
+export function FlowtMark({size=22}:{size?:number}){
+  return <svg aria-hidden="true" className="shrink-0" width={size} height={size} viewBox="14 12 72 76" fill="none">
+    <path d="M20 50C30 36 40 36 50 50C60 64 70 64 80 50Z" fill="currentColor" opacity=".72"/>
+    <path d="M27.7 80.4C42.7 84.5 43.7 55.3 48 41.4C51.1 29.5 57.1 15.3 65.4 22.7M20 50C30 36 40 36 50 50C60 64 70 64 80 50" stroke="currentColor" strokeWidth="6.8" strokeLinecap="round"/>
+  </svg>
 }
 
 const navigation = [
@@ -134,7 +143,7 @@ export function StudioLayout() {
     <div className="studio-shell flex min-h-dvh flex-col bg-background pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0">
       <header className="studio-header sticky top-0 z-20 border-b border-border/70 bg-background">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-5 md:py-3">
-          <Link to="/home" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><Icon name="audio" /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
+          <Link to="/home" className="group flex min-h-11 items-center gap-2.5" aria-label="Flowt home"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white shadow-xs transition-transform group-hover:-rotate-6"><FlowtMark /></span><span className="font-display text-lg font-semibold tracking-tight">Flowt</span></Link>
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
             {navigation.map(([id, label, icon]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{id!=='notes'&&<Icon name={icon}/>} {label}</NavLink>)}
           </nav>

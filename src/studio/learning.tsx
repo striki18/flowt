@@ -106,7 +106,7 @@ function Example({lesson,storageKey,attempted}:{lesson:readonly string[];storage
 
 export function Goals({id,level,mode,round}:{id:string;level?:string;mode?:string;round?:string}){
  const {workspace}=useStudio()
- const attempted=workspace.sessions.some(row=>row.config.itemId===id&&row.turns>0)
+ const attempted=workspace.sessions.some(row=>row.config.itemId===id&&(!mode||row.config.mode===mode)&&row.turns>0)
  const lesson=lessonFor(id,id==='presentation'?undefined:mode,round,level)
  const key=JSON.stringify(['flowt.example',scope,id,mode,round,level])
  const items=goalsFor(id,level,mode,round)

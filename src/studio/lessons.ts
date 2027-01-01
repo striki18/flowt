@@ -91,6 +91,13 @@ remix:['Keep the meaning while changing the delivery.','An earlier start would b
 call:['Ask about the problem before suggesting a next step.','Can I book a demo?','What slows your team down most right now?'],
 opener:['Give a reason to listen and ask permission.','I’d like to introduce our company.','I’m calling about delays. May I ask one quick question?'],
 objection:['Clarify the concern so your response fits.','But we’re worth it.','When you say expensive, what are you comparing it with?'],
+probing:['Follow up on the detail you just heard.','Would you like a demo?','You mentioned slow handoffs. Where do they usually stall?'],
+pitching:['Connect one capability to the buyer’s stated problem.','We have plenty of automation features.','You said owners are hard to find. Relay shows who owns each handoff.'],
+closing:['Ask for one realistic next step with a time.','I’ll follow up sometime.','Could you and the queue lead review one pilot workflow with me on Tuesday?'],
+permission:['State why you called, then ask for a short, specific amount of time.','Do you have a few minutes?','I’m calling about late handoffs. Can I take twenty seconds to explain?'],
+'follow-up':['Name the prior contact, give a reason to reconnect and ask one question.','Just checking in.','Last time you mentioned late handoffs. Is that still a priority this month?'],
+gatekeeper:['Give a clear reason and ask who handles it.','Just put me through.','Who looks after order handoffs? I’m calling about a way to flag delays.'],
+'ai-screener':['State your name and one specific reason for calling.','I want to talk to someone.','I’m Alex from Relay. I’m calling about late order handoffs.'],
 }
 
 export function lessonFor(id:string,mode?:string,round?:string,level?:string):Lesson {
@@ -191,5 +198,12 @@ remix:['Starting early cuts traffic and gives us time to prepare.','Even if morn
 'Tell a story':['Sam left early … and caught the first pitch.','Sam hated early starts until he saw his son play.'],
 call:['You mentioned delays. Where does work usually stall?','If onboarding is the risk, would a one-team pilot help?'],
 opener:['You’re busy. May I take twenty seconds to explain the call?','I’ll keep it brief. Is reducing delays still a priority?'],
+probing:['Where does the handoff get stuck, and who feels that delay first?','Which is more urgent this month: late handoffs or missing owners?'],
+pitching:['Relay shows the current owner, so your team knows who to call about a delay.','Relay flags missed handoffs. It won’t fix the underlying staffing shortage.'],
+closing:['Could we test one queue on Tuesday with the support lead?','If Tuesday’s too soon, who should I send the pilot outline to by Friday?'],
+permission:['I can hear you’re busy. Is twenty seconds okay, or would tomorrow be better?','Understood. Is there a better time, or would you prefer I leave it here?'],
+'follow-up':['You asked about setup last time. Is setup still the deciding factor?','You said the timing was wrong. Has that changed, or should I close the loop?'],
+gatekeeper:['Could I leave a short message for the person who owns order handoffs?','Thanks. I’ll use the vendor inbox you suggested.'],
+'ai-screener':['I’m Alex from Relay. Our tool flags overdue handoffs. Is the ops team available?','Please tell the ops team Alex from Relay called about late handoffs.'],
 objection:['Is the concern the annual cost or when payment falls?','If switching is the concern, would a small trial change anything?'],
 }

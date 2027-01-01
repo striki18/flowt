@@ -867,7 +867,7 @@ export function NotesPage() {
     setSelected(id);
   };
   return (
-    <div data-library={view}
+    <div data-library={view} data-phone-drop={onPhone||undefined}
       className={
         view !== "graph" && !active && !importOpen
           ? "library-shell mx-auto max-w-3xl"
@@ -875,7 +875,7 @@ export function NotesPage() {
       }
     >
       <title>Drop — Flowt</title>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="drop-header flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 font-display text-4xl">{view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
         <div className="flex items-center gap-4">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
@@ -893,7 +893,7 @@ export function NotesPage() {
       {!active&&view!=="graph"&&(
               <input
                 id="nexus-search"
-                aria-label="Search all memories"
+                aria-label="Search notes, links and tasks"
                 type="search"
                 value={search}
                 onChange={(e) => {
@@ -904,7 +904,7 @@ export function NotesPage() {
                 className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm"
               />
       )}
-      <nav
+      {(!onPhone||(!active&&!importOpen&&view!=="graph"))&&<nav
         aria-label="Drop sections"
         className="studio-segments drop-segments"
       >
@@ -921,8 +921,8 @@ export function NotesPage() {
             {tab.label}
           </button>
         ))}
-      </nav>
-      {view === "tasks" && !searching && !active && !recording && due.length > 0 && (
+      </nav>}
+      {!onPhone && view === "tasks" && !searching && !active && !recording && due.length > 0 && (
         <details className="settings-group drop-due">
           <summary><Icon name="bell" size={18}/>Due tasks <span className="text-muted">{due.length}</span></summary>
           <div className="max-h-32 overflow-auto">
@@ -937,12 +937,12 @@ export function NotesPage() {
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="drop-action-menu fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-2 text-foreground backdrop:bg-black/30">
         {menu&&<div className="grid" onClick={()=>sheet.current?.close()}>
-          {menu.task==='open'&&<button className="drop-menu-row" onClick={()=>setTask(menu,'done')}>Done</button>}
+          {menu.task==='open'&&(!onPhone||!menu.remindAt)&&<button className="drop-menu-row" onClick={()=>setTask(menu,'done')}>Done</button>}
           {menu.remindAt&&menu.task!=='done'&&<button className="drop-menu-row" onClick={()=>schedule(menu,Date.now()+10*60000,false,true)}><Icon name="clock"/> Snooze 10 min</button>}
           <button className="drop-menu-row" onClick={()=>pin(menu)}><Icon name="pin"/> {menu.pinned?'Unpin':'Pin'}</button>
           <button className="drop-menu-row" onClick={()=>openReminder(menu)}><Icon name="bell"/> {menu.remindAt?'Edit reminder':'Convert to reminder'}</button>
           <button className="drop-menu-row" onClick={()=>focus(menu.id)}>Edit</button>
-          {!menu.bookId&&<button className="drop-menu-row" onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
+          {!menu.bookId&&(!onPhone||!menu.remindAt)&&<button className="drop-menu-row" onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
           <button className="drop-menu-row" onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
           <button className="drop-menu-row" onClick={async()=>{
             try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
@@ -952,7 +952,7 @@ export function NotesPage() {
           <button className="drop-menu-row">Cancel</button>
         </div>}
       </dialog>
-      {status && (
+      {status && (!onPhone||status!=="Saved.") && (
         <p role="status" className="text-xs text-muted">
           {status}
         </p>
@@ -1109,8 +1109,8 @@ export function NotesPage() {
                         </p>
                       )}
                     <div {...(item&&!disabled&&!recording&&!transcribing&&!voiceDraft?hold(item):{})} className="library-message select-none drop-card" data-task={item?.task} data-kind={item?.bookId?'book':item?.url?'link':row?'audio':'note'}>
-                      {view==='favourites'&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
-                      {item?.task&&<button type="button" role="checkbox" aria-checked={item.task==="done"} aria-label={(item.task==="done"?"Reopen ":"Complete ")+titleFor(item)} className="task-check" disabled={disabled} onClick={()=>setTask(item,item.task==="open"?"done":"open")}>
+                      {view==='favourites'&&!onPhone&&<Artwork title={item?.title||item?.url||'Voice'} banner/>}
+                      {!onPhone&&item?.task&&<button type="button" role="checkbox" aria-checked={item.task==="done"} aria-label={(item.task==="done"?"Reopen ":"Complete ")+titleFor(item)} className="task-check" disabled={disabled} onClick={()=>setTask(item,item.task==="open"?"done":"open")}>
                         <span aria-hidden="true">{item.task==="done"?"✓":""}</span>
                       </button>}
                       {item?.bookId ? (
@@ -1135,7 +1135,7 @@ export function NotesPage() {
                           onClick={() => focus(item.id)}
                         >
                           {item.url&&<span className="link-story">
-                            {view!=='favourites'&&<LinkArt item={item} fallback={<Artwork title={item.url} banner/>}/>}
+                            {(onPhone||view!=='favourites')&&<LinkArt item={item} fallback={<Artwork title={item.url} banner/>}/>}
                             {(item.pageSnapshot?.title||titleFor(item))!==item.url.split('/')[2]&&<span className="link-domain">{item.url.split('/')[2]}</span>}
 
                             {view!=="home"&&item.pageSnapshot?.description&&<span className="line-clamp-2 text-sm text-muted">{item.pageSnapshot.description}</span>}
@@ -1160,10 +1160,10 @@ export function NotesPage() {
                       )}
 
                       {item&&proposal?.id===item.id?
-                        <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
-                        item?.remindAt&&<button className="drop-reminder" aria-label="Scheduled reminder" disabled={disabled} onClick={()=>openReminder(item)}>
-                          <Icon name="bell" size={15}/><span><strong>{formatReminder(item.remindAt)}</strong>
-                          {item.snoozed&&<small>Snoozed · one alert</small>}</span>
+                        <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt} allowCompletion={!onPhone} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
+                        item?.remindAt&&<button className="drop-reminder" aria-label={onPhone&&item.remindAt<=clock?"Reminder time passed":"Scheduled reminder"} disabled={disabled} onClick={()=>openReminder(item)}>
+                          {!onPhone&&<Icon name="bell" size={15}/>}<span><strong>{formatReminder(item.remindAt)}</strong>
+                          {onPhone&&item.remindAt<=clock?<small>Time passed</small>:item.snoozed&&<small>Snoozed · one alert</small>}</span>
                         </button>}
                       {row && (
                         <div className="text-xs">
@@ -1231,9 +1231,9 @@ export function NotesPage() {
                           </div>
                         </div>
                       )}
-                      <div className="drop-meta flex items-center gap-2 text-[11px] text-muted">
+                      <div className="drop-footer"><div className="drop-meta flex items-center gap-2 text-[11px] text-muted">
                         {item?.pinned&&<span className="drop-pinned"><Icon name="pin"/>Pinned</span>}
-                        {item?.favourite && <span>★</span>}
+                        {!onPhone&&item?.favourite&&<span>★</span>}
                         <time>
                           {new Date(createdAt).toLocaleString(undefined, {
                             ...(searching ? { month: "short", day: "numeric" } : {}),
@@ -1243,11 +1243,14 @@ export function NotesPage() {
                         </time>
                       </div>
                       {item&&<div className="drop-action-strip">
-                        {item.task==='open'&&!item.remindAt&&<button type="button" className="drop-icon-action" aria-label="Set task time" title="Set task time" disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>openReminder(item)}><Icon name="bell" size={17}/></button>}
+                        {onPhone&&item.favourite&&<span className="drop-status-icon drop-status-star" role="img" aria-label="Favourite" title="Favourite"><Icon name="star" size={16}/></span>}
+                        {onPhone&&item.task&&!item.remindAt&&<button type="button" aria-label={(item.task==='done'?'Reopen ':'Mark done: ')+titleFor(item)} className="drop-status-task" disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>setTask(item,item.task==='open'?'done':'open')}><Icon name="task" size={20}/><span>{item.task==='done'?'Reopen':'Mark done'}</span></button>}
+                        {(onPhone?!!item.remindAt:item.task==='open'&&!item.remindAt)&&<button type="button" className={'drop-icon-action'+(onPhone?' drop-status-bell':'')} aria-label={item.remindAt?'Edit scheduled reminder':'Set task time'} title={item.remindAt?'Edit scheduled reminder':'Set task time'} disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>openReminder(item)}><Icon name="bell" size={20}/></button>}
                         {item&&<button type="button" className="drop-icon-action drop-more" aria-label={'Actions for '+titleFor(item)} title="Actions"
                           disabled={disabled||recording||transcribing||!!voiceDraft}
                           onClick={()=>openActions(item)}><Icon name="more" size={18}/></button>}
                       </div>}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1334,6 +1337,7 @@ export function NotesPage() {
                       key={active.id+":"+active.remindAt}
                       initial={active.remindAt?localDate(active.remindAt):suggestedTime(active.body)}
                       existing={!!active.remindAt}
+                      allowCompletion={!onPhone}
                       disabled={disabled}
                       save={(at,done)=>schedule(active,at,done)}
                       dismiss={()=>setSelected(null)}

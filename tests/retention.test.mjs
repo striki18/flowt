@@ -148,7 +148,7 @@ test('Business Vocabulary schedules only repeated evidence and links back to Tra
  assert.equal(buildReviewPlans([first],start+day).length,0)
  const plans=buildReviewPlans([first,second],start+day)
  assert.equal(plans.length,1)
- assert.equal(repeatPracticePath(plans[0].baseline.config),'/studio/flow?drill=workwords-terms&level=intermediate')
+ assert.equal(repeatPracticePath(plans[0].baseline.config),'/studio/train?drill=workwords-terms&level=intermediate')
  assert.equal(buildReviewPlans([first,second,row(2,8)],start+2*day)[0].passes,1)
 })
 

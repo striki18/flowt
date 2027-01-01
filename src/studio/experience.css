@@ -118,7 +118,7 @@
 @media(min-width:1024px){.studio-main .skill-strip svg{margin-bottom:10px}}
 @media(max-width:350px){.studio-main .skill-strip button{grid-template-columns:18px minmax(0,1fr) 80px 8px;gap:6px}}
 
-.studio-main [data-library=home] .library-message[data-kind=link]{width:min(95%,390px);max-width:95%}
+.studio-main [data-library=home]:not([data-phone-drop]) .library-message[data-kind=link]{width:min(95%,390px);max-width:95%}
 [data-library=home] .link-story .print-art{width:70px;height:60px}
 [data-library=home] .library-message[data-kind=link] button>strong{font-size:17px}
 .studio-main .skill-strip{max-height:152px}

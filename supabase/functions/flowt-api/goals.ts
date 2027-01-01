@@ -91,6 +91,13 @@ const catalogue:Record<string,string[]> = {
   'solo': ["State one main idea","Use a relevant detail","End with a clear point","Connect ideas smoothly","Vary tempo deliberately"],
   'opener': ["Give a reason for calling","Explain why it matters","Ask one clear question","Adjust to the buyer’s response","Earn permission to continue"],
   'objection': ["Acknowledge the actual concern", "Ask a relevant question", "Respond to one familiar objection", "Follow up on what the buyer said", "Respect a genuine refusal and close politely"],
+  'probing': ['Ask an open question about the buyer’s situation','Listen to the answer before pitching','Follow up on one detail','Check the problem or its impact in your own words','Clarify the priority when the buyer gives an evasive answer'],
+  'pitching': ['Name the stated buyer need','Connect one supported capability to that need','Describe the benefit plainly','Answer a follow-up without inventing facts','Explain a relevant trade-off or limit of the offer'],
+  'closing': ['Use what the buyer said to frame the close','Propose a specific action and timing','Check if the buyer agrees','Confirm the owner and timing or offer a workable alternative','Resolve a late objection or exit respectfully if there is no fit'],
+  'permission': ['Give a concise reason for calling','Ask for a specific amount of time','Wait for and respect the answer','Offer a callback after a time objection','Respect a firm no without pressuring the buyer'],
+  'follow-up': ['Accurately refer to the prior conversation','Give a relevant reason to reconnect','Ask one clear question or propose a next step','Adjust the ask after hearing what has changed','Close the loop respectfully if the priority has changed'],
+  'gatekeeper': ['Name the intended contact or team','State an honest reason for calling','Ask for the right channel or callback time','Leave a useful message if the contact is unavailable','Respect a firm refusal and close politely'],
+  'ai-screener': ['State your name clearly','Give a concise, accurate reason for calling','Respond to the screening decision','Answer a clarification directly or leave a useful message','Handle a failed transfer politely and leave a clear callback request if offered'],
   'call': ["Explain the reason for calling","Discover the buyer’s priority","Suggest a next step","Answer an objection with evidence","Secure a specific follow-up"],
 }
 export function goalsFor(id:string,level='beginner',mode?:string,round?:string){

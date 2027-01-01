@@ -93,9 +93,10 @@ export function repeatPracticePath(config:Result['config']){
     if(config.mode)query.set('mode',config.mode)
     query.set('buyer',config.itemId)
     if(config.scenarioId)query.set('scenario',config.scenarioId)
+    if(config.salesTier)query.set('tier',String(config.salesTier))
   }else query.set('drill',config.itemId)
   query.set('level',config.level||'beginner')
-  return '/studio/'+(config.itemId==='presentation'||(config.itemId.startsWith('negotiation-')||config.itemId.startsWith('workwords-'))?'flow':config.track)+'?'+query.toString()
+  return '/studio/'+(config.itemId==='presentation'||config.itemId.startsWith('negotiation-')?'flow':config.track)+'?'+query.toString()
 }
 
 export type JournalEntry = {

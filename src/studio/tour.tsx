@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Icon } from "./layout";
+import { FlowtMark, Icon } from "./layout";
 
 import "./tour.css";
 
@@ -274,7 +274,7 @@ export function Tour() {
       <header>
         <span>
           <i>
-            <Icon name="audio" size={20} />
+            <FlowtMark size={20} />
           </i>
           Flowt
         </span>

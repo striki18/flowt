@@ -29,7 +29,7 @@ export function attemptMetrics(row,m){
 export function sameRetryPrompt(a,b,sameBrief=false){
   const x=a.config,y=b.config
   return (x.itemId!=='interview'||sameBrief)&&a.id!==b.id&&a.finishedAt<b.finishedAt&&
-    ['track','itemId','title','context','mode','scenarioId','scenarioVersion','level','benchmark','variant','recall','recallCue']
+    ['track','itemId','title','context','mode','scenarioId','scenarioVersion','level','salesTier','benchmark','variant','recall','recallCue']
       .every(key=>x[key]===y[key])&&JSON.stringify(x.prompts)===JSON.stringify(y.prompts)
 }
 
