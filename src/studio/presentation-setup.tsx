@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router'
-import {button,secondary,panel,eyebrow} from './layout'
+import {button,secondary,panel,eyebrow,FlowOptionContent} from './layout'
 import {scope} from './account-session'
 import {Goals} from './learning'
 import {resumeText} from './interview'
@@ -59,15 +59,15 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
     checkpoint(plan,0);start(config)
    }catch(e){warn((e as Error).message)}
  }
- const choices=(options:string[],choose:(v:string)=>void)=><div className="grid grid-cols-2 gap-2">{options.map(o=><button key={o} className={secondary} onClick={()=>choose(o)}>{o}</button>)}</div>
+ const choices=(options:string[],choose:(v:string)=>void)=><div className="settings-group flow-option-list">{options.map(o=><button key={o} className="flow-option" onClick={()=>choose(o)}><span className="flow-option-title flex-1">{o}</span></button>)}</div>
  const heading=['How would you like to practise?','What are you presenting?', 'Who’s your audience?','What’s your objective?','How much time do you have?','How would you like to practise?',p.topic][step]
  return <section className={panel+' presentation-setup space-y-3 break-words'}>
  {pitchPack&&step===6&&<button className="text-sm text-primary underline" onClick={()=>go(0)}>Use your own material</button>}
- {step>0&&<button className="text-sm text-primary" disabled={busy} onClick={()=>{go(step-1);warn('')}}>‹ Back</button>}
+ {step>0&&<button className="return-link" disabled={busy} onClick={()=>{go(step-1);warn('')}}>Back</button>}
  <h2 className="text-lg font-semibold">{heading}</h2>
  {step===0&&<>
  {draft&&<button className={secondary+' w-full'} onClick={()=>load(draft.p,draft.index)}>Continue · {draft.p.topic} · Section {draft.index+1}</button>}
- {['Present a topic','Present from material'].map((label,i)=><button className={(i?secondary:button)+' w-full'} key={label} onClick={()=>{set({...defaults,material:!!i});write('');link('');select(0);go(1)}}>{label}</button>)}
+ <div className="settings-group flow-option-list">{(['Present a topic','Present from material'] as const).map((label,i)=><button className="flow-option" key={label} onClick={()=>{set({...defaults,material:!!i});write('');link('');select(0);go(1)}}><FlowOptionContent title={label} icon={i?'book':'mic'}/></button>)}</div>
  {history.length>0&&<details><summary className="py-2 cursor-pointer">Previous presentations</summary>{history.map(s=><div key={s.id} className="py-3 border-b border-border text-sm"><p>{s.config.title} · {s.config.subtitle}</p><div className="flex justify-between gap-2"><button className="py-2 text-primary" onClick={()=>load(planOf(s.config)!)}>Practise again</button><Link className="py-2 text-primary" to={'/studio/track?section=history&session='+s.id}>Review</Link></div></div>)}</details>}
  </>}
  {step===1&&<>
@@ -91,7 +91,7 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
  <label className="block text-sm">Custom minutes (1–20)<input className={field} type="number" min="1" max="20" value={p.minutes||''} onChange={e=>update({minutes:Number(e.target.value)})}/></label>
  <button className={button} disabled={!Number.isInteger(p.minutes)||p.minutes<1||p.minutes>20} onClick={()=>go(5)}>Next</button></>}
  {step>=2&&step<=4&&<button className="text-primary text-sm py-2" onClick={()=>{if(step===4)update({minutes:5});go(step+1)}}>Skip</button>}
- {step===5&&(['Guided','Rehearsal','Realistic'] as const).map((style,i)=><button className="block w-full text-left py-3 border-b border-border" key={style} onClick={()=>{update({style});go(6)}}>{style}<small className="block text-muted">{['Feedback and retries by section','Speak uninterrupted','Audience questions and objections'][i]}</small></button>)}
+ {step===5&&<div className="settings-group flow-option-list">{(['Guided','Rehearsal','Realistic'] as const).map((style,i)=><button className="flow-option" key={style} onClick={()=>{update({style});go(6)}}><FlowOptionContent title={style} detail={['Feedback and retries by section','Speak uninterrupted','Audience questions and objections'][i]} icon={(['book','mic','chat'] as const)[i]}/></button>)}</div>}
  {step===6&&<>
  <p className={eyebrow}>{level} · {p.style}</p>
  <p className="text-sm">{p.audience} · {p.objective} · {p.minutes} min</p>

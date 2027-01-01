@@ -784,8 +784,11 @@ export function PracticePage({ track:route }: { track: Track }) {
   const startButton = <button className={`${button} w-full`} disabled={sourceLoading || soloBusy || active || practice.recovering || !geminiConfigured} onClick={begin}><Icon name={isFlow ? 'phone' : 'mic'} />{active ? 'Practice in progress' : practice.result ? 'Start again' : isFlow ? `Start ${mode.id === 'call' ? 'call' : 'drill'}` : 'Start drill'}</button>
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
-  return <div className={applyHome?'flow-index':!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview?null:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">Back to Apply</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">Back to Practice</Link>}
+  return <div className={applyHome?'flow-index':!active && (isFlow||presentation||negotiation) ? 'flow-detail' : ''}>
+    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview?null:<>
+      <Link className="return-link" to="/studio/flow">Back to Apply</Link>
+      <PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"}/>
+    </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">Back to Apply</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">Back to Practice</Link>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Apply</Link>
     <h1 className="mb-3 font-display">Experiment</h1>
@@ -823,7 +826,6 @@ export function PracticePage({ track:route }: { track: Track }) {
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
         ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
       </div>}
-      {!active&&(sales||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">Back to Apply</Link>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
       {!active&&sales&&mode.id==='objection'&&(salesPack||flowStep===3)&&<fieldset className={panel}><legend className="font-medium">Objection approach</legend>
         <label className="block py-1"><input type="radio" name="objection-approach" checked={!threeStep} onChange={()=>setThreeStep(false)}/> Read the buyer and choose a response</label>
@@ -841,8 +843,10 @@ export function PracticePage({ track:route }: { track: Track }) {
         <div className="mt-3">{startButton}</div>
       </section>}
       {!active && !salesPack && ((!isFlow&&!presentation&&shortcut<0)||sales) && (isFlow ? <section className={panel}>
-          <p className={eyebrow}>Step {flowStep+1} of 4</p>
-          {flowStep>0&&<button type="button" className={`${secondary} mt-3`} onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
+          <div className="flow-step-header">
+            {flowStep>0&&<button type="button" className="return-link" onClick={()=>setFlowStep(old=>Math.max(0,old-1))}>Back</button>}
+            <p className={eyebrow}>Step {flowStep+1} of 4</p>
+          </div>
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
             <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios</p>

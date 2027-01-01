@@ -114,6 +114,12 @@
 .studio-main .interview-consent input{margin-top:.2rem}
 .studio-main .interview-actions{display:grid;gap:.75rem;margin-top:1rem}
 .studio-main .presentation-setup{max-width:690px}
+.studio-main .flow-detail{max-width:690px;margin-inline:auto}
+.studio-main .flow-step-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.studio-main .flow-step-header>p{margin-inline-start:auto}
+.studio-main :is(.flow-step-header,.presentation-setup) .return-link{margin:0}
+.studio-main [aria-label="Training shortcuts"] button[aria-expanded=true]{background:var(--control-fill);border-color:transparent;color:white}
+.studio-main [aria-label="Training shortcuts"] button[aria-expanded=true] :is(svg,span){color:inherit}
 .studio-main :is(
  .flow-option-list>.flow-option,
  .skill-strip>button,
