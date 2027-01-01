@@ -1,7 +1,7 @@
 import {speechWords} from './speech-words.mjs'
 import {learnerTimeline} from './learner-timeline.mjs'
 
-// Android-only PCM analysis. No network, credentials or model-generated counts.
+// Shared PCM analysis. No network, credentials or model-generated counts.
 export function measure(samples,turns,duration,lost=0){
   const n=Math.floor(samples.length/160), energy=[],frames=[],gaps=[],sounds=[],pitch=[]
   const {learner:users,dialogue,reliable,windows}=learnerTimeline(turns,n*20)
@@ -84,9 +84,11 @@ export function measure(samples,turns,duration,lost=0){
   const count=words.reduce((total,turn)=>total+turn.length,0)
   const repeats=words.reduce((s,row)=>s+row.filter((w,i)=>i&&w.toLowerCase()===row[i-1].toLowerCase()).length,0)
   const pace=elapsed>=3000&&count?Math.round(count*60000/elapsed):null
-  const ok=reliable&&active>=1600&&pitch.length>=20&&peak>.006&&noise<peak*.35&&clipped/(sorted.length*160)<.01&&lost<500&&
-    Math.abs(duration*1000-n*20)<Math.max(2200,duration*60)&&pace>=25&&pace<=275
+  const signalOkay=reliable&&active>=1600&&pitch.length>=20&&peak>.006&&noise<peak*.35&&clipped/(sorted.length*160)<.01&&lost<500&&
+    Math.abs(duration*1000-n*20)<Math.max(2200,duration*60)
+  const ok=signalOkay&&pace>=25&&pace<=275
   return {version:4,reconstructed,ok,active,elapsed,pace,span,repeats,count,dialogue,first:frames[0]?.start*20,
+    signalOkay,pauseMs:gaps.map(g=>g.length),
     windows, gaps:gaps.sort((a,b)=>b.length-a.length).slice(0,6),pauseCount:gaps.length,longPauseCount:gaps.filter(g=>g.length>=1800).length,
     sounds:sounds.slice(0,40),seconds:n/50}
 }
@@ -104,8 +106,8 @@ export function agrees(r,m){
   if(!a?.words||Math.abs(a.words-m.count)>Math.max(3,m.count*.15))return false
   if(a.speakingSeconds&&Math.abs(a.speakingSeconds-m.active/1000)>Math.max(2,a.speakingSeconds*.3))return false
   const pauseCount=a.pauses?.count
-  if(Number.isFinite(pauseCount)&&Math.abs(pauseCount-m.pauseCount)>Math.max(3,m.pauseCount*.25))return false
-  if(a.elapsedPace&&Math.abs(a.elapsedPace-m.pace)>Math.max(15,m.pace*.2))return false
+  if(Number.isFinite(pauseCount)&&Math.abs(pauseCount-m.pauseCount)>Math.max(2,m.pauseCount*.15))return false
+  if(a.elapsedPace&&Math.abs(a.elapsedPace-m.pace)>Math.max(12,m.pace*.1))return false
   // Never treat a clean caption alone as evidence of a filler-free run.
   if(r.config.itemId==='no-fillers'){
     const events=r.score.coverage?.events||[]

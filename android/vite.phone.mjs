@@ -19,7 +19,11 @@ export default defineConfig(async env=>{
     }
     return value as T`)
    }
-   if(file==='comparison.ts')swap('return validScoredAttempt(r)&&r.score.rubricVersion','return trusted(r)&&validScoredAttempt(r)&&r.score.rubricVersion')
+   if(file==='comparison.ts'){
+    swap('return validScoredAttempt(r)&&r.score.rubricVersion','return trusted(r)&&validScoredAttempt(r)&&r.score.rubricVersion')
+    swap("r.config.itemId!=='no-fillers'","(r.config.itemId!=='no-fillers'||phoneFillerCount(r)!==undefined)")
+    swap("fillerClaim.test([goal.label,goal.note].join(' '))","(fillerClaim.test([goal.label,goal.note].join(' '))&&phoneFillerCount(attempt)===undefined)")
+   }
    if(file==='voice-settings.tsx'){
     swap('const [ready, list]', 'const [checked,check]=useState(false);const [ready, list]')
     swap('.then(list)', '.then(items=>{list(items);check(true)})')
@@ -75,6 +79,7 @@ export default defineConfig(async env=>{
     swap('  const verifiedFillers=confirmedFillerCount(result.score)', '  const verifiedFillers=phoneFillerCount(result)')
     swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
     swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
+    code=code.replaceAll('Confirmed fillers','Confirmed um / uh')
     swap('    {score.breakdown&&<p', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom}/>\n    {score.breakdown&&<p')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
     swap('    {score.analytics&&<div', '    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>\n    {score.analytics&&trusted(result)&&<div')

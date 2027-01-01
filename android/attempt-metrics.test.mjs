@@ -24,6 +24,7 @@ test('replay points to learner evidence and chooses one correction',()=>{
   assert.equal(reviewMoment(row,partial).label,'Possible filler')
   assert.equal(reviewMoment(row,partial).correction,undefined)
   assert.equal(reviewMoment(row,{...partial,acoustic:[]}).label,'Pause · 2.2 s')
+  assert.equal(reviewMoment(row,{...partial,acoustic:[]}).correction,undefined)
   assert.equal(reviewMoment(row,{...partial,acoustic:[],gaps:[{at:10,length:1790}]}).at,1000)
   assert.equal(reviewMoment({...row,recording:false},mic),null)
 })

@@ -438,10 +438,10 @@ test('Rehearse pressure changes the exchange and checks the outcome without inve
  }
 })
 
-test('audio audit repairs learner captions, verifies fillers and retries missing skills once',async()=>{
+test('audio audit uses recording timing, repairs learner captions and verifies fillers',async()=>{
   reset()
   storedConfig={...config,itemId:'state-point-first'}
-  const turns=[{speaker:'coach',text:'I haven’t imported'}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.'}]
+  const turns=[{speaker:'coach',text:'I haven’t imported',startMs:0,endMs:1000}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.',startMs:1500,endMs:17500}]
   let calls=0
   modelResponse=body=>++calls===1?{unclearAudio:false,verbatim:'I have an important meeting. I walk each morning',fillerEvents:[{role:'hesitation',second:2,word:'mm',anchor:'I walk each morning'}]}:calls===2?{
     ...goodResponse([goodSkill,{...goodSkill,name:'Control',issue:'Required repetition due to missed audio cues.'}]),
@@ -449,7 +449,8 @@ test('audio audit repairs learner captions, verifies fillers and retries missing
     fillerEvents:[{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
   }:{skills:[{...goodSkill,name:'Pauses'},{...goodSkill,value:2},{...goodSkill,name:'Discovery'}]}
   const form=new FormData()
-  form.set('payload',JSON.stringify({action:'finish',id,turns,duration:20,removalKey:crypto.randomUUID(),recordedAt:Date.now()-10000}))
+  const activity={speakingMs:5000,listeningMs:1200,pausesMs:[1600],timing:{activeMs:6000,elapsedMs:9800,pausesMs:[540,1070]}}
+  form.set('payload',JSON.stringify({action:'finish',id,turns,duration:20,activity,removalKey:crypto.randomUUID(),recordedAt:Date.now()-10000}))
   form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
   const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
   const {result}=await res.json()
@@ -459,6 +460,10 @@ test('audio audit repairs learner captions, verifies fillers and retries missing
   assert.equal(result.transcript[0].text,turns[0].text)
   assert.match(result.transcript[1].text,/important meeting/)
   assert.equal(result.score.analytics.fillers,1)
+  const a=result.score.analytics
+  assert.equal(a.source,'recording-estimate')
+  assert.equal(a.elapsedPace,Math.round(a.words*60000/9800))
+  assert.equal(a.pauses.count,2)
   assert.deepEqual(result.score.skills.map(s=>[s.name,s.value]),[['Structure',8],['Pauses',8]])
   assert.ok(result.score.notAssessed.includes('Vocal variety'))
   assert.ok(!result.score.notAssessed.includes('Discovery'))
@@ -486,6 +491,22 @@ test('meaningful connectors and phrases remain unpenalised',()=>{
     const e={word,anchor,second:1,role:'hesitation'}
     assert.equal(reconcile([e],[e],[anchor],5).events.length,0)
   }
+})
+test('a filler needs an anchor in the learner response at that recording time',()=>{
+  const lines=['We need a longer trial','We need a longer trial']
+  const timed=[
+    {speaker:'coach',startMs:0,endMs:3000},
+    {speaker:'user',startMs:3500,endMs:7000},
+    {speaker:'coach',startMs:7100,endMs:11000},
+    {speaker:'user',startMs:11200,endMs:15000}
+  ]
+  const event={word:'um',anchor:'a longer trial',role:'hesitation',second:4}
+  const compare=second=>reconcile([{...event,second}],[{...event,second}],lines,16,timed)
+  assert.equal(compare(4).events.length,1)
+  assert.equal(compare(11.5).events.length,1)
+  assert.equal(compare(2).events.length,0)
+  assert.equal(compare(8).uncertain,true)
+  assert.equal(reconcile([],[],lines,16,[...timed,{speaker:'coach'}]).uncertain,true)
 })
 
 test('all 24 Business Vocabulary situations reach the live role and matching assessment rubric',async()=>{
@@ -539,7 +560,7 @@ test('15 changing applications at each level keep the benchmark fixed and omit a
 test('retry comparisons and reusable language survive session finalisation and readback',async()=>{
  reset()
  const second={speaker:'user',text:'A morning walk helps me focus on one task.'}
- const turns=[validTurn,{speaker:'coach',text:'Try again.'},second]
+ const turns=[{...validTurn,startMs:0,endMs:8500},{speaker:'coach',text:'Try again.',startMs:9000,endMs:10000},{...second,startMs:10500,endMs:19000}]
  const language=[{turn:0,quote:'I walk each morning',kind:'phrase',target:'take a walk',hint:'Suggest going out on foot',use:false,intent:'describe'}]
  let calls=0
  modelResponse=()=>++calls===1?{fillerEvents:[],unclearAudio:false,verbatim:validTurn.text+' '+second.text}:{

@@ -7,7 +7,7 @@ export type Turn = { speaker: 'user' | 'coach'; text: string; startMs?: number; 
 export type VoiceActivity = { markers?:number[]; lostMs?:number; speakingMs: number; listeningMs: number; pausesMs: number[]; responseLatenciesMs?: number[] }
 export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
-export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; elapsedPace?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' }
+export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; elapsedPace?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' | 'recording-estimate' }
 export type GoalCheck={turn?:number;label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
 export type Assessment = {
   attempts?:{first:number;last:number;value:number;note:string;quote:string}[]
@@ -31,8 +31,10 @@ async function call<T>(data: Record<string, unknown>, options: { references?:{au
   if (['companyResearch','start','reconnect','finish','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { if(data.action==='finish'||data.action==='recordedPractice'){
-    const hints=await import('./acoustics').then(m=>m.acousticHints(options.audio!)).catch(()=>undefined)
-    if(hints)data={...data,activity:{...(data.activity as VoiceActivity||{}),hints}}
+    const activity=data.activity as VoiceActivity|undefined
+    const turns=data.action==='recordedPractice'?[{speaker:'user',text:''} as const]:data.turns as Turn[]
+    const analysis=await import('./acoustics').then(m=>m.acousticHints(options.audio!,turns,Number(data.duration),activity?.lostMs)).catch(()=>undefined)
+    if(analysis)data={...data,activity:{...activity,...analysis}}
   }
   const form = new FormData(); form.set('payload',JSON.stringify(data)); form.set('audio',options.audio,'mic');for(const clip of options.references||[])form.append('comparison',clip.audio,'take');body=form }
   else { headers['Content-Type']='application/json';body=JSON.stringify(data) }

@@ -3,6 +3,8 @@ import type { Result } from './services'
 const difficulty = ['beginner', 'intermediate', 'advanced'] as const
 type Difficulty = typeof difficulty[number]
 
+export const fillerClaim = /\b(?:fillers?|hesitat\w*|filled pauses?|disfluenc\w*|um+|uh+|erm+|stall(?:ing|ed)?)\b/i
+
 export function validScoredAttempt(result: Result) {
   return result.duration >= 2 && result.score.status === 'scored' &&
     result.score.overall !== null && Number.isFinite(result.score.overall) &&
@@ -23,7 +25,8 @@ export function toggleExcluded(id:string){
 export function learnable(r:Result){
   return validScoredAttempt(r)&&r.score.rubricVersion==='flowt-v4'&&r.score.coverage?.eligible===true&&
     !r.score.coverage.uncertain&&!r.score.coverage.reviewTimes?.length&&!excluded(r.id)&&!!r.score.audioAnalyzed&&!!r.score.model&&
-    !r.config.title?.startsWith('Replay · ')&&r.score.skills.every(s=>s.evidence?.some(q=>
+    r.config.itemId!=='no-fillers'&&!r.config.title?.startsWith('Replay · ')&&
+    r.score.skills.every(s=>s.evidence?.some(q=>
       q.trim().length>=3&&r.transcript.some(t=>t.speaker==='user'&&t.text.toLowerCase().includes(q.toLowerCase()))))
 }
 export function targetOf(c:Result['config']){
@@ -76,7 +79,7 @@ export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'
   if(!samePracticeConditions(latest,previous))return level
   for(const attempt of [latest,previous]){
     const goals=attempt.score.goals||[]
-    if(goals.length<3||goals.some(goal=>goal.status!=='achieved'||!goal.quote))return level
+    if(goals.length<3||goals.some(goal=>goal.status!=='achieved'||!goal.quote||fillerClaim.test([goal.label,goal.note].join(' '))))return level
   }
   return difficulty[Math.min(difficulty.indexOf(level)+1,difficulty.length-1)]
 }

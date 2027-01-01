@@ -7,7 +7,8 @@ export function attemptMetrics(row,m){
     Math.abs(words.total-words.heard)<=Math.max(1,words.total*.1)?m.pace:undefined
   const coverage=row.score.coverage
   const fills=row.score.audioAnalyzed&&coverage&&!coverage.uncertain&&!coverage.reviewTimes?.length&&words?.consistent&&Array.isArray(m.acoustic)&&
-    corroborates(m.acoustic,row.score.coverage?.events)?m.acoustic.length:undefined
+    Array.isArray(coverage.events)&&coverage.events.every(event=>/^(u+h*m+|u+h+)$/i.test(event.word?.trim()))&&
+    corroborates(m.acoustic,coverage.events)?m.acoustic.length:undefined
   return {pace,fills,pauses:m.longPauseCount}
 }
 
@@ -31,9 +32,8 @@ export function reviewMoment(row,m,localAudio=false){
   }
   const gap=m?.ok&&!m.reconstructed&&m.gaps.find(g=>g.length>=1800)
   if(gap)return {
-    at:gap.at,end:gap.at+gap.length,label:'Pause · '+(gap.length/1000).toFixed(1)+' s',
-    correction:'Finish the thought in a shorter sentence before taking your next breath.'
+    at:gap.at,end:gap.at+gap.length,label:'Pause · '+(gap.length/1000).toFixed(1)+' s'
   }
   if(!m?.ok||m.reconstructed||!Number.isFinite(m.first))return null
-  return {at:m.first,end:m.first+3500,label:'Your opening',correction:'Lead with your main point in one short sentence.'}
+  return {at:m.first,end:m.first+3500,label:'Your opening'}
 }

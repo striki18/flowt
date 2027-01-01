@@ -339,8 +339,9 @@ function rubric(c:Json, acoustic:boolean) {
   const acousticOnly=['Articulation','Pace','Presence']
   return {skills:r.skills.filter(x=>acoustic||!acousticOnly.includes(x)),focus:r.focus,target:'target' in r?r.target:undefined,audioRequired:r.skills.filter(x=>!acoustic&&acousticOnly.includes(x))}
 }
-const wordTokens=(s:string):string[]=>s.toLowerCase().match(/[\p{L}]+(?:['’][\p{L}]+)?/gu)||[]
-function analytics(c:Json,turns:Json[],activity:Json|undefined,duration:number) {
+const wordTokens=(s:string):string[]=>s.normalize('NFC').toLowerCase().replaceAll('’',"'")
+  .match(/[\p{L}\p{M}\p{N}]+(?:'[\p{L}\p{M}]+)*/gu)||[]
+function analytics(c:Json,turns:Json[],activity:Json|undefined,duration:number,audio=false) {
   const words=wordTokens(turns.filter(t=>t.speaker==='user').map(t=>t.text).join(' '))
   const captionFillers=words.filter((w:string)=>/^(?:m{2,}|u+h*m+|u+h+|a+h*m+|e+h+|e+r+m*|a+h+|h+m+|m+h+m+)$/i.test(w)).length
   const repeats=new Map<string,number>()
@@ -350,14 +351,28 @@ function analytics(c:Json,turns:Json[],activity:Json|undefined,duration:number) 
   }
   const plausibleMs=Math.min(1200000,(duration+2)*1000)
   const good=activity&&duration>0&&Number.isInteger(activity.speakingMs)&&activity.speakingMs>0&&activity.speakingMs<=plausibleMs&&Number.isInteger(activity.listeningMs)&&activity.listeningMs>=0&&activity.listeningMs<=plausibleMs&&array(activity.pausesMs)&&activity.pausesMs.length<=2000&&activity.pausesMs.every((n:unknown)=>Number.isInteger(n)&&Number(n)>=350&&Number(n)<=plausibleMs)
-  const pauses:number[]=good?activity.pausesMs:[]
-  const elapsed=good?activity.speakingMs+pauses.reduce((a,b)=>a+b,0):0
+  const timing=audio?activity?.timing:undefined
+  const recording=timing&&Number.isInteger(timing.activeMs)&&timing.activeMs>=1600&&
+    Number.isInteger(timing.elapsedMs)&&timing.elapsedMs>=timing.activeMs&&timing.elapsedMs<=plausibleMs&&
+    array(timing.pausesMs)&&timing.pausesMs.length<=2000&&
+    timing.pausesMs.every((n:unknown)=>Number.isInteger(n)&&Number(n)>=360&&Number(n)<=timing.elapsedMs)&&
+    timing.pausesMs.reduce((a:number,b:number)=>a+b,0)<=timing.elapsedMs-timing.activeMs
+  const pauses:number[]=recording?timing.pausesMs:good?activity.pausesMs:[]
+  const active=recording?timing.activeMs:good?activity.speakingMs:0
+  const elapsed=recording?timing.elapsedMs:active+pauses.reduce((a,b)=>a+b,0)
   const latencies:number[]=good&&array(activity.responseLatenciesMs)&&activity.responseLatenciesMs.length<=200&&activity.responseLatenciesMs.every((n:unknown)=>Number.isInteger(n)&&Number(n)>=0&&Number(n)<=30000)?[...activity.responseLatenciesMs].sort((a,b)=>a-b):[]
   const middle=Math.floor(latencies.length/2)
   const responseLatency=latencies.length?{medianMs:latencies.length%2?latencies[middle]:Math.round((latencies[middle-1]+latencies[middle])/2),samples:latencies.length}:undefined
   const word=c.itemId==='word-of-the-day'&&c.context?.match(/“([A-Za-z]+)” means/)?.[1]
   const target:string[]|undefined=word?[word.toLowerCase()]:rubrics[c.itemId]?.target
-  return {words:words.length,captionFillers,fillers:0,fillerRate:0,repeatedWords:[...repeats].map(([word,count])=>({word,count})),...(good?{speakingSeconds:Math.round(activity.speakingMs/1000),listeningSeconds:Math.round(activity.listeningMs/1000),...(activity.speakingMs>=5000?{...(elapsed<=plausibleMs?{elapsedPace:Math.round(words.length*60000/elapsed)}:{}),wordsPerMinute:Math.round(words.length/(activity.speakingMs/60000))}:{}),pauses:{count:pauses.length,perMinute:Math.round(pauses.length/(activity.speakingMs/60000)*10)/10,averageSeconds:pauses.length?Math.round(pauses.reduce((s,n)=>s+n,0)/pauses.length/100)/10:0,longestSeconds:pauses.length?Math.round(Math.max(...pauses)/100)/10:0},...(responseLatency?{responseLatency}:{})}:{}),...(target?{targetAccuracy:{matched:target.filter(w=>words.includes(w)).length,total:target.length}}:{}),source:good?'mic-estimate':'transcript'}
+  const elapsedPace=elapsed>=3000&&elapsed<=plausibleMs?Math.round(words.length*60000/elapsed):0
+  return {words:words.length,captionFillers,fillers:0,fillerRate:0,repeatedWords:[...repeats].map(([word,count])=>({word,count})),
+    ...(active?{speakingSeconds:Math.round(active/1000),
+      ...(elapsedPace>=25&&elapsedPace<=275&&(recording||active>=5000)?{elapsedPace,wordsPerMinute:Math.round(words.length*60000/active)}:{}),
+      pauses:{count:pauses.length,perMinute:Math.round(pauses.length*600000/active)/10,averageSeconds:pauses.length?Math.round(pauses.reduce((s,n)=>s+n,0)/pauses.length/100)/10:0,longestSeconds:pauses.length?Math.round(Math.max(...pauses)/100)/10:0}}:{}),
+    ...(good?{listeningSeconds:Math.round(activity.listeningMs/1000)}:{}),...(responseLatency?{responseLatency}:{}),
+    ...(target?{targetAccuracy:{matched:target.filter(w=>words.includes(w)).length,total:target.length}}:{}),
+    source:recording?'recording-estimate':good?'mic-estimate':'transcript'}
 }
 const norm = (s:string) => s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
 const nextDrillBySkill:Record<string,string>={Listening:'business-recap',Pauses:'pause-practice','Vocal variety':'projection',Articulation:'crisp-consonants',Pace:'pause-practice',Fluency:'no-fillers',Storytelling:'story-with-a-point',Structure:'story-start-to-finish',Vocabulary:'upgrade-plain-words',Presence:'one-minute-talk',Clarity:'state-point-first',Opener:'hook-practice',Persuasion:'persuade-me',Close:'persuade-me',Control:'steer-the-conversation',Discovery:'show-your-thinking',Objections:'handle-the-derail',Grammar:'natural-phrasing',Precision:'be-precise','Audience adaptation':'adapt-to-listener','Negotiation preparation':'negotiation-preparation','Interest discovery':'negotiation-interests',Anchoring:'negotiation-anchor','Value protection':'negotiation-protect-value','Concession management':'negotiation-concessions','Trade-offs':'negotiation-package','Boundary setting':'negotiation-boundaries',Alternatives:'negotiation-alternatives','Pressure handling':'negotiation-pressure','Agreement clarity':'negotiation-close'}
@@ -450,7 +465,7 @@ async function assess(c:Json,turns:Json[],duration:number,apiKey:string,audio?:B
   const span=Number(hints?.pitchSpan)
   const pitchCue=Number.isFinite(span)&&span>=0&&span<=24?' Estimated middle pitch span '+span+' semitones. Verify emphasis by ear. Do not score a numeric range, background speech or pitch tracking artifacts. ':''
   const poorSignal=Number(activity?.lostMs)>250||Number(hints?.clipped)>.01
-  const r=rubric(c,acoustic), measured=analytics(c,turns,activity,duration)
+  const r=rubric(c,acoustic), measured=analytics(c,turns,activity,duration,acoustic)
   const plan=presentationPlan(c)
   const marks:number[]=Array.isArray(activity?.markers)?activity!.markers.slice(0,7).filter((n:unknown)=>Number.isInteger(n)&&Number(n)>=0&&Number(n)<=duration*1000+999):[]
   if(plan){
@@ -559,9 +574,9 @@ async function assess(c:Json,turns:Json[],duration:number,apiKey:string,audio?:B
       (!blocked.has(i)||!proposals.some((p:Json)=>p?.turn===i&&typeof p.original==='string'&&(norm(String(q)).includes(norm(p.original))||norm(p.original).includes(norm(String(q))))))&&t.speaker==='user'&&!isClarification(t.text)&&norm(t.text).includes(norm(String(q))))
     if(repaired){
       normalizedTurns.splice(0,normalizedTurns.length,...turns.filter(t=>t.speaker==='user').map(t=>norm(t.text)))
-      Object.assign(measured,analytics(c,turns,activity,duration))
+      Object.assign(measured,analytics(c,turns,activity,duration,acoustic))
     }
-    const {events,uncertain}=reconcile(heard,array(raw.fillerEvents)?raw.fillerEvents.slice(0,500):[],normalizedTurns,duration)
+    const {events,uncertain}=reconcile(heard,array(raw.fillerEvents)?raw.fillerEvents.slice(0,500):[],normalizedTurns,duration,turns)
     measured.fillers=events.length
     measured.fillerRate=Math.round(1000*events.length/Math.max(1,measured.words))/10
     const reviewTimes=[...new Set([...locations.heldSoundsMs,...locations.shortVoicedSoundsMs])]
@@ -629,8 +644,9 @@ async function assess(c:Json,turns:Json[],duration:number,apiKey:string,audio?:B
     const priority=checks.find(g=>g.status==='developing'&&'note' in g)
     const grounded=skills.slice().sort((a,b)=>a.value-b.value)[0]
     const guidance=priority&&'note' in priority?priority.note:grounded.correction
-    const feedback=priority?guidance:str(raw.feedback,1500)&&quote&&!isRepairPenalty(raw.feedback)&&!unresolved&&!disputed&&
-      !/(?:\d+|twice|three) (?:times|fillers|pauses)/i.test(raw.feedback)?raw.feedback:guidance
+    // Use a validated goal or skill correction. A matching general quote does
+    // not establish that the model's free-form summary is true.
+    const feedback=guidance
     const supported=skills.every(s=>s.evidence.every(retainedEvidence))&&checks.every(g=>
       g.status==='unobserved'||('quote' in g&&retainedEvidence(g.quote)))
     // A baseline measures a full unaided response. Exact quote matches remain

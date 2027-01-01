@@ -1,5 +1,5 @@
 import type { Result, Skill } from './services'
-import { samePracticeConditions, learnable, targetOf } from './comparison'
+import { samePracticeConditions, learnable, targetOf, fillerClaim } from './comparison'
 import { scenarioVersion } from './scenario-depth'
 
 // This is a practice schedule, not a claim of scientifically validated mastery.
@@ -16,7 +16,7 @@ export type ReviewPlan = {
 const normalize=(s:string)=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
 function evidenceSkill(result:Result,skill:Skill) {
   const learner=result.transcript.filter(t=>t.speaker==='user').map(t=>normalize(t.text))
-  return Number.isFinite(skill.value)&&skill.value>=1&&skill.value<=10&&
+  return Number.isFinite(skill.value)&&skill.value>=1&&skill.value<=10&&!fillerClaim.test([skill.issue,skill.correction,skill.impact].join(' '))&&
     !!skill.evidence?.some(e=>typeof e==='string'&&normalize(e).length>=3&&learner.some(t=>t.includes(normalize(e))))
 }
 function eligible(r:Result,now:number) {
@@ -209,7 +209,7 @@ export function goalReviews(sessions:Result[],now=Date.now()){
     seen.add(row.id)
     const c=row.config
     for(const goal of row.score.goals||[]){
-      if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3)continue
+      if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3||fillerClaim.test([goal.label,goal.note].join(' ')))continue
       if(!row.transcript.some(t=>t.speaker==='user'&&normalize(t.text).includes(normalize(goal.quote!))))continue
       const key=JSON.stringify([c.track,c.itemId,targetOf(c),c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
       const plan=plans.get(key)

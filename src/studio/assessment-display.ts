@@ -1,14 +1,9 @@
 import type {Assessment, GoalCheck} from './services'
+import {fillerClaim} from './comparison'
 
-const fillerClaim = /\b(?:fillers?|hesitat\w*|filled pauses?|disfluenc\w*|um+|uh+|erm+|stall(?:ing|ed)?)\b/i
-
-export function confirmedFillerCount(score:Assessment){
-  const count=score.analytics?.fillers
-  const events=score.coverage?.events
-  if(!score.audioAnalyzed||!score.coverage||score.coverage.uncertain||score.coverage.reviewTimes?.length||
-     count===undefined||!Number.isInteger(count)||count<0||!Array.isArray(events)||events.length!==count)return
-  return count
-}
+// The browser has model replay locations only. On Android, the scorecard also
+// uses the independent on-device check before it shows a count.
+export const confirmedFillerCount = (_score:Assessment):number|undefined => undefined
 
 export function fillerSummary(count:number|undefined){
   return count===undefined?'Unverified':count===0?'None confirmed':String(count)

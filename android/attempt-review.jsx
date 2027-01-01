@@ -41,8 +41,8 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
     else window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:row.id,time:start,end}}))
   }
   const metrics=[
-    ['Um / uh', 'fills'],
-    ['Pace (words/min)', 'pace'],
+    ['Confirmed um / uh', 'fills'],
+    ['Pace with pauses (words/min)', 'pace'],
     ['Pauses ≥1.8s', 'pauses']
   ]
   return <section className="my-4 rounded-xl border border-border p-3 text-sm" aria-label="Review and retry">
