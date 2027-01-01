@@ -1,4 +1,5 @@
 import React,{useState,useEffect} from 'react'
+import {attemptMetrics} from './attempt-metrics.mjs'
 import {agrees} from './measure.mjs'
 import {localWords} from '../src/studio/drop-speech'
 import {checkWords} from './word-check.mjs'
@@ -14,7 +15,7 @@ const key=r=>'flowt.phone-measure.v1'+scope+'.'+r.id
 export function read(r){
   try{
     const v=JSON.parse(localStorage.getItem(key(r)))
-    if(v?.version===3&&v.finished===r.finishedAt&&v.duration===r.duration)return v
+    if(v?.version===4&&v.finished===r.finishedAt&&v.duration===r.duration)return v
   }catch{}
 }
 export function useChecks(){
@@ -83,6 +84,8 @@ async function analyse(r,blob,lost){
   const m=await inspectInWorker(blob,r,lost)
   m.lost=lost
   m.finished=r.finishedAt;m.duration=r.duration
+  try{localStorage.setItem(key(r),JSON.stringify(m))}catch{}
+  window.dispatchEvent(new Event('flowt:checked'))
   try{
     m.micFillers=await acousticCheck(blob,async args=>{await afterLivePractice();return detector.frames(args)})
     m.acoustic=attributedFillers(m.micFillers,r.transcript,m.seconds*1000)
@@ -103,7 +106,7 @@ async function analyse(r,blob,lost){
 }
 export function trusted(r){
   const m=read(r)
-  return !checking(r)&&agrees(r,m)&&!!m.words?.consistent&&Array.isArray(m.acoustic)&&corroborates(m.acoustic,r.score.coverage?.events)&&r.score.status==='scored'&&
+  return !checking(r)&&attemptMetrics(r,m).pace!=null&&agrees(r,m)&&!!m.words?.consistent&&Array.isArray(m.acoustic)&&corroborates(m.acoustic,r.score.coverage?.events)&&r.score.status==='scored'&&
     !!r.score.audioAnalyzed&&!!r.score.coverage&&!r.score.coverage.uncertain
 }
 export function acousticRate(row){
@@ -111,7 +114,7 @@ export function acousticRate(row){
   const result=read(row)
   if(result?.active>0)return Math.round(result.acoustic.length*600000/result.active)/10
 }
-export function PhoneEvidence({row,recording,baseline}){
+export function PhoneEvidence({row,recording}){
   const [m,set]=useState(()=>read(row))
   const [state,status]=useState('')
   const [,refresh]=useState(0)
@@ -132,40 +135,22 @@ export function PhoneEvidence({row,recording,baseline}){
   const seek=ms=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:row.id,time:Math.max(0,ms/1000-.75)}}))
   const stamp=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')
   const source=sourceFor(row.config)
-  const first=baseline&&read(baseline)
-  const metric=(r,check)=>{
-    if(!r||!check?.ok||!check.words?.aligned||check.reconstructed)return {}
-    return {
-      pace:check.pace,
-      recall:check.recall?check.recall.covered+' / '+check.recall.total:undefined,
-    }
-  }
-  const now=metric(row,m),base=metric(baseline,first)
-  const line=(label,current,before,unavailable='Unverified')=><div className="flex justify-between gap-2 py-1.5">
-    <dt>{label}</dt><dd className="text-right">{typeof before!=='undefined'&&typeof current!=='undefined'?before+' → ':''}{current??unavailable}</dd></div>
-  const summary=<section className="mt-3 rounded-xl border border-border p-3 text-sm" aria-label="Session measurements">
-    <strong>{baseline?'Baseline → this attempt':'Session measurements'}</strong>
-    <dl>
-      {line('Your um / uh',m?.acoustic?.length,first?.acoustic?.length,m?.micFillers?'Speaker timing unverified':'Not measured')}
-      {line('Pace (words/min)',now.pace,base.pace)}
-      {line('Key-point recall',(now.recall?now.recall+' estimated':undefined),undefined,source?'Unverified':'No source material')}
-    </dl>
-  </section>
+  const summary=source?<p className="mt-2 text-sm">Key-point recall · {m?.recall?m.recall.covered+' / '+m.recall.total+' estimated':'Unverified'}</p>:null
   if(checking(row)&&!m?.micFillers)return <>{summary}<p role="status">Checking speech on device…</p></>
   const retry=row.recording&&!checking(row)?<button className="min-h-11 text-sm underline" disabled={state==='Checking…'} onClick={scan}>{state||(m?"Recheck recording":"Check recording on phone")}</button>:null
   if(!m?.words&&!m?.micFillers)return <>{summary}{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
 
-  return <>{summary}<details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check{m.ok?' · '+m.pauseCount+' pauses':''}{m.ok&&m.words?.aligned?' · ≈ '+m.pace+' words/min':''}</summary>
+  return <>{summary}<details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check{m.ok?' · '+m.pauseCount+' pauses':''}{attemptMetrics(row,m).pace!=null?' · ≈ '+m.pace+' words/min':''}</summary>
     {m.acoustic?<div className="my-2">
-      <strong>Recording timestamps</strong>
-      <p>Times are from the start of the recording. Only sounds within your turns are listed.</p>
+      <strong>Filler candidates</strong>
+      <p>Times are from the start of the recording. Candidates may include ordinary speech. Only sounds within your turns are listed.</p>
       <div className="flex flex-wrap gap-x-3">{m.acoustic.map(({at,label})=>
         <button key={at} disabled={!row.recording} className="min-h-11 underline" onClick={()=>seek(at)}>{label} · {stamp(at)}.{Math.floor(at/100)%10}</button>)}</div>
     </div>:retry}
     {m.ok&&!m.words?<p>{checking(row)?"Checking transcript…":<>Transcript check unavailable. {retry}</>}</p>:m.words?<p>{m.words.matched} of {m.words.total} transcript words matched on device. {trusted(row)?'':'Inconclusive · excluded from adaptive practice.'}</p>:null}
     {m.words?.review.length>0&&<><p>Possible hesitations · unscored</p>{m.words.review.map(t=><button key={t} className="min-h-11 px-2 underline" disabled={!row.recording} onClick={()=>seek(t)}>{stamp(t)}</button>)}</>}
     {m.ok?<>
-    {!m.words?.aligned&&<p>Pace unverified. The recording and transcript do not agree.</p>}
+    {attemptMetrics(row,m).pace==null&&<p>Pace unverified. The recording and transcript do not agree closely enough.</p>}
     <p>Pauses of 0.36 seconds or longer, within learner turns. {m.reconstructed?'Speaker timing is incomplete. Excluded from adaptive practice.':''}</p>
     <p className="my-2">{(m.active/1000).toFixed(1)}s active · {m.repeats} adjacent repeats{m.span!=null?' · Pitch range '+m.span+' semitones':''}</p>
     {m.gaps.length>0&&<><strong>Longest pauses</strong><div className="flex flex-wrap gap-2">{m.gaps.slice(0,3).map(g=><button key={g.at} className="min-h-11 underline" disabled={!row.recording} onClick={()=>seek(g.at)}>{stamp(g.at)} · {(g.length/1000).toFixed(1)}s</button>)}</div></>}

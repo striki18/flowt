@@ -1,3 +1,4 @@
+import {speechWords} from './speech-words.mjs'
 import {learnerTimeline} from './learner-timeline.mjs'
 
 // Android-only PCM analysis. No network, credentials or model-generated counts.
@@ -79,14 +80,14 @@ export function measure(samples,turns,duration,lost=0){
     else bounds.set(frame.group,{start:frame.start,end:frame.end})
   }
   const elapsed=[...bounds.values()].reduce((total,{start,end})=>total+(end-start)*20,0)
-  const words=users.map(t=>t.text.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu)||[])
-  const count=users.reduce((a,t)=>a+t.text.trim().split(/\s+/).filter(Boolean).length,0)
+  const words=users.map(turn=>speechWords(turn.text))
+  const count=words.reduce((total,turn)=>total+turn.length,0)
   const repeats=words.reduce((s,row)=>s+row.filter((w,i)=>i&&w.toLowerCase()===row[i-1].toLowerCase()).length,0)
   const pace=elapsed>=3000&&count?Math.round(count*60000/elapsed):null
   const ok=reliable&&active>=1600&&pitch.length>=20&&peak>.006&&noise<peak*.35&&clipped/(sorted.length*160)<.01&&lost<500&&
     Math.abs(duration*1000-n*20)<Math.max(2200,duration*60)&&pace>=25&&pace<=275
-  return {version:3,reconstructed,ok,active,elapsed,pace,span,repeats,count,dialogue,first:frames[0]?.start*20,
-    gaps:gaps.sort((a,b)=>b.length-a.length).slice(0,6),pauseCount:gaps.length,
+  return {version:4,reconstructed,ok,active,elapsed,pace,span,repeats,count,dialogue,first:frames[0]?.start*20,
+    windows, gaps:gaps.sort((a,b)=>b.length-a.length).slice(0,6),pauseCount:gaps.length,longPauseCount:gaps.filter(g=>g.length>=1800).length,
     sounds:sounds.slice(0,40),seconds:n/50}
 }
 

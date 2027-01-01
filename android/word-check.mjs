@@ -1,7 +1,7 @@
+import {speechWords as words} from './speech-words.mjs'
 import {learnerTimeline,windowFor} from './learner-timeline.mjs'
 
 // Keep only aggregate agreement and candidate times. Never persist a second transcript.
-const words=text=>text.toLowerCase().replaceAll('’',"'").match(/[a-z0-9]+(?:'[a-z]+)*/g)||[]
 const hesitation=/^(?:u+h*m+|u+h+|a+h+|e+rm*|h*m{2,}|eh+)$/
 function overlap(a,b){
   const row=new Uint32Array(b.length+1)
