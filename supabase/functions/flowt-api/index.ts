@@ -639,7 +639,7 @@ async function assess(c:Json,turns:Json[],duration:number,apiKey:string,audio?:B
     const evidenceCoverage={needsRecording,eligible:false,uncertain:uncertainSpeech,events:events.slice(0,50),reviewTimes:disputed?reviewTimes:[],assisted}
     if(c.itemId==='no-fillers'&&(poorSignal||disputed||unclearAudio)||!skills.some(x=>r.skills.includes(x.name))){
       const message=c.itemId==='no-fillers'?'The recording did not support a reliable hesitation count.':'The assessor could not verify enough quotes for the main skill. Your answer was recorded.'
-      return {...unscored('insufficient_evidence',message),goals:checks,skills,audioAnalyzed:acoustic,notAssessed:relevant.filter(k=>!seen.has(k)),coverage:evidenceCoverage}
+      return {...unscored('insufficient_evidence',message),goals:checks,audioAnalyzed:acoustic,coverage:evidenceCoverage}
     }
     const priority=checks.find(g=>g.status==='developing'&&'note' in g)
     const grounded=skills.slice().sort((a,b)=>a.value-b.value)[0]

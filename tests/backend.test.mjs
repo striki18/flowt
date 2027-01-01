@@ -46,7 +46,11 @@ globalThis.fetch=async(input,init={})=>{
   if(path.endsWith('/flowt_workspaces'))return reply([{id:w}])
   if(path.endsWith('/flowt_settings'))return reply([{accent:'uk',reminder_enabled:false,reminder_time:'18:00:00',record_audio:true,read_aloud:true}])
   if(path.endsWith('/flowt_tool_usage'))return reply([])
-  if(path.endsWith('/rpc/flowt_finalize_session')){finalization=body;sessionStatus='completed';return new Response(null,{status:204})}
+  if(path.endsWith('/rpc/flowt_finalize_session')){
+    if((body.p_score.status==='scored')!==(body.p_score.skills.length>0))
+      return reply({message:'Invalid assessment evidence'},400)
+    finalization=body;sessionStatus='completed';return new Response(null,{status:204})
+  }
   if(path.endsWith('/flowt_sessions')){
     if(method==='POST'){inserted=body;storedConfig=body.config;return reply([{id}])}
     if(url.searchParams.has('started_at'))return reply([])
@@ -479,6 +483,31 @@ test('audio audit uses recording timing, repairs learner captions and verifies f
   assert.ok(result.score.notAssessed.includes('Vocal variety'))
   assert.ok(!result.score.notAssessed.includes('Discovery'))
 })
+test('No-filler attempts with conflicting audio evidence save the recording and reviewed goals',async()=>{
+  reset()
+  audioRow=undefined
+  storedConfig={...config,itemId:'no-fillers',title:'No-filler challenge'}
+  let calls=0
+  const goal={index:0,status:'achieved',turn:0,quote:'I walk each morning',note:'Connected your point to a reason.',coachQuote:''}
+  modelResponse=()=>++calls===1?{
+    unclearAudio:false,verbatim:validTurn.text,
+    fillerEvents:[{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'}],
+  }:{...goodResponse([{...goodSkill,name:'Clarity'}]),goals:[goal],fillerEvents:[]}
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'finish',id,turns:[validTurn],duration:20}))
+  form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
+  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
+  assert.equal(res.status,200)
+  const {result}=await res.json()
+  assert.equal(result.score.status,'insufficient_evidence')
+  assert.equal(result.score.overall,null)
+  assert.equal(audioRow?.byte_size,7)
+  assert.equal(result.score.goals[0].status,'achieved')
+  assert.equal(result.score.coverage.uncertain,true)
+  assert.deepEqual(result.score.skills,[])
+  assert.deepEqual(finalization.p_score.skills,[])
+})
+
 test('quota on the audit preserves initial scores and identifies missing audio',async()=>{
   reset()
   modelResponse=()=>{quota=true;return goodResponse()}
