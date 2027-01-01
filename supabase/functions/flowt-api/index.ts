@@ -762,7 +762,9 @@ export async function handle(req:Request) {
         const recent=await db('flowt_sessions',where+'&select=id&started_at=gte.'+encodeURIComponent(new Date(Date.now()-86_400_000).toISOString())+'&limit=50')
         requireValue(req.headers.has('x-flowt-demo')||recent.length<50,'Daily Flowt session limit reached. Try tomorrow.',429)
         const setup=liveSetup(c,accent,undefined,data.brief),token=await mintLive(setup,apiKey)
-        const rows=await db('flowt_sessions','','POST',{workspace_id:w,track:c.track,item_id:c.itemId,title:c.title,session_mode:c.mode||null,scenario_id:c.scenarioId||null,config:c})
+        // The indexed scenario column belongs to full calls. Short sales
+        // drills still keep their scenario and version in the session config.
+        const rows=await db('flowt_sessions','','POST',{workspace_id:w,track:c.track,item_id:c.itemId,title:c.title,session_mode:c.mode||null,scenario_id:c.mode==='call'?c.scenarioId:null,config:c})
         return json({id:rows[0].id,token,setup})
       }
       case 'reconnect': {

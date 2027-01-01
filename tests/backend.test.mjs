@@ -175,6 +175,17 @@ test('unrecognized scenario versions and version tags on Train tasks are rejecte
   assert.equal((await invoke({action:'start',config:{...config,track:'flow',mode:'call',scenarioId:'bad-quarter',scenarioVersion:'unknown'},accent:'uk'})).status,400)
   assert.equal(geminiCalls().length,0)
 })
+test('sales drills preserve the selected scenario without violating the call-only column constraint',async()=>{
+  for(const mode of ['call','opener','objection']){
+    reset()
+    const flow={...config,track:'flow',itemId:'founder',mode,scenarioId:'busy-morning',
+      scenarioVersion:'flowt-scenario-v2',title:'Founder roleplay',other:'Rohan'}
+    assert.equal((await invoke({action:'start',config:flow,accent:'uk'})).status,200)
+    assert.equal(inserted.scenario_id,mode==='call'?'busy-morning':null)
+    assert.equal(inserted.config.scenarioId,'busy-morning')
+    assert.equal(inserted.config.scenarioVersion,'flowt-scenario-v2')
+  }
+})
 
 test('custom conversations support realistic pressure without leaking setup into a normal drill',async()=>{
   reset()

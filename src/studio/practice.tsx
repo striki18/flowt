@@ -135,18 +135,20 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
   const opening=result.transcript.find(turn=>turn.speaker==='user'&&plausibleTime(turn))
   const hear=(at:number,end:number,stay=false)=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:at,end,stay}}))
   const verifiedFillers=confirmedFillerCount(result.score)
+  const fillerCues=score.coverage?.events||[]
   const feedback=coachingCopy(score.feedback,verifiedFillers)
+  const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
   const replayTimes=[...new Set([...(score.coverage?.reviewTimes||[]),...(verifiedFillers===undefined?score.coverage?.events?.map(e=>e.second)||[]:[])])].filter(t=>Number.isFinite(t)&&t>=0&&t<result.duration).sort((a,b)=>a-b)
   const ordered=[...score.skills].filter(skill=>[skill.issue,skill.correction,skill.impact].every(copy=>!copy||coachingCopy(copy,verifiedFillers))).sort((a,b)=>a.value-b.value)
   return <section className="result-card min-w-0 rounded-3xl border border-border bg-card p-4 shadow-xs sm:p-6">
     <h2 className="sr-only">Session scorecard</h2>
     <div className="result-hero rounded-t-3xl bg-primary p-5 text-white sm:p-6">
       <div className="flex items-center justify-between gap-3 text-xs font-medium">
-        <span className="uppercase tracking-widest">{result.config.benchmark?'Benchmark':score.status==='scored'?'Session review':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
+        <span className="uppercase tracking-widest">{result.config.benchmark?'Benchmark':score.status==='scored'?'Session review':partial?'Partial feedback':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
         <span>{time(result.duration)}</span>
       </div>
       <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{result.config.title}</h3>
-      <p className="mt-2 text-sm text-white/90">{!coachVisible?'':score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):feedback}</p>
+      <p className="mt-2 text-sm text-white/90">{!coachVisible?'':score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):partial&&result.config.itemId==='no-fillers'?'Goals reviewed · Filler count unverified':feedback}</p>
     </div>
     {selfReview&&<section className="mt-4 space-y-2" aria-label="Self-review">
       {opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5),true)}>Hear a short clip</button>}
@@ -202,7 +204,24 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
       {score.behaviours?.filter(b=>b.status!=='unobserved').map(b=><p key={b.id}><strong className="capitalize">{b.id}</strong> · {b.status==='achieved'?'Achieved':'Practise'} · “{b.quote}” {b.note}</p>)}
         <p><strong>Practise this:</strong> {coachingCopy(score.exercise,verifiedFillers)||'Review a verified goal before retrying.'}</p>
     </div></details>}
-    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary><div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">{result.transcript.map((turn,i) => <p key={i}>{turn.startMs!=null&&plausibleTime(turn)&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker === 'user' ? 'You' : result.config.other}:</strong> {turn.text}</p>)}</div></details>}
+    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary>
+      <div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">
+        {fillerCues.length>0&&<p className="text-xs text-muted">Live captions can miss filler words. Tap a marked sound to hear it.</p>}
+        {result.transcript.map((turn,i)=>{
+          const cues=result.recording&&turn.speaker==='user'&&turn.startMs!=null&&turn.endMs!=null
+            ?fillerCues.filter(cue=>Number.isFinite(cue.second)&&cue.second>=turn.startMs!/1000&&cue.second<turn.endMs!/1000).slice(0,8):[]
+          return <div key={i}>
+            <p>{turn.startMs!=null&&plausibleTime(turn)&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker==='user'?'You':result.config.other}:</strong> {turn.text}</p>
+            {cues.length>0&&<div className="flex flex-wrap gap-x-4">
+              {cues.map(cue=><button key={cue.second} className="min-h-11 text-xs font-medium text-primary underline" onClick={()=>hear(Math.max(turn.startMs!/1000,cue.second-.6),Math.min(turn.endMs!/1000,cue.second+1),true)}>
+                {verifiedFillers===undefined?'Possible ':''}{cue.word} · {time(Math.floor(cue.second))}
+              </button>)}
+            </div>}
+          </div>
+        })}
+      </div>
+    </details>}
     <div className="mt-4" data-web-retry>
       {result.recording&&!selfReview&&opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5))}>Hear your opening</button>}
       {repeat?<button className={secondary} onClick={()=>repeat(result.config)}>Retry this exercise</button>:

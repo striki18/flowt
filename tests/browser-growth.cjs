@@ -110,6 +110,21 @@ await page('track','1 of 2 → 2 of 2 goals met')
 await p.getByText('Opened with a specific problem.').waitFor()
 assert.equal(await p.getByText('Agree on a next step').count(),0)
 assert.equal(await p.getByText('Avoid fillers').count(),0)
+const partial=row(1,7)
+partial.id='partial-filler'
+partial.config={...partial.config,benchmark:false,itemId:'no-fillers',title:'No-filler challenge'}
+partial.transcript=[{speaker:'coach',text:'Please go ahead.',startMs:0,endMs:2000},
+ {speaker:'user',text:'We need to prepare a report.',startMs:3000,endMs:9000}]
+partial.score={...partial.score,status:'insufficient_evidence',goals:[{...goal('Plan with a short pause','achieved','Used a quiet pause.'),turn:1}],
+ coverage:{eligible:false,needsRecording:[],events:[{word:'um',second:1},{word:'uh',second:5}]},
+ analytics:{...partial.score.analytics,source:'recording-estimate',elapsedPace:150}}
+sessions=[partial]
+await page('track?section=history&session=partial-filler','Partial feedback')
+await p.getByText('150 words/min',{exact:true}).waitFor()
+const fullTranscript=p.locator('details').filter({has:p.getByText('Full transcript',{exact:true})})
+await fullTranscript.locator('summary').click()
+await fullTranscript.getByRole('button',{name:'Possible uh · 0:05'}).waitFor()
+assert.equal(await fullTranscript.getByRole('button',{name:'Possible um · 0:01'}).count(),0)
 sessions=[row(1,6.1)]
 await page('train','In 6 days')
 await page('train?drill=no-fillers','Start drill')
