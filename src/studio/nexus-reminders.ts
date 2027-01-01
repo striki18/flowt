@@ -7,10 +7,10 @@ function normalize(input:string){
     .replace(/\b(jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(?=\d)/g,
       (_,abbr)=>months.find(month=>month.startsWith(abbr))+' ')
     .replace(/\b([ap])\s*\.?\s*m\b\.?/g,'$1m')
-    .replace(/\bhalf an hour\b/g,'30 minutes').replace(/\b(?:an?|one) (hour|minute|day|week)\b/g,'1 $1')
+    .replace(/\bhalf an hour\b/g,'30 minutes').replace(/\b(?:an?|one)\s+(?=(?:hours?|hrs?|minutes?|mins?|days?|weeks?)\b)/g,'1 ')
     .replace(new RegExp('\\b('+numbers.join('|')+')\\b','g'),word=>String(values[numbers.indexOf(word)]))
     .replace(/\b(20|30|40|50)[ -]([1-9])\b/g,(_,a,b)=>String(+a + +b))
-    .replace(/\b(\d+ (?:minute|min|hour|hr|day|week)s?) from now\b/g,'in $1')
+    .replace(/\b(\d+)\s*(minute|min|hour|hr|day|week)s?(?:\.)?\s+from now\b/g,'in $1 $2')
     .replace(/\b(\d{1,2}) (\d{2})\s*([ap]m)\b/g,'$1:$2 $3')
     .replace(/\b(\d{1,2})(?::(\d\d))? in the (morning|afternoon|evening)\b/g,(_,h,m,part)=>h+(m?':'+m:'')+(part==='morning'?'am':'pm'))
     .replace(/\bat (\d{1,2}) ([0-5]\d)\b/g,'at $1:$2')
@@ -20,7 +20,7 @@ function normalize(input:string){
 
 export function reminderTime(input:string, now=new Date()):number|undefined {
   const text=normalize(input)
-  const relative=text.match(/\bin (\d+) (minute|min|hour|hr|day|week)s?\b/)
+  const relative=text.match(/\bin\s+(\d+)\s*(minute|min|hour|hr|day|week)s?\b/)
   const date=new Date(now)
   const day=weekdays.findIndex(name=>new RegExp('\\b'+name+'\\b').test(text))
   const iso=text.match(/\b(\d{4})-(\d\d)-(\d\d)\b/)
@@ -87,12 +87,12 @@ export function captureKind(input:string):"note"|"task"|"reminder" {
   const action=/^(?:pay|call|email|text|send|renew|submit|review|book|buy|meet|pick up|collect|finish|check|follow up|visit|attend|take|bring|return|cancel|schedule|order|water|deliver|prepare|update|contact|write|reply|wash|clean|fix|complete|make|organize|organise|arrange|pick|drop(?: off)?|print|post|upload|download|read|get|do|plan|ask|confirm|sign|file|remind|replace|practice|practise|draft|pack|reschedule|discuss|watch|repair|remove|add|create|find|sort|research|go to|walk|cook|refill|change|charge|apply for|message)\s+\S/.test(command)
   const description=/^(?:review of|book (?:notes?|reviews?|titles?|summary|recommendations?|club)|call (?:with|from|log)|email (?:from|address)|water (?:is|was|has)|read about|update (?:from|on)|(?:\w+) (?:is|was|has|went|had|seems|feels|can|will|should|looks))\b/.test(command)
   if(!marked && !intent && (!action || description))return "note"
-  const dated=/\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at \d{1,2}|in \d+ (?:minute|min|hour|hr|day|week)s?|\d{1,2}(?::\d\d)?\s*[ap]m|\d{1,2}:\d\d|\d{4}-\d\d-\d\d|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b/.test(text)
+  const dated=/\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at \d{1,2}|in \d+\s*(?:minute|min|hour|hr|day|week)s?|\d{1,2}(?::\d\d)?\s*[ap]m|\d{1,2}:\d\d|\d{4}-\d\d-\d\d|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b/.test(text)
   return dated?"reminder":"task"
 }
 
 export function reminderSuggestion(input:string, now=new Date()):string|undefined {
   if(captureKind(input)!=="reminder")return
-  if(/\bbefore\b/i.test(input)&&reminderTime(input,now)===undefined)return ''
+  if(/\bbefore\b|\bin\s+\w+\s*(?:minutes?|mins?|hours?|hrs?)\b/i.test(input)&&reminderTime(input,now)===undefined)return ''
   return suggestedTime(input,now)
 }

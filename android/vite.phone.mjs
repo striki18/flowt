@@ -34,7 +34,6 @@ export default defineConfig(async env=>{
    if(file==='pages.tsx'){
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code
     swap('export function TrackPage() {','export function TrackPage() {\n  useChecks()')
-    swap('assessmentLabel(item.score)', "checking(item)?'Checking…':verifiedAttempt(item)?assessmentLabel(item.score):'Unverified'")
     swap('<VocabularyPractice sessions={sessions}/>','<VocabularyPractice sessions={sessions.filter(verifiedAttempt)}/>')
     swap('const flowSessions=sessions.filter(s=>s.config.track', 'const flowSessions=sessions.filter(s=>verifiedAttempt(s)&&s.config.track')
     swap('const training=sessions.find(s=>s.finishedAt', 'const training=sessions.find(s=>verifiedAttempt(s)&&s.finishedAt')

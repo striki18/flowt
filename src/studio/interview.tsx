@@ -52,6 +52,9 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
   const [position,setPosition]=useState('')
   const [site,setSite]=useState('')
   const [company,setCompany]=useState('')
+  const [industry,setIndustry]=useState('')
+  const [situation,setSituation]=useState('')
+  const [round,setRound]=useState('General')
   const [detailsAdded,setDetailsAdded]=useState(false)
   const [quick,setQuick]=useState(false)
   const [scenario,setScenario]=useState<typeof saasRoles[number]>()
@@ -142,6 +145,16 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
     {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}
 
     {step===7&&<>
+      <div className="interview-fields">
+        <label className="block text-sm">Interview round<select className={field} value={round} onChange={e=>setRound(e.target.value)}>
+          {['General','Recruiter screen','Hiring manager','Final round'].map(value=><option key={value}>{value}</option>)}
+        </select></label>
+        <details className="settings-group px-3"><summary>Interview context <span className="text-xs text-muted">Optional</span></summary>
+          <label className="block text-sm">Industry<input className={field} value={industry} maxLength={100} onChange={e=>setIndustry(e.target.value)} placeholder="e.g. Healthcare or B2B software"/></label>
+          <label className="mt-2 block text-sm">Your situation<input className={field} list="interview-situations" value={situation} maxLength={240} onChange={e=>setSituation(e.target.value)} placeholder="e.g. Returning after a career gap"/></label>
+          <datalist id="interview-situations">{['Career gap','Changing industry','First job','Returning to work','Moving into management','Promotion interview'].map(value=><option key={value} value={value}/>)}</datalist>
+        </details>
+      </div>
       {(scenario||detailsAdded)&&(company||position)&&<div className="interview-company">{company&&<h2 className={h2}>{company}</h2>}{position&&<p className="text-sm text-muted">{position}</p>}</div>}
       {!scenario&&<div className="interview-detail-row">
         <span>Job details</span>
@@ -186,6 +199,7 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
         position:scenario||detailsAdded?position.trim()||"General interview":"General interview",
         company:scenario||detailsAdded?company.trim()||"Practice interview":"Practice interview",
         companyFacts:skip||!researchCompany||scenario?undefined:research?.facts.map(f=>f.text),
+        round,industry:industry.trim()||undefined,situation:situation.trim()||undefined,
         job:(starPack?"STAR interview. Ask for a specific situation, the candidate's task, their own actions, and the result. Follow up on the weakest part. ":"")+
           ((scenario||detailsAdded)&&job.trim()?job:"General interview. Ask about past work, strengths and decisions. Use the candidate's background if available and ask what type of role they are targeting."),
         profile:quick?"No résumé provided. Ask for examples directly.":profile

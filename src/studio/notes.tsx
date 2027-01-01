@@ -121,7 +121,6 @@ export function NotesPage() {
       setError(old=>old===taskPermissionMessage?"":old)
     }).catch(report)
   }
-  const due = data.items.filter((item) => item.remindAt && item.remindAt <= clock);
   useEffect(() => {
     const tick = () => setClock(Date.now());
     const timer = setInterval(tick, 15000);
@@ -131,7 +130,8 @@ export function NotesPage() {
       window.removeEventListener("focus", tick);
     };
   }, []);
-  const [proposal,propose]=useState<{id:string;when:string}|null>(null)
+  const [proposal,propose]=useState<{id:string;when:string;exactAt?:number}|null>(null)
+  const [taskPeriod,setTaskPeriod]=useState<'upcoming'|'recent'>('upcoming')
   const [menu,showMenu]=useState<MemoryItem|null>(null)
   const [deleted,remember]=useState<NexusData|null>(null)
   const sheet=useRef<HTMLDialogElement>(null)
@@ -467,9 +467,10 @@ export function NotesPage() {
           ? makeMemory("link", clean === link ? "" : clean, "", url)
           : makeMemory("note", clean);
         if(captureKind(clean)==="task"){item.task="open";requestTaskAlerts()}
-        const when=reminderSuggestion(clean)
+        const now=new Date()
+        const when=reminderSuggestion(clean,now)
         await saveItem(item);
-        propose(when===undefined?null:{id:item.id,when})
+        propose(when===undefined?null:{id:item.id,when,exactAt:reminderTime(clean,now)})
         if(item.url)void preview(item)
         setStatus(when===undefined?"Saved.":"Saved. Confirm the reminder time.")
       }
@@ -572,7 +573,7 @@ export function NotesPage() {
       const due = reminderTime(clock, recorded)
       const when = !recoveredTime && kind !== "reminder" ? undefined
         : due && due > Date.now() ? localDate(due) : ""
-      propose(when===undefined?null:{id:item.id,when})
+      propose(when===undefined?null:{id:item.id,when,exactAt:due})
       sent();
       setStatus(when===undefined?"Voice note saved.":"Confirm reminder time");
     });
@@ -780,11 +781,15 @@ export function NotesPage() {
     const items = searchLibrary ? searchLibrary(expand?descriptiveQuery(search):search, expand) : data.items;
     if (searching) return items;
     if (view === "notes") return items.filter(i=>!i.task && !i.remindAt && !i.bookId && !i.url);
-    if (view === "tasks") return items.filter(i=>!!i.task);
+    if (view === "tasks") return items.filter(i=>{
+      if(!i.task&&!i.remindAt)return false;
+      const recent=i.task==="done"||!!i.remindAt&&i.remindAt<=clock;
+      return recent===(taskPeriod==="recent");
+    });
     if (view === "links") return items.filter((i) => !!i.url);
     if (view === "favourites") return items.filter((i) => i.favourite || i.kind === "bookmark");
     return items;
-  }, [data.items, search, searchLibrary, view, expand]);
+  }, [data.items, search, searchLibrary, view, expand, clock, taskPeriod]);
   const timeline = useMemo(() => {
     const clips = new Map(audioRows.map((row) => [row.id, row]));
     const ids = new Set(data.items.map((i) => i.id));
@@ -922,17 +927,10 @@ export function NotesPage() {
           </button>
         ))}
       </nav>}
-      {!onPhone && view === "tasks" && !searching && !active && !recording && due.length > 0 && (
-        <details className="settings-group drop-due">
-          <summary><Icon name="bell" size={18}/>Due tasks <span className="text-muted">{due.length}</span></summary>
-          <div className="max-h-32 overflow-auto">
-          {due.map(item=><div key={item.id} className="drop-due-row">
-            <button className="min-w-0 truncate text-left" onClick={()=>focus(item.id)}>{titleFor(item)}</button>
-            <button className="drop-icon-action" aria-label={'Mark due task done: '+titleFor(item)} disabled={disabled} onClick={()=>schedule(item,undefined,true)}>Done</button>
-          </div>)}
-          </div>
-        </details>
-      )}
+      {view==="tasks"&&!searching&&!active&&!importOpen&&
+        <div className="studio-segments" role="group" aria-label="Task timing">
+          {(["upcoming","recent"] as const).map(period=><button key={period} type="button" aria-pressed={taskPeriod===period} onClick={()=>{setTaskPeriod(period);setLimit(80)}}>{period==="upcoming"?"Upcoming":"Recent"}</button>)}
+        </div>}
       {lateWarning&&<button className="text-sm underline" onClick={()=>void allowExact()}>Allow precise alerts in Android settings</button>}
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="drop-action-menu fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-2 text-foreground backdrop:bg-black/30">
@@ -1160,7 +1158,7 @@ export function NotesPage() {
                       )}
 
                       {item&&proposal?.id===item.id?
-                        <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt} allowCompletion={!onPhone} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
+                        <Suggestion key={item.id+proposal.when} initial={proposal.when} exactAt={proposal.exactAt} existing={!!item.remindAt} allowCompletion={!onPhone} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
                         item?.remindAt&&<button className="drop-reminder" aria-label={onPhone&&item.remindAt<=clock?"Reminder time passed":"Scheduled reminder"} disabled={disabled} onClick={()=>openReminder(item)}>
                           {!onPhone&&<Icon name="bell" size={15}/>}<span><strong>{formatReminder(item.remindAt)}</strong>
                           {onPhone&&item.remindAt<=clock?<small>Time passed</small>:item.snoozed&&<small>Snoozed · one alert</small>}</span>

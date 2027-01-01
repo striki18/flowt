@@ -86,6 +86,8 @@ const review = z.union([
     id,
     kind: z.literal("word"),
     phrase: str,
+    meaning: optional,
+    context: optional,
     at: num,
     due: num,
     passes: num,

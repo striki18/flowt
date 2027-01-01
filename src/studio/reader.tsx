@@ -1139,6 +1139,7 @@ export function Reader() {
             </div>
             <WordPopup
               voice={localVoice}
+              bookTitle={book.title}
               beforeSpeak={pauseNarration}
               recording={recording}
               key={book.id + ":" + page + ":" + mode + ":" + full}

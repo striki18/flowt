@@ -11,7 +11,7 @@ import {Themes} from './themes'
 import {ReadingLog} from './reader'
 import { DeviceCheck } from './device-check'
 import {DailyWorkout,SpeechPatterns} from './workouts'
-import { PracticeArchive } from './solo'
+import { FreestyleHistory, PracticeArchive } from './solo'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { tools } from './catalog'
@@ -99,10 +99,10 @@ export function TrackPage() {
   const section=query.get('section')
   const session=section==='history'?workspace.sessions.find(item=>item.id===query.get('session')):undefined
   useEffect(()=>{window.scrollTo(0,0)},[section,session?.id])
-  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Practice → Apply check"]],[["reading","Reading aloud"],["archive","Freestyle recordings and data downloads"]]]
+  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Practice → Apply check"]],[["reading","Reading aloud"],["archive","Data downloads"]]]
   const today = new Date()
   const sessions = workspace.sessions
-  const spoken = sessions.filter(row=>row.duration>0&&hasLearnerSpeech(row))
+  const spoken = sessions.filter(row=>row.duration>0&&(row.recording||hasLearnerSpeech(row)))
   const history = spoken.filter(item => (!query.has("day")||dateKey(new Date(item.finishedAt))===query.get("day"))&& (filter === 'all' || item.config.track === filter) && (skillFilter==='all'||item.score.skills.some(s=>s.name===skillFilter)) && (exerciseFilter==='all'||item.config.itemId===exerciseFilter))
   const availableSkills=[...new Set(spoken.flatMap(s=>s.score.skills.map(x=>x.name)))].sort()
   const exercises=[...new Map(spoken.map(s=>[s.config.itemId,s.config.title])).entries()]
@@ -137,6 +137,7 @@ export function TrackPage() {
           </li>)}
         </ul>}
       </section>
+      {filter!=='flow'&&!query.has("day")&&skillFilter==='all'&&exerciseFilter==='all'&&<FreestyleHistory/>}
       </>}
       {section==='skills'&&<>
       <section className={panel}>
@@ -165,7 +166,6 @@ export function TrackPage() {
     <ReadingLog/>
       </>}
       {section==='archive'&&<>
-      <h2 className={h2}>Recordings</h2><div className="settings-group">{sessions.filter(r=>r.recording).map(r=><Link key={r.id} to={'/studio/track?section=history&session='+r.id}>{r.config.title} · {dateKey(new Date(r.finishedAt))}</Link>)}</div>
       <PracticeArchive sessions={sessions}/>
       </>}
     </div>

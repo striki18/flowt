@@ -140,6 +140,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
   const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
   const fillerCues=score.coverage?.events||[]
   const feedback=coachingCopy(score.feedback,verifiedFillers)
+  const interviewDebrief=result.config.itemId==='interview'&&result.transcript.slice().reverse().find(turn=>turn.speaker==='coach'&&/^coach feedback\b/i.test(turn.text.trim()))?.text.replace(/^\s*coach feedback\s*[:.\-–]?\s*/i,'')
   const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
   const replayTimes=[...new Set([...(score.coverage?.reviewTimes||[]),...(verifiedFillers===undefined?score.coverage?.events?.map(e=>e.second)||[]:[])])].filter(t=>Number.isFinite(t)&&t>=0&&t<result.duration).sort((a,b)=>a-b)
   const ordered=[...score.skills].filter(skill=>[skill.issue,skill.correction,skill.impact].every(copy=>!copy||coachingCopy(copy,verifiedFillers))).sort((a,b)=>a.value-b.value)
@@ -180,6 +181,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         </>}
       </details>)}
     </section>
+    {interviewDebrief&&<section className="my-3 text-sm" aria-label="Spoken interview feedback"><h4 className="font-semibold">Interviewer debrief</h4><p>{interviewDebrief}</p></section>}
     {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
     <details className="mt-3 rounded-xl border border-border px-4">
     <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Assessment details</summary>
@@ -556,8 +558,7 @@ function usePractice(track:Track) {
       const saved=await cloud.finish(data.id,data.duration,data.turns,data.audio,data.activity,data.recordedAt,data.config.benchmark?[]:spokenTargets(workspace.sessions,data.turns))
       if(request!==pending.current)return
       pendingSave.current=null;sessionId.current=''
-      await removePending(data.config.track,data.id).catch(()=>{})
-      if(request!==pending.current)return
+      void removePending(data.config.track,data.id).catch(()=>{})
       phase.current=null;durableDraft.current=false;setDraftOnDevice(false)
       void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))

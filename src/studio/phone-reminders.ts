@@ -157,6 +157,7 @@ export function syncNotes(items?: MemoryItem[]) {
         title,
         body,
         channelId: channel,
+        smallIcon: 'ic_flowt_notification',
         schedule: at
           ? { at: new Date(at), allowWhileIdle: true }
           : { on: { hour, minute }, allowWhileIdle: true },

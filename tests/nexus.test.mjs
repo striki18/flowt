@@ -143,6 +143,11 @@ test('local reminder dates, calendar escaping and backup recovery',async()=>{
  assert.equal(reminderTime('Remind me about this article next Friday at 3 pm',now),+new Date(2027,0,1,15))
  assert.equal(reminderTime('Review this negotiation technique in three days',now),+new Date(2026,11,31,9))
  assert.equal(reminderTime('tomorrow at 27:00',now),undefined)
+ const beforeMidnight=new Date(2026,11,28,23,59,30)
+ assert.equal(reminderTime('Remind me in a min',beforeMidnight),+beforeMidnight+60_000)
+ assert.equal(reminderTime('Remind me in 2 mins',beforeMidnight),+beforeMidnight+120_000)
+ assert.equal(reminderTime('Remind me in 2mins',now),+now+120_000)
+ assert.equal(reminderTime('Remind me 2 minutes from now',now),+now+120_000)
  for(const text of ['remind me to cancel chatgpt on jan 12','remin me to cancel before...on jan 12']){
    assert.equal(reminderSuggestion(text,now),'2027-01-12T09:00')
  }

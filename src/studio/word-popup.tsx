@@ -1,6 +1,11 @@
 import type {Narrator} from "./voice-files"
 import {speakLocal} from "./local-speech"
 import { useEffect, useRef, useState, type RefObject } from "react";
+import {Link} from "react-router";
+import {sentenceAt} from "./listen";
+import {putReview,readReviews} from "./practice-local";
+import {insertTranscript,makeMemory,openNexus} from "./nexus-store";
+import type {WordGoal} from "./retention";
 
 type Sense = [string, ...string[]];
 type Entries = Record<string, Sense[]>;
@@ -68,6 +73,8 @@ function forms(word: string) {
 }
 type Lookup = {
   word: string;
+  selection?: string;
+  context?: string;
   left: number;
   top: number;
   above: boolean;
@@ -80,14 +87,18 @@ export function WordPopup({
   article,
   beforeSpeak,
   recording,
+  bookTitle,
 }: {
   voice?:Narrator;
   article: RefObject<HTMLElement | null>;
   beforeSpeak: () => void;
   recording: boolean;
+  bookTitle: string;
 }) {
   const [audioError, warn] = useState("");
   const [playing, play] = useState(false);
+  const [saved,setSaved]=useState<{text:string;id?:string}>();
+  const [saving,setSaving]=useState(false);
   const speech = useRef<SpeechSynthesisUtterance | null>(null);
   const localStop=useRef<(()=>void)|undefined>(undefined)
   function silence() {
@@ -163,21 +174,34 @@ export function WordPopup({
         !pane.contains(s.focusNode)
       )
         return dismiss();
-      const word = s
-        .toString()
-        .trim()
+      const selected=s.toString().trim()
+      const word = selected
         .toLowerCase()
         .replaceAll("’", "'")
         .replace(/^[^a-zA-Z\p{L}]+|[^a-zA-Z\p{L}]+$/gu, "")
         .replace(/'s$/, "");
       dismiss();
-      if (!/^[a-z][a-z'-]{0,62}[a-z]$/.test(word)) return;
+      const single=/^[a-z][a-z'-]{0,62}[a-z]$/.test(word)
+      if(!single&&(selected.length<3||selected.length>2000))return;
       const id = version;
-      const rect = s.getRangeAt(0).getBoundingClientRect();
+      const range=s.getRangeAt(0)
+      const rect = range.getBoundingClientRect();
+      const passage=range.startContainer.parentElement?.closest<HTMLElement>('[data-passage]')
+      let context:string|undefined
+      if(single&&passage){
+        const before=range.cloneRange()
+        before.selectNodeContents(passage)
+        before.setEnd(range.startContainer,range.startOffset)
+        const body=passage.textContent||''
+        const sentence=sentenceAt(body,before.toString().length)
+        context=body.slice(sentence[0],sentence[1]).trim().slice(0,500)
+      }
       const above = rect.top > innerHeight - 240 && rect.top > innerHeight / 2;
       const width = Math.min(340, innerWidth - 24);
       const box = {
         word,
+        context,
+        selection:single?undefined:selected,
         above,
         left: Math.max(
           12,
@@ -188,6 +212,8 @@ export function WordPopup({
       timer = window.setTimeout(async () => {
         if (id !== version) return;
         set(box);
+        setSaved(undefined);
+        if(!single)return;
         try {
           for (const lemma of forms(word)) {
             const entries = await load(lemma[0]);
@@ -229,11 +255,34 @@ export function WordPopup({
     };
   }, [article]);
   if (!item) return null;
+  async function saveSelection(value:Lookup){
+    setSaving(true)
+    try{
+      if(value.selection){
+        const db=await openNexus()
+        try{
+          const saved=await insertTranscript(db,makeMemory('note',value.selection,bookTitle))
+          setSaved({text:'Saved to Drop',id:saved.id})
+        }finally{db.close()}
+      }else{
+        const now=Date.now()
+        const phrase=value.word
+        const existing=(await readReviews<WordGoal>()).find(entry=>entry.kind==='word'&&!entry.retired&&entry.phrase.toLowerCase()===phrase)
+        const entry:WordGoal={
+          ...(existing??{id:crypto.randomUUID(),kind:'word',phrase,at:now,due:now,passes:0}),
+          meaning:existing?.meaning||value.senses?.[0]?.[1],context:existing?.context||value.context,
+        }
+        if(!existing||(!existing.meaning&&entry.meaning)||(!existing.context&&entry.context))await putReview(entry)
+        setSaved({text:'Saved to Active vocabulary'})
+      }
+    }catch{setSaved({text:'Could not save. Try again.'})}
+    finally{setSaving(false)}
+  }
   return (
     <div
       ref={popup}
       role="dialog"
-      aria-label="Dictionary"
+      aria-label={item.selection?"Selected text":"Dictionary"}
       className="fixed z-[250] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card px-4 pb-4 text-sm text-foreground shadow-xl"
       style={{
         left: item.left,
@@ -244,8 +293,8 @@ export function WordPopup({
       }}
     >
       <div className="sticky top-0 flex items-center justify-between bg-card">
-        <strong className="font-display text-xl break-all">{item.word}</strong>
-        <button
+        <strong className="font-display text-xl break-all">{item.selection?"Selected text":item.word}</strong>
+        {!item.selection&&<button
           type="button"
           aria-label={"Pronounce " + item.word}
           title="Pronounce"
@@ -267,7 +316,7 @@ export function WordPopup({
           >
             <path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
           </svg>
-        </button>
+        </button>}
         <button
           aria-label="Close dictionary"
           className="min-h-11 min-w-11 text-xl"
@@ -276,7 +325,7 @@ export function WordPopup({
           ×
         </button>
       </div>
-      <div aria-live="polite">
+      {item.selection?<p className="line-clamp-3">{item.selection}</p>:<div aria-live="polite">
         {audioError && <p className="text-xs text-muted">{audioError}</p>}
         {item.lemma && item.lemma !== item.word && (
           <p className="text-xs text-muted">{item.lemma}</p>
@@ -293,15 +342,21 @@ export function WordPopup({
         )) ??
           item.error ??
           "Looking up…"}
-      </div>
-      <a
+      </div>}
+      {saved?.text.startsWith('Saved')?<div className="mt-2 flex flex-wrap items-center gap-2"><p role="status">{saved.text}</p>
+        {saved.id?<Link className="text-primary underline" to="/studio/train" state={{recallMemory:saved.id}}>Practise in Flow</Link>:
+          <Link className="text-primary underline" to="/studio/track?section=vocabulary">Review words</Link>}</div>:
+        <button type="button" className="mt-2 min-h-11 rounded-lg bg-primary px-3 font-medium text-white" disabled={recording||saving}
+          onPointerDown={e=>e.preventDefault()} onClick={()=>void saveSelection(item)}>{item.selection?'Save selection':'Save word'}</button>}
+      {saved&&!saved.text.startsWith('Saved')&&<p role="status">{saved.text}</p>}
+      {!item.selection&&<a
         href="/dictionary/v1/LICENSE.txt"
         target="_blank"
         rel="noreferrer"
         className="text-xs text-muted underline"
       >
         WordNet 3.1
-      </a>
+      </a>}
     </div>
   );
 }

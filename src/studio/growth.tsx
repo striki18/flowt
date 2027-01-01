@@ -1,4 +1,4 @@
-import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
+import {assessmentLabel,coachingCopy,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {useState} from 'react'
 import {Link} from 'react-router'
 import {Icon,button,panel,dateKey} from './layout'
@@ -26,6 +26,7 @@ function GoalsTable({latest,columns}:{latest:Result;columns:{label:string,row?:R
 export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
  const {label}=benchmarkState(sessions)
  const {met,retry,held}=trackProgress(sessions)
+ const latest=[...spoken].sort((left,right)=>right.finishedAt-left.finishedAt)[0]
  const report=recentConversations().find(item=>item.report)
  const today=new Date()
  const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7))
@@ -42,7 +43,14 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
  const sessionLink=(row:Result)=>url+'history&session='+encodeURIComponent(row.id)
  return <div className="track-overview" data-phone-track={onPhone||undefined}>
    <section className="settings-group track-summary" aria-label="Speaking progress">
-   <div className="track-section track-hero"><h2>{onPhone?'Retry improvement':'Improved on retry'}</h2>
+   <div className="track-section track-hero"><h2>Latest session</h2>
+     {latest?<><p className="track-change">{latest.config.title}</p>
+       <p>{stamp(latest)} · {latest.config.track==='train'?'Practice':'Apply'}</p>
+       {met?.row.id===latest.id&&<ul className="track-changes">{met.goals.slice(0,3).map(goal=><li key={goal.label}>{goal.label} · Met</li>)}</ul>}
+       <p>{coachingCopy(latest.score.feedback,confirmedFillerCount(latest.score))}</p>
+     </>:<p>Your completed sessions will appear here.</p>}
+   </div>
+   <div className="track-section"><h2>Improved on retry</h2>
      {retry?<><p>{retry.row.config.title} · {stamp(retry.row)}</p>
        {onPhone?<div className="track-retry-pair">
          <div><small>Earlier attempt</small><strong>{retry.before}<span> / {retry.total}</span></strong></div>
@@ -62,11 +70,6 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
        <p>Verified again {Math.floor((held.row.finishedAt-held.from)/86400000)} days later · {held.row.config.title}</p>
      </>:<p>No delayed match yet.</p>}
    </div>
-   <div className="track-section"><h2>Goals met</h2>
-     {met?<><ul className="track-changes">{met.goals.map(goal=><li key={goal.label}>{goal.label}</li>)}</ul>
-       <div className="track-comparison-links"><Link to={sessionLink(met.row)}>{met.row.config.title} ›</Link></div>
-     </>:<p>Your first verified goal will appear here.</p>}
-   </div>
    {report&&<div className="track-section"><h2>Real conversation</h2><div className="track-goal">{report.outcome}</div><p>Self-reported · {report.report?.result}</p>{report.report?.note&&<p>{report.report.note}</p>}</div>}
    <div className="track-section"><Link to={url+'history'}>View session history ›</Link></div>
    </section>
@@ -76,7 +79,7 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
        <div className="track-heatmap">{cells.map(({key,count,intensity})=>count?<Link className="track-cell" data-level={intensity} key={key} aria-label={key+' · '+count+' sessions'} to={url+'history&day='+key}/>:<span className="track-cell" data-level={0} key={key} title={key}/>)}</div>
        <div className="track-legend">Less {Array.from({length:5},(_,level)=><span key={level} className="track-cell" data-level={level}/>)} More</div>
      </section>
-     <nav className="settings-group" aria-label="Track details"><Link to={url+'benchmark'}><Icon name="trend"/>Speaking benchmark<small>{label}</small></Link><Link to={url+'retention'}><Icon name="book"/>Retention reviews</Link><Link to={url+'archive'}><Icon name="audio"/>Recordings</Link></nav>
+     <nav className="settings-group" aria-label="Track details"><Link to={url+'benchmark'}><Icon name="trend"/>Speaking benchmark<small>{label}</small></Link><Link to={url+'retention'}><Icon name="book"/>Retention reviews</Link></nav>
    </aside>
  </div>
 }

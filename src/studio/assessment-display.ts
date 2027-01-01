@@ -1,9 +1,16 @@
 import type {Assessment, GoalCheck} from './services'
 import {fillerClaim} from './comparison'
 
-// The browser has model replay locations only. On Android, the scorecard also
-// uses the independent on-device check before it shows a count.
-export const confirmedFillerCount = (_score:Assessment):number|undefined => undefined
+// The server publishes only events corroborated by both audio reviews.
+// Empty evidence is not enough for the web scorecard to claim a clean take.
+export function confirmedFillerCount(score:Assessment):number|undefined{
+  const coverage=score.coverage
+  if(!score.audioAnalyzed||!coverage||coverage.uncertain||coverage.reviewTimes?.length)return
+  const events=coverage.events
+  if(!events?.length||events.length!==score.analytics?.fillers||
+    events.some(event=>!Number.isFinite(event.second)||event.second<0||!event.word))return
+  return events.length
+}
 
 export function fillerSummary(count:number|undefined){
   return count===undefined?'Unverified':count===0?'None confirmed':String(count)

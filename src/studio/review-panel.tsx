@@ -166,6 +166,7 @@ export function VocabularyPractice({sessions}:{sessions:Result[]}){
         const examples=usageExamples(word,sessions)
         return <article key={word.id} className="space-y-2 border-t border-border pt-3">
           <h3 className="break-words font-medium">{word.phrase}</h3>
+          {(word.meaning||word.context)&&<details><summary>Meaning and example</summary>{word.meaning&&<p>{word.meaning}</p>}{word.context&&<p className="text-muted">{word.context}</p>}</details>}
           <p>{word.due<=Date.now()?'Ready to practise':'Next review '+new Date(word.due).toLocaleDateString()}</p>
           <SoloPractice label="Practise a sentence" title="Vocabulary" prompt={'Use “'+word.phrase+'” in an everyday situation. Say the same thing again in simpler words. Which version fits the listener?'} onSaved={()=>setAttempt(word.id)}/>
           {attempt===word.id&&<div className="flex flex-wrap gap-2">

@@ -132,7 +132,7 @@ export function triggerFor(skill:string){
   return 'Your listener challenges your last statement. Respond, then bring the conversation back to your goal.'
 }
 
-export type WordGoal={id:string;kind:'word';phrase:string;at:number;due:number;passes:number;source?:string;retired?:boolean}
+export type WordGoal={id:string;kind:'word';phrase:string;at:number;due:number;passes:number;source?:string;meaning?:string;context?:string;retired?:boolean}
 const lexical=(text:string)=>' '+(text.toLowerCase().normalize('NFC').match(/[\p{L}\p{M}\p{N}]+/gu)||[]).join(' ')+' '
 export function usageExamples(word:WordGoal,sessions:Result[]){
   const target=lexical(word.phrase)

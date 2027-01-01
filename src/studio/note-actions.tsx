@@ -12,13 +12,15 @@ export function formatReminder(at:number){
   return new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
 }
 
-export function Suggestion({initial,existing,save,dismiss,disabled,allowCompletion=true}:{initial:string;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean;allowCompletion?:boolean}){
+export function Suggestion({initial,exactAt,existing,save,dismiss,disabled,allowCompletion=true}:{initial:string;exactAt?:number;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean;allowCompletion?:boolean}){
   const [when,setWhen]=useState(initial)
   const [editing,edit]=useState(!initial||existing)
-  const at=new Date(when).getTime()
+  const at=!editing&&exactAt!==undefined?exactAt:new Date(when).getTime()
+  const remaining=at-Date.now()
+  const alerts=[remaining>30*60000&&'30 min before',remaining>10*60000&&'10 min before','at the time'].filter(Boolean).join(', ')
   return <div className="drop-reminder drop-reminder-proposal" role="group" aria-label="Reminder suggestion">
     <span className="flex items-center gap-2"><Icon name="bell"/>{when?formatReminder(at):'Choose a date and time'}</span>
-    {at>Date.now()&&<p className="drop-alert-times">Alerts · 30 min before, 10 min before, at the time</p>}
+    {remaining>0&&<p className="drop-alert-times">Alerts · {alerts}</p>}
     {editing&&<input className="my-1 block w-full min-w-0 rounded-lg bg-background p-2 text-foreground" type="datetime-local" aria-label="Reminder date and time" value={when} onChange={e=>setWhen(e.target.value)}/>}
     {when&&at<=Date.now()&&<p>Choose a future time.</p>}
     <div className="flex flex-wrap gap-x-3">

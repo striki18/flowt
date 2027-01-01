@@ -61,6 +61,7 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
   });
   await syncNotes([timed, untimed]);
   assert.equal(pending.length, 5);
+  assert(pending.slice(1).every((alarm) => alarm.smallIcon === "ic_flowt_notification"));
   assert.deepEqual(pending.at(-1).schedule.on, { hour: 9, minute: 0 });
   const before = pending.slice();
   await syncNotes([timed, untimed]);

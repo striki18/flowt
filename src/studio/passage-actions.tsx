@@ -3,8 +3,6 @@ import type { Highlight } from "./pagination";
 import { putReview, readReviews } from "./practice-local";
 import type { WordGoal } from "./retention";
 import { useEffect, useState, type RefObject } from "react";
-import { Link } from "react-router";
-import { insertTranscript, makeMemory, openNexus } from "./nexus-store";
 import { secondary } from "./layout";
 
 export function PassageActions({
@@ -58,7 +56,6 @@ export function PassageActions({
   }
   const [busy, lock] = useState(false);
   const [error, warn] = useState("");
-  const [saved, remember] = useState<{ id: string; text: string }>();
   useEffect(() => {
     function capture() {
       const s = window.getSelection();
@@ -90,28 +87,6 @@ export function PassageActions({
     return () => document.removeEventListener("selectionchange", capture);
   }, [article, pages, source]);
   const text = selection || source;
-  async function save() {
-    lock(true);
-    warn("");
-    try {
-      const db = await openNexus();
-      try {
-        const item = makeMemory(
-          "note",
-          text,
-          selection ? title.replace(/Passage \d+$/, "Passage " + (selectedPage + 1)) : title,
-        );
-        const entry = await insertTranscript(db, item);
-        remember({ id: entry.id, text });
-      } finally {
-        db.close();
-      }
-    } catch {
-      warn("Could not save to Drop. Check browser storage and retry.");
-    } finally {
-      lock(false);
-    }
-  }
   return (
     <div className="space-y-2">
       {selection && (
@@ -177,22 +152,6 @@ export function PassageActions({
             </button>
           </div>
         ))}
-      {saved?.text === text ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <span role="status" className="text-sm">
-            Saved in Drop
-          </span>
-          {!disabled && (
-            <Link className={secondary} to="/studio/train" state={{ recallMemory: saved.id }}>
-              Practise in Flow
-            </Link>
-          )}
-        </div>
-      ) : (
-        <button className={secondary} disabled={disabled || busy} onClick={() => void save()}>
-          {selection ? "Save selection to Drop" : "Save passage to Drop"}
-        </button>
-      )}
       <Study key={text} source={text} disabled={disabled} />
       {error && <p role="alert">{error}</p>}
     </div>

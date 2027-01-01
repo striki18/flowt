@@ -7,7 +7,7 @@ import {recordingVariation} from './retention'
 import type {SessionConfig} from './services'
 import {Goals,taskLevel} from './learning'
 import {displayCopy} from './display-copy'
-import {useLocation} from 'react-router'
+import {Link,useLocation} from 'react-router'
 import {loadNexus,openNexus,type MemoryItem} from './nexus-store'
 import {useEffect,useRef,useState} from 'react'
 import {button,secondary,panel} from './layout'
@@ -171,7 +171,7 @@ function download(name:string,text:string,type:string){
   a.href=url;a.download=name;a.click()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
-export function PracticeArchive({sessions}:{sessions:Result[]}){
+export function FreestyleHistory(){
   const [rows,setRows]=useState<Solo[]>([])
   const [error,setError]=useState('')
   const refresh=()=>readSolo().then(setRows).catch(()=>setError('Local practice history unavailable.'))
@@ -182,6 +182,22 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     window.addEventListener('focus',refresh)
     return ()=>{clearInterval(id);window.removeEventListener('focus',refresh);window.removeEventListener('flowt-solo-updated',refresh)}
   },[])
+  if(!rows.length&&!error)return null
+  return <details className={panel}>
+    <summary className="cursor-pointer font-medium">Freestyle recordings</summary>
+    {error&&<p role="alert">{error}</p>}
+    {rows.map(row=><article key={row.id} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
+      <h3 className="font-medium">{row.title==="Solo"?"Freestyle":row.title} · {Math.round(row.duration/1000)}s</h3>
+      <p className="text-xs text-muted">{new Date(row.createdAt).toLocaleString()}</p>
+      <p className="break-words">{row.prompt}</p>
+      <Clip row={row}/>
+      <button className={secondary} onClick={()=>{if(confirm('Permanently delete this recording and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete recording</button>
+    </article>)}
+  </details>
+}
+
+export function PracticeArchive({sessions}:{sessions:Result[]}){
+  const [error,setError]=useState('')
   const [saved,setSaved]=useState('')
   async function keepHistory(){
     try{
@@ -200,7 +216,8 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     ].filter(Boolean).join('\n\n'))
     download('flowt-feedback.txt',sections.join('\n\n--------------------------------\n\n'),'text/plain;charset=utf-8')
   }
-  function exportCSV(){
+  async function exportCSV(){
+    const rows=await readSolo().catch(()=>{setError('Local practice history unavailable.');return []})
     const fields=(values:(string|number)[])=>values.map(value=>{
       const raw=String(value)
       const safe=/^\s*[=+@-]/.test(raw)?"'"+raw:raw
@@ -219,24 +236,18 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
     }catch{setError('Could not export local practice.')}
   }
   return <details open className={panel}>
-    <summary className="cursor-pointer font-medium">Freestyle recordings and data downloads</summary>
-    <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Audio is downloaded separately. Only submitted recordings are scored.</p>
+    <summary className="cursor-pointer font-medium">Data downloads</summary>
+    <Link className="inline-block min-h-11 pt-3 underline" to="/studio/track?section=history">Session history</Link>
+    <p className="my-3 text-sm text-muted">Exports include loaded history and device records. Open Session history for audio.</p>
     <div className="flex flex-wrap gap-2">
       <button className={secondary} disabled={!sessions.length} onClick={()=>void keepHistory()}>Keep loaded sessions offline</button>
       <button className={secondary} disabled={!sessions.length} onClick={report}>Download feedback report</button>
-      <button className={secondary} onClick={exportCSV}>Download history CSV</button>
+      <button className={secondary} onClick={()=>void exportCSV()}>Download history CSV</button>
       <button className={secondary} onClick={()=>void exportAll()}>Download history JSON</button>
       <button className={secondary} disabled={!sessions.length} onClick={()=>download('flowt-transcripts.txt',sessions.map(r=>[new Date(r.finishedAt).toISOString(),r.config.title,...r.transcript.map(t=>t.speaker+': '+t.text)].join('\n')).join('\n\n'),'text/plain')}>Download transcripts</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {saved&&<p role="status">{saved}</p>}
-    {rows.map(row=><article key={row.id} className="mt-4 space-y-2 border-t border-border pt-3 text-sm">
-      <h3 className="font-medium">{row.title==="Solo"?"Freestyle":row.title} · {Math.round(row.duration/1000)}s</h3>
-      <p className="text-xs text-muted">{new Date(row.createdAt).toLocaleString()}</p>
-      <p className="break-words">{row.prompt}</p>
-      <Clip row={row}/>
-      <button className={secondary} onClick={()=>{if(confirm('Permanently delete this recording and its audio?'))void removeSolo(row.id).then(refresh).catch(()=>setError('Could not delete recording.'))}}>Delete recording</button>
-    </article>)}
   </details>
 }
 
