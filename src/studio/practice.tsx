@@ -142,7 +142,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
   const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
   const fillerCues=score.coverage?.events||[]
   const feedback=coachingCopy(score.feedback,verifiedFillers)
-  const coached=score.coaching&&coachingCopy(score.coaching.suggestion+' '+score.coaching.example,verifiedFillers)?score.coaching:undefined
+  const coached=score.coaching&&coachingCopy(score.coaching.suggestion+' '+(score.coaching.why??'')+' '+score.coaching.example,verifiedFillers)?score.coaching:undefined
   const applied=coached?.response&&coachingCopy(coached.response.suggestion+' '+coached.response.note,verifiedFillers)?coached.response:undefined
   const interviewDebrief=result.config.itemId==='interview'&&result.transcript.slice().reverse().find(turn=>turn.speaker==='coach'&&/^coach feedback\b/i.test(turn.text.trim()))?.text.replace(/^\s*coach feedback\s*[:.\-–]?\s*/i,'')
   const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
@@ -189,7 +189,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
     {coached&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
       <h4 className="font-semibold">Coach’s correction</h4>
       {applied&&!score.coachingTakes?.some(take=>take.verdict)&&<p><strong>{applied.verdict==='applied'?'Applied on retry':'Still needs practice'}</strong> · {applied.suggestion} {applied.note} “{applied.quote}”</p>}
-      <p>{coached.suggestion}</p><p>“{coached.example}”</p>
+      <p>{coached.suggestion}</p>{coached.why&&<p className="text-muted">{coached.why}</p>}<p>“{coached.example}”</p>
     </section>}
     {interviewDebrief&&<section className="my-3 text-sm" aria-label="Spoken interview feedback"><h4 className="font-semibold">Interviewer debrief</h4><p>{interviewDebrief}</p></section>}
     {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
@@ -590,7 +590,7 @@ function usePractice(track:Track) {
       clearCheckpoint(data.config);setResult(saved.result);setRun(null);setRecording(false);setMessage(displayCopy(saved.warning||''))
       const coaching=saved.result.score.coaching
       if(data.timedEnd&&voiceSettings.current.readAloud&&coaching&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
-        const text=[coaching.response?.note,coaching.suggestion,coaching.example].map(part=>coachingCopy(part)).filter(Boolean).join(' ')
+        const text=[coaching.response?.note,coaching.suggestion,coaching.why,coaching.example].map(part=>coachingCopy(part)).filter(Boolean).join(' ')
         if(!text)return
         const feedback=new SpeechSynthesisUtterance(text+' Try the scenario again in your own words.')
         feedback.lang={uk:'en-GB',au:'en-AU',us:'en-US'}[voiceSettings.current.accent]

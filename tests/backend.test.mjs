@@ -37,6 +37,10 @@ globalThis.fetch=async(input,init={})=>{
   assert.equal(url.hostname,'database.invalid')
   assert.equal(init.headers.apikey,'test-only-db-key')
   const path=url.pathname
+  if(path.endsWith('/flowt_assessments')){
+    if(method==='PATCH'){finalization.p_score={...finalization.p_score,...body.details};return reply([])}
+    return reply([{id:'assessment-test',details:finalization.p_score}])
+  }
   if(path.endsWith('/flowt_recordings')){
     if(method==='POST')audioRow={...body,id:'recording-1'}
     if(method==='DELETE')audioRow=undefined
@@ -721,4 +725,41 @@ test('a later timed attempt checks the actual saved suggestion and keeps its pre
   assert.equal(score.coachingTakes[0].advice,suggestion)
   assert.equal(score.coachingTakes[0].verdict,'applied')
   assert(geminiCalls().some(request=>JSON.stringify(request.body).includes(suggestion)))
+})
+test('a content-only review recovers the comparison when the main assessment omits it',async()=>{
+  reset()
+  const before='Testing is behind and we found a payment bug.'
+  const advice='Start with your proposed release date.'
+  const after='I recommend releasing Friday so we can retest the payment fix.'
+  const turns=[{speaker:'user',text:before},{speaker:'coach',text:advice+' Try again.'},{speaker:'user',text:after}]
+  modelResponse=body=>body.generationConfig.responseJsonSchema?.required?.length===2
+    ?{coachingTakes:[
+      {index:0,turn:0,quote:before,note:'Explains the delay before making a request.',advice:'',verdict:'observed'},
+      {index:1,turn:2,quote:after,note:'Leads with the date and links it to the test.',advice,verdict:'applied'}
+    ],coaching:{suggestion:'Keep the request first.',why:'The listener hears the decision before the details.',example:after,quote:after}}
+    :goodResponse([])
+  const saved=await finish(turns,45)
+  assert.equal(saved.status,200)
+  const score=(await saved.json()).result.score
+  assert.equal(score.coachingTakes[1].verdict,'applied')
+  assert.equal(score.coachingTakes[1].advice,advice)
+  assert.equal(score.coaching.example,after)
+})
+test('an existing recording can recover take comparisons and a reason without replacing its score',async()=>{
+  reset()
+  const first='A walk is a good routine.'
+  const advice='Put the benefit first.'
+  const retry='A walk clears my head before work.'
+  await finish([{speaker:'user',text:first},{speaker:'coach',text:advice+' Try again.'},{speaker:'user',text:retry}],34)
+  const oldScore=finalization.p_score.overall
+  modelResponse={coachingTakes:[
+    {index:0,turn:0,quote:first,note:'Started with the routine.',advice:'',verdict:'observed'},
+    {index:1,turn:2,quote:retry,note:'Named the benefit clearly.',advice,verdict:'applied'}
+  ],coaching:{suggestion:'Open with the benefit.',why:'The listener immediately hears why it matters.',example:retry,quote:retry}}
+  const res=await invoke({action:'reviewAttempts',id})
+  assert.equal(res.status,200)
+  const score=(await res.json()).result.score
+  assert.equal(score.overall,oldScore)
+  assert.equal(score.coachingTakes[1].verdict,'applied')
+  assert.equal(score.coaching.why,'The listener immediately hears why it matters.')
 })

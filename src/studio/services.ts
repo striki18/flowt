@@ -10,7 +10,7 @@ export type VoiceSnapshot = { turns: Turn[]; activity: VoiceActivity }
 export type Skill = { name: string; value: number; evidence?: string[]; issue?: string; impact?: string; correction?: string; nextDrill?: string }
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; elapsedPace?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' | 'recording-estimate' }
 export type GoalCheck={turn?:number;label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
-export type CoachingReview = { suggestion:string; example:string; quote:string; response?:{verdict:"applied"|"needs-practice"; note:string; quote:string; suggestion:string} }
+export type CoachingReview = { suggestion:string; why?:string; example:string; quote:string; response?:{verdict:"applied"|"needs-practice"; note:string; quote:string; suggestion:string} }
 export type CoachingTakeReview={first:number;last:number;prompt:number;cue?:number;quote?:string;note?:string;advice?:string;verdict?:"applied"|"partly-applied"|"needs-practice"}
 export type Assessment = {
   coachingTakes?:CoachingTakeReview[]
@@ -34,7 +34,7 @@ export function getGeminiKey() { try { return localStorage.getItem(geminiStorage
 export function saveGeminiKey(key: string) { if (key) localStorage.setItem(geminiStorage,key); else localStorage.removeItem(geminiStorage) }
 async function call<T>(data: Record<string, unknown>, options: { references?:{audio:Blob;style:string}[]; audio?: Blob; demo?:string; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string,string> = { ...(options.demo?{'x-flowt-demo':options.demo}:await identity()), ...(publishableKey ? { apikey:publishableKey } : {}) }
-  if (['companyResearch','start','reconnect','finish','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
+  if (['companyResearch','start','reconnect','finish','reviewAttempts','transcribeNote','recordedPractice'].includes(String(data.action))) { const key = getGeminiKey(); if (!key) throw new Error('Save your API key in Settings first.'); headers['x-flowt-gemini-key'] = key }
   let body: string | FormData
   if(options.audio?.size) { if(data.action==='finish'||data.action==='recordedPractice'){
     const activity=data.activity as VoiceActivity|undefined
@@ -72,6 +72,7 @@ export const cloud = {
   start: (config:SessionConfig, accent:Accent, brief?:string) => call<LiveSetup>({action:'start',config,accent,brief}),
   reconnect: (id:string,accent:Accent,turns:Turn[],brief?:string) => call<LiveSetup>({action:'reconnect',id,accent,turns,brief}),
   finish: (id:string,duration:number,turns:Turn[],audio?:Blob,activity?:VoiceActivity,recordedAt?:number,recallChecks:string[]=[],coachedFrom?:string) => call<{result:Result;warning?:string}>({action:'finish',id,duration,turns,activity,recordedAt,recallChecks,coachedFrom,removalKey:audio?.size?removalKey(true):undefined},{audio}),
+  reviewAttempts:(id:string)=>call<{result:Result}>({action:'reviewAttempts',id}),
   abandon: (id:string) => call({action:'abandon',id}),
   recording: (id:string) => call<{url:string;expiresAt:number;removable:boolean}>({action:'recording',id,removalKey:removalKey()}),
   removeRecording:(id:string)=>call<{removed:boolean}>({action:'removeRecording',id,removalKey:removalKey()}),
