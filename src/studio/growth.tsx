@@ -38,19 +38,30 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
    const key=dateKey(date),count=counts.get(key)||0
    return {key,count,intensity:date>today||!count?0:count<=2?1:count<=4?2:count<=7?3:4}
  })
- const items=[
-   {heading:'Goals met',item:met,empty:'Your first verified goal will appear here.'},
-   {heading:'Improved on retry',item:retry,empty:'Retry the same prompt to compare the same goal.'},
-   {heading:'Stuck later',item:held,empty:'No delayed match yet.'}
- ]
+ const sessionLink=(row:Result)=>url+'history&session='+encodeURIComponent(row.id)
  return <div className="track-overview">
    <section className="settings-group track-summary" aria-label="Speaking progress">
-   {items.map(({heading,item,empty})=><div className="track-section" key={heading}><h2>{heading}</h2>
-     {item?<><Link to={url+'history&session='+encodeURIComponent(item.row.id)} className="track-goal">{item.label} ›</Link>
-       {heading==='Improved on retry'&&<small className="track-badge">Not yet → Met</small>}
-       {heading==='Goals met'&&<small className="track-badge">Met</small>}
-       <p>{heading==='Stuck later'?item.row.config.title+' · '+stamp(item.row):('note' in item?item.note:undefined)||item.row.config.title}</p></>:<p>{empty}</p>}
-   </div>)}
+   <div className="track-section"><h2>Improved on retry</h2>
+     {retry?<><p>{retry.row.config.title} · {stamp(retry.row)}</p>
+       <p className="track-change">{retry.before} of {retry.total} → {retry.after} of {retry.total} goals met</p>
+       <ul className="track-changes">{retry.gains.map(goal=><li key={goal.label}>
+         <strong>{goal.label}</strong><small className="track-badge">Not yet → Met</small>
+         {goal.note&&<p>{goal.note}</p>}
+       </li>)}
+       {retry.slipped.map(goal=><li key={goal.label}><strong>{goal.label}</strong><small>Met → Not yet</small></li>)}</ul>
+       <div className="track-comparison-links"><Link to={sessionLink(retry.prior)}>Earlier attempt</Link><Link to={sessionLink(retry.row)}>Retry</Link></div>
+     </>:<p>Changes appear after two comparable attempts with verified goals.</p>}
+   </div>
+   <div className="track-section"><h2>Stuck later</h2>
+     {held?<><Link to={sessionLink(held.row)} className="track-goal">{held.label} ›</Link>
+       <p>Verified again {Math.floor((held.row.finishedAt-held.from)/86400000)} days later · {held.row.config.title}</p>
+     </>:<p>No delayed match yet.</p>}
+   </div>
+   <div className="track-section"><h2>Goals met</h2>
+     {met?<><ul className="track-changes">{met.goals.map(goal=><li key={goal.label}>{goal.label}</li>)}</ul>
+       <div className="track-comparison-links"><Link to={sessionLink(met.row)}>{met.row.config.title} ›</Link></div>
+     </>:<p>Your first verified goal will appear here.</p>}
+   </div>
    {report&&<div className="track-section"><h2>Real conversation</h2><div className="track-goal">{report.outcome}</div><p>Self-reported · {report.report?.result}</p>{report.report?.note&&<p>{report.report.note}</p>}</div>}
    <div className="track-section"><Link to={url+'history'}>View session history ›</Link></div>
    </section>

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ActiveAudio.class);
         registerPlugin(DropSpeech.class);
         registerPlugin(FilledPause.class);
+        registerPlugin(ReminderSettings.class);
         super.onCreate(state);
     }
 }

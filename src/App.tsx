@@ -1,3 +1,4 @@
+import {Icon} from './studio/layout'
 import { Link, Navigate, useParams } from "react-router";
 import "./marketing.css";
 
@@ -48,7 +49,7 @@ const features = [
     href: "/studio/track", action: "Open Track", example: "Replay two matching benchmarks and listen for a clearer opening or steadier pace.",
     sections: [
       ["How it’s designed", "Track keeps the original session and the comparison together. Benchmarks provide repeatable conditions for measuring change."],
-      ["Why it’s useful", "Matching exercises and conditions make comparisons easier to interpret. The recording helps you understand what a change in score represents."],
+      ["Why it’s useful", "Matching exercises and conditions make comparisons easier to interpret. The recording helps you hear what changed between attempts."],
       ["What to expect", "Results depend on evidence quality. When a reliable comparison isn’t available, use the individual scorecard and recording as feedback on that attempt."],
     ],
   },
@@ -66,8 +67,8 @@ const features = [
 
 function FeatureNav() {
   return <header className="feature-nav">
-    <Link to="/" className="feature-brand"><img src="/flowt-icon.svg" alt=""/>Flowt</Link>
-    <nav aria-label="Features"><Link to="/features">Features</Link><Link className="feature-button" to="/studio">Open Studio</Link></nav>
+    <Link to="/features" className="feature-brand"><span className="feature-mark"><Icon name="audio" size={18}/></span>Flowt</Link>
+    <nav aria-label="Studio"><Link className="feature-button" to="/studio">Open Studio</Link></nav>
   </header>;
 }
 

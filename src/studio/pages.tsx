@@ -1,6 +1,6 @@
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {Info} from "./info"
-import {onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks} from './phone-reminders'
+import {onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks,reminderSettings} from './phone-reminders'
 import {VoiceSettings} from "./voice-settings"
 import {FocusSettings} from './learning'
 import {Account} from './account'
@@ -182,7 +182,21 @@ export function SettingsPage() {
   const [taskAlerts,setTaskAlerts]=useState(notesEnabled)
   const [summary,setSummary]=useState(taskTime)
   const [alertError,reportAlert]=useState("")
-  useEffect(()=>{if(onPhone)void phonePermission().then(ok=>setTaskAlerts(ok&&notesEnabled()))},[])
+  const [powerSaving,setPowerSaving]=useState(false)
+  useEffect(()=>{
+    if(!onPhone)return
+    const refresh=()=>{
+      void phonePermission().then(ok=>setTaskAlerts(ok&&notesEnabled())).catch(()=>{})
+      void reminderSettings.powerSaving().then(({enabled})=>setPowerSaving(enabled)).catch(()=>{})
+    }
+    refresh()
+    window.addEventListener('focus',refresh)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{
+      window.removeEventListener('focus',refresh)
+      document.removeEventListener('visibilitychange',refresh)
+    }
+  },[])
   const [geminiKey,setGeminiKey]=useState('')
   const [keySaved,setKeySaved]=useState(()=>!!getGeminiKey())
   const toggleClass='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium'
@@ -215,6 +229,7 @@ export function SettingsPage() {
             }}/></label>
             <p className="text-xs text-muted">Timed tasks alert you 30 minutes before, 10 minutes before and when due.</p>
             {onPhone?<button className="underline" onClick={()=>void allowExact()}>Android alarm settings</button>:<p className="text-xs text-muted">Keep Flowt open for browser alerts.</p>}
+            {powerSaving&&taskAlerts&&<p className="text-xs text-muted">Battery Saver can delay reminders. <button className="min-h-11 underline" onClick={()=>void reminderSettings.openBatterySaver().catch(error=>reportAlert(error.message))}>Battery settings</button></p>}
             {alertError&&<p role="alert">{alertError}</p>}
           </div>
         </details>

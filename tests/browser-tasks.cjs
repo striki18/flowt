@@ -76,6 +76,10 @@ const assert = require("node:assert/strict");
 
     await click("All");
     assert.equal(await p.locator(".library-message").count(), 3);
+    await send("drop book 2 weeks from now");
+    await reminder.getByText(/30 min before, 10 min before/).waitFor();
+    await click("Confirm");
+    await p.getByLabel("Scheduled reminder").waitFor();
     console.log(
       "Task recognition, completion, reload, reopen, manual correction, filters and reminder isolation passed",
     );

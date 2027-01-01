@@ -1,6 +1,6 @@
 import { browserDue, taskPlan } from "./task-plan";
 import type { MemoryItem } from "./nexus-store";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import {
   LocalNotifications as alarms,
   type LocalNotificationSchema,
@@ -10,6 +10,10 @@ import { scope } from "./account-session";
 import { loadNexus, openNexus } from "./nexus-store";
 
 export const onPhone = Capacitor.getPlatform() === "android";
+export const reminderSettings = registerPlugin<{
+  powerSaving(): Promise<{ enabled: boolean }>;
+  openBatterySaver(): Promise<void>;
+}>("ReminderSettings");
 const channel = "flowt-reminders";
 const dailyId = 1;
 export const taskPermissionMessage = "Tasks saved. Allow notifications in Settings.";
@@ -124,6 +128,7 @@ export function syncNotes(items?: MemoryItem[]) {
     const allowed = notesEnabled() && (await (requesting ?? phonePermission()));
     const wanted = allowed ? plan : [];
     const old = (await alarms.getPending()).notifications.filter((x) => x.id !== dailyId);
+    const exact = wanted.length > 0 && (await exactAllowed());
     const used = new Set(old.map((x) => x.id));
     const keep = new Set<number>();
     const add: LocalNotificationSchema[] = [];
@@ -134,6 +139,7 @@ export function syncNotes(items?: MemoryItem[]) {
         (x) =>
           x.extra?.key === key &&
           x.extra?.scope === scope &&
+          x.extra?.exact === exact &&
           x.extra?.time === time &&
           x.body === body &&
           x.title === title,
@@ -154,7 +160,7 @@ export function syncNotes(items?: MemoryItem[]) {
         schedule: at
           ? { at: new Date(at), allowWhileIdle: true }
           : { on: { hour, minute }, allowWhileIdle: true },
-        extra: { note, key, at, time, scope, tasks: true },
+        extra: { note, key, at, time, scope, exact, tasks: true },
       });
     }
     const remove = old.filter((x) => !keep.has(x.id)).map(({ id }) => ({ id }));

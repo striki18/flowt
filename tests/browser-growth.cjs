@@ -95,6 +95,21 @@ sessions=[row(1,6.1),row(8,9)]
 sessions[1].score.model='different-model'
 await page('track','Stuck later')
 assert(!/since baseline/.test(await p.locator('body').innerText()))
+const goal=(label,status,note)=>({label,status,note,quote:'prepare a report',turn:0})
+const comparisonRows=[row(4,7),row(3,7)].map((entry,index)=>({
+ ...entry,config:{...entry.config,title:'Give a clear update',itemId:'business-update',benchmark:false},
+ score:{...entry.score,goals:[
+   goal('State the problem first',index?'achieved':'developing','Opened with a specific problem.'),
+   goal('Give one concrete reason','achieved'),
+   goal('Avoid fillers',index?'achieved':'developing'),
+   {label:'Agree on a next step',status:'achieved',quote:'not actually spoken'}
+ ]}
+}))
+sessions=[...sessions,...comparisonRows]
+await page('track','1 of 2 → 2 of 2 goals met')
+await p.getByText('Opened with a specific problem.').waitFor()
+assert.equal(await p.getByText('Agree on a next step').count(),0)
+assert.equal(await p.getByText('Avoid fillers').count(),0)
 sessions=[row(1,6.1)]
 await page('train','In 6 days')
 await page('train?drill=no-fillers','Start drill')
@@ -130,6 +145,25 @@ await page('track?section=history&session=pause','What would you change?')
 assert.equal(await p.getByRole('button',{name:'Retry this exercise'}).count(),0)
 await p.getByRole('button',{name:'Pauses',exact:true}).click()
 await p.getByRole('link',{name:'Retry this exercise'}).waitFor()
+for (const width of [360,1280]) {
+ await p.setViewportSize({width,height:850})
+ await page('flow?interview=1','Set up an interview')
+ await p.getByRole('button',{name:'Set up an interview'}).click()
+ await p.getByRole('heading',{name:'Interview setup'}).waitFor()
+ assert.equal(await p.getByLabel('Company',{exact:true}).count(),0)
+ const persona=p.locator('.interview-personas button[aria-pressed=true]')
+ assert.equal(await persona.count(),1)
+ assert(await persona.evaluate(el=>{
+   const role=getComputedStyle(el),start=getComputedStyle(document.querySelector('.interview-actions .bg-primary'))
+   return role.backgroundImage===start.backgroundImage&&role.backgroundColor===start.backgroundColor&&role.color===start.color
+ }))
+ await p.getByRole('button',{name:'Add details'}).click()
+ await p.getByLabel('Job title').fill('Product Designer')
+ await p.getByRole('button',{name:'Save details'}).click()
+ await p.getByText('Product Designer',{exact:true}).waitFor()
+ await p.getByRole('button',{name:'Back',exact:true}).click()
+ await p.getByRole('button',{name:'Set up an interview'}).waitFor()
+}
 await p.setViewportSize({width:1280,height:850})
 await page('track','Goals met')
 assert.equal(await p.locator('.track-heatmap').count(),1)
@@ -146,7 +180,7 @@ const checkSegments=async(label,count)=>{
    await p.evaluate(value=>document.documentElement.dataset.theme=value,theme)
    const items=await group.locator(':scope > *').evaluateAll(nodes=>nodes.map(node=>{
      const style=getComputedStyle(node)
-     return {width:node.getBoundingClientRect().width,divider:style.borderInlineStartWidth,background:style.backgroundColor,
+     return {width:node.getBoundingClientRect().width,divider:style.borderInlineStartWidth,background:style.backgroundImage==='none'?style.backgroundColor:style.backgroundImage,
        selected:node.matches('[aria-current="page"],[aria-pressed=true],[aria-expanded=true]')}
    }))
    assert.equal(items.length,count,label+' '+theme)

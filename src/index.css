@@ -90,6 +90,7 @@
 :root {
   color-scheme: light;
   --navy: #19305b;
+  --control-fill: var(--navy);
   --hero: linear-gradient(119deg,#19305b,#13244a 49%,#0b1736);
   --paper: #f7f6f2;
 }
@@ -115,9 +116,9 @@
   --color-secondary:#202125;
 }
 .bg-primary.text-white,.bg-foreground.text-background,.bg-foreground.text-white,
-[aria-pressed=true][class*="aria-pressed:bg-primary"] {background:var(--navy);color:white}
+[aria-pressed=true][class*="aria-pressed:bg-primary"] {background:var(--control-fill);color:white}
 :root:not([data-theme=Light]) :is(button,a).bg-primary.text-white {box-shadow:inset 0 0 0 1px #52698c}
-:is(button,a).bg-primary.text-white:hover {background:#254578}
+:is(button,a).bg-primary.text-white:hover {filter:brightness(1.08)}
 :root .font-display {font-weight:400;letter-spacing:-.035em}
 .studio-main h1 {font-size:clamp(36px,5vw,44px);line-height:1.12}
 .studio-header {background:var(--color-background);backdrop-filter:none;border:none}
@@ -197,7 +198,7 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
     border:1px solid var(--color-border);border-radius:26px;padding:5px 3px;backdrop-filter:none
   }
   [aria-label="Studio mobile navigation"] a {border-radius:20px}
-  [aria-label="Studio mobile navigation"] a[aria-current=page] {background:var(--color-accent)}
+  [aria-label="Studio mobile navigation"] a[aria-current=page] {background:var(--control-fill);color:white}
   .practice-dock {bottom:calc(88px + env(safe-area-inset-bottom));background:var(--color-background)}
   .studio-main .train-heading {margin-bottom:22px}
   [aria-label="Training shortcuts"] {margin-bottom:22px}
@@ -298,7 +299,6 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
     margin:4px -12px 10px;padding-inline:12px;border-radius:14px;background:var(--navy);color:white
   }
   .settings-group .theme-picker input:checked+span,
-  .settings-group button[aria-pressed=true] {background:var(--navy);border-color:var(--navy);color:white}
 }
 
 
@@ -321,10 +321,9 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
   :root:is([data-theme=Black],[data-theme=Charcoal]) {
     --navy: #22558f;
     --hero: linear-gradient(145deg,#2e63a4 0%,#22558f 52%,#1b477d 100%);
-    --color-accent: #22558f;
+    --control-fill: var(--hero);
   }
   :root:is([data-theme=Black],[data-theme=Charcoal]) :is(button,a).bg-primary.text-white {
-    background: var(--hero);
     box-shadow: inset 0 1px 0 #b4d2ff38;
   }
 }

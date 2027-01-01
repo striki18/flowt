@@ -42,8 +42,10 @@ test("Tasks alert at 16:30, 16:50, 17:00 and include only unfinished untimed ite
 });
 test("Android scheduler skips past times, avoids duplicates and cancels alerts on completion or rescheduling", async () => {
   let pending = [{ id: 1 }];
+  let exact = "denied";
   const alarms = {
     checkPermissions: async () => ({ display: "granted" }),
+    checkExactNotificationSetting: async () => ({ exact_alarm: exact }),
     createChannel: async () => {},
     getPending: async () => ({ notifications: pending }),
     schedule: async ({ notifications }) => pending.push(...notifications),
@@ -53,7 +55,7 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
   };
   const { syncNotes } = load("phone-reminders", {
     "./task-plan": plan,
-    "@capacitor/core": { Capacitor: { getPlatform: () => "android" } },
+    "@capacitor/core": { Capacitor: { getPlatform: () => "android" }, registerPlugin: () => ({}) },
     "@capacitor/local-notifications": { LocalNotifications: alarms },
     "./account-session": { scope: "" },
   });
@@ -63,6 +65,10 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
   const before = pending.slice();
   await syncNotes([timed, untimed]);
   assert.deepEqual(pending, before);
+  exact = "granted";
+  await syncNotes([timed, untimed]);
+  assert.equal(pending.length, before.length);
+  assert(pending.slice(1).every((alarm) => alarm.extra.exact && !before.some((old) => old.id === alarm.id)));
   await syncNotes([{ ...timed, remindAt: Date.now() + 15 * 60000 }]);
   assert.equal(pending.length, 3);
   assert.deepEqual(
@@ -71,7 +77,7 @@ test("Android scheduler skips past times, avoids duplicates and cancels alerts o
   );
   const late={...timed,remindAt:Date.now()-1000}
   const old=plan.taskPlan([late],"09:00")[2]
-  pending.push({id:99,title:old.title,body:old.body,extra:{key:old.key,scope:""}})
+  pending.push({id:99,title:old.title,body:old.body,extra:{key:old.key,scope:"",exact:true}})
   await syncNotes([late])
   assert.deepEqual(pending.map(item=>item.id),[1,99])
   await syncNotes([{ ...timed, task: "done" }]);
@@ -86,6 +92,7 @@ test("Android waits for the notification permission prompt before synchronising 
   const added = [];
   const alarms = {
     checkPermissions: async () => ({ display: "prompt" }),
+    checkExactNotificationSetting: async () => ({ exact_alarm: "granted" }),
     requestPermissions: () => result,
     createChannel: async () => {},
     getPending: async () => ({ notifications: [] }),
@@ -93,7 +100,7 @@ test("Android waits for the notification permission prompt before synchronising 
   };
   const phone = load("phone-reminders", {
     "./task-plan": plan,
-    "@capacitor/core": { Capacitor: { getPlatform: () => "android" } },
+    "@capacitor/core": { Capacitor: { getPlatform: () => "android" }, registerPlugin: () => ({}) },
     "@capacitor/local-notifications": { LocalNotifications: alarms },
     "./account-session": { scope: "" },
   });

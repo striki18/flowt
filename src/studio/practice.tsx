@@ -785,10 +785,10 @@ export function PracticePage({ track:route }: { track: Track }) {
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && isFlow ? 'pb-24 md:pb-0' : ''}>
-    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Apply</Link><PageTitle label="Apply" title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">‹ Flow</Link>}
+    {!active && <>{isFlow ? applyHome?<FlowTabs apply/>:studio||interview?null:<PageTitle label={sales?"Sales calls":"Flow"} title={sales?"Sales calls":"Flow"} /> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">Back to Apply</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to="/studio/train">Back to Practice</Link>}
     {studio&&<>
-    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>‹ Apply</Link>
-    <h2 className="mb-3 text-lg font-semibold">Experiment</h2>
+    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Apply</Link>
+    <h1 className="mb-3 font-display">Experiment</h1>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">
       {[1,0,2].map(i=>{const label=['Rehearse','Remix','Freestyle'][i];return <button key={label} aria-label={label} aria-describedby={"shortcut-hint-"+i} type="button" aria-expanded={shortcut===i} aria-controls="training-options" disabled={soloBusy}
@@ -823,7 +823,7 @@ export function PracticePage({ track:route }: { track: Track }) {
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
         ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
       </div>}
-      {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
+      {!active&&(sales||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">Back to Apply</Link>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
       {!active&&sales&&mode.id==='objection'&&(salesPack||flowStep===3)&&<fieldset className={panel}><legend className="font-medium">Objection approach</legend>
         <label className="block py-1"><input type="radio" name="objection-approach" checked={!threeStep} onChange={()=>setThreeStep(false)}/> Read the buyer and choose a response</label>

@@ -147,6 +147,10 @@ test('local reminder dates, calendar escaping and backup recovery',async()=>{
    assert.equal(reminderSuggestion(text,now),'2027-01-12T09:00')
  }
  assert.equal(reminderSuggestion('drop book on wednesday 2 pm',now),'2026-12-30T14:00')
+ assert.equal(reminderSuggestion('drop book 2 weeks from now',now),'2027-01-11T09:00')
+ assert.equal(reminderSuggestion('drop book two weeks from now at 2 pm',now),'2027-01-11T14:00')
+ assert.equal(reminderSuggestion('call John 15 minutes from now',now),'2026-12-28T16:15')
+ assert.equal(reminderSuggestion('My trip is two weeks from now',now),undefined)
  assert.equal(reminderSuggestion('My book arrived on jan 12',now),undefined)
  assert.equal(reminderSuggestion('Remind me to call John tomorrow at 5 pm',now),'2026-12-29T17:00')
  assert.equal(reminderSuggestion('Call John tomorrow 17:30',now),'2026-12-29T17:30')

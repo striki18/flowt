@@ -1,27 +1,49 @@
 import {goalVerdict,confirmedFillerCount} from './assessment-display'
 import {learnable,samePracticeConditions} from './comparison'
-import {buildReviewPlans,goalReviews,languageReviews} from './retention'
-import type {Result} from './services'
+import {goalReviews,languageReviews} from './retention'
+import type {GoalCheck,Result} from './services'
+
+const detailsOnly = /\b(?:filler(?:s| words?)?|syllables?|wpm|words per minute|consonants?|pitch|volume)\b/i
+const normalize = (text:string) => text.toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim()
+function verifiedVerdict(row:Result,goal?:GoalCheck){
+ const quote=normalize(goal?.quote||'')
+ if(quote.length<3||!row.transcript.some((turn,i)=>turn.speaker==='user'&&
+   (goal?.turn===undefined||goal.turn===i)&&normalize(turn.text).includes(quote)))return 'Unverified'
+ return goalVerdict(goal,confirmedFillerCount(row.score))
+}
 
 export function trackProgress(sessions:Result[]){
  const rows=sessions.filter(learnable).sort((a,b)=>b.finishedAt-a.finishedAt)
- const verdict=(r:Result,label:string)=>goalVerdict(r.score.goals?.find(g=>g.label===label),confirmedFillerCount(r.score))
- const goals=rows.find(r=>r.score.goals?.some(g=>verdict(r,g.label)==='Met'))
- const goal=goals?.score.goals?.find(g=>verdict(goals,g.label)==='Met')
- const retry=rows.flatMap((now,i)=>{
-   const prior=rows.slice(i+1).find(row=>samePracticeConditions(row,now)&&
+ const focused=(r:Result)=>(r.score.goals||[]).filter(g=>!detailsOnly.test(g.label))
+ const goals=rows.find(r=>focused(r).some(g=>verifiedVerdict(r,g)==='Met'))
+ const met=goals&&{row:goals,goals:focused(goals).filter(g=>verifiedVerdict(goals,g)==='Met')}
+ let retry
+ for(const [i,now] of rows.entries()){
+   const previous=rows.slice(i+1).filter(row=>samePracticeConditions(row,now)&&
       row.config.context===now.config.context&&row.config.variant===now.config.variant&&
       JSON.stringify(row.config.prompts)===JSON.stringify(now.config.prompts))
-   const goal=prior&&now.score.goals?.find(g=>verdict(now,g.label)==='Met'&&verdict(prior,g.label)==='Not yet')
-   return goal?[{row:now,label:goal.label,note:goal.note}]:[]
- })[0]
+   for(const prior of previous){
+     const comparisons=focused(now).flatMap(goal=>{
+       const before=verifiedVerdict(prior,prior.score.goals?.find(g=>g.label===goal.label))
+       const after=verifiedVerdict(now,goal)
+       return before==='Unverified'||after==='Unverified'?[]:[{goal,before,after}]
+     })
+     const gains=comparisons.filter(g=>g.before==='Not yet'&&g.after==='Met').map(g=>g.goal)
+     if(!gains.length)continue
+     retry={row:now,prior,gains,slipped:comparisons.filter(g=>g.before==='Met'&&g.after==='Not yet').map(g=>g.goal),total:comparisons.length,
+       before:comparisons.filter(g=>g.before==='Met').length,
+       after:comparisons.filter(g=>g.after==='Met').length}
+     break
+   }
+   if(retry)break
+ }
  const held=[
-   ...goalReviews(rows).filter(plan=>plan.passes>0).map(plan=>({row:plan.latest,label:plan.label,from:plan.baseline.finishedAt})),
-   ...buildReviewPlans(rows).flatMap(plan=>plan.transfer?[{row:plan.transfer.result,label:plan.skill.name,from:plan.baseline.finishedAt}]:[]),
+   ...goalReviews(rows).filter(plan=>plan.passes>0&&verifiedVerdict(plan.latest,plan.latest.score.goals?.find(goal=>goal.label===plan.label))==='Met')
+     .map(plan=>({row:plan.latest,label:plan.label,from:plan.baseline.finishedAt})),
    ...languageReviews(rows).filter(plan=>plan.passes>0&&plan.transferred).flatMap(plan=>{
      const row=rows.find(r=>r.id===plan.last)
      return row?[{row,label:plan.entry.target,from:plan.source.finishedAt}]:[]
    })
- ].filter(x=>x.row.finishedAt-x.from>=86400000).sort((a,b)=>b.row.finishedAt-a.row.finishedAt)[0]
- return {met:goals&&goal?{row:goals,label:goal.label,note:goal.note}:undefined,retry,held}
+ ].filter(x=>x.row.finishedAt-x.from>=86400000&&!detailsOnly.test(x.label)).sort((a,b)=>b.row.finishedAt-a.row.finishedAt)[0]
+ return {met,retry,held}
 }

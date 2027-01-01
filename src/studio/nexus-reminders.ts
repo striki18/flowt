@@ -10,6 +10,7 @@ function normalize(input:string){
     .replace(/\bhalf an hour\b/g,'30 minutes').replace(/\b(?:an?|one) (hour|minute|day|week)\b/g,'1 $1')
     .replace(new RegExp('\\b('+numbers.join('|')+')\\b','g'),word=>String(values[numbers.indexOf(word)]))
     .replace(/\b(20|30|40|50)[ -]([1-9])\b/g,(_,a,b)=>String(+a + +b))
+    .replace(/\b(\d+ (?:minute|min|hour|hr|day|week)s?) from now\b/g,'in $1')
     .replace(/\b(\d{1,2}) (\d{2})\s*([ap]m)\b/g,'$1:$2 $3')
     .replace(/\b(\d{1,2})(?::(\d\d))? in the (morning|afternoon|evening)\b/g,(_,h,m,part)=>h+(m?':'+m:'')+(part==='morning'?'am':'pm'))
     .replace(/\bat (\d{1,2}) ([0-5]\d)\b/g,'at $1:$2')

@@ -29,7 +29,7 @@
 
 .studio-main .flow-option-list{padding-inline:1rem}
 .studio-main .flow-option-list>.flow-option{
- display:flex;align-items:center;gap:10px;width:100%;min-height:3.5rem;padding:5px 0;
+ display:flex;align-items:center;gap:10px;width:100%;min-height:3.5rem;padding:5px 8px;
  text-align:left;color:var(--color-foreground);border-radius:0
 }
 .studio-main .flow-option-list>.flow-option>*{min-width:0}
@@ -39,7 +39,7 @@
  content:'';display:block;flex:0 0 7px;height:7px;margin-inline:4px;
  border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:.55
 }
-.studio-main .flow-option-list>.flow-option[aria-pressed=true]{color:var(--color-primary);background:var(--color-accent)}
+.studio-main .flow-option-list>.flow-option[aria-pressed=true]{border-radius:9px}
 .studio-main .flow-option-copy{display:grid;flex:1;gap:1px}
 .studio-main .flow-option-title,.studio-main .flow-option-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .studio-main .flow-option-title{font-size:.875rem;font-weight:600;line-height:1.4}
@@ -57,7 +57,7 @@
 }
 .studio-main .studio-segments>:is(a,button,label)+:is(a,button,label){border-inline-start:1px solid var(--segment-border)}
 .studio-main .studio-segments>:is([aria-current="page"],[aria-pressed=true],[aria-expanded=true]){
- background:var(--navy);color:white;font-weight:600;
+ background:var(--control-fill);color:white;font-weight:600;
 }
 .studio-main .studio-segments>:is(a,button):not([aria-current="page"],[aria-pressed=true],[aria-expanded=true],:disabled):hover,
 .studio-main .studio-segments>label:not(:has(input:disabled)):hover{background:var(--color-secondary)}
@@ -99,3 +99,32 @@
 .studio-main .drop-due summary{min-height:44px;font-size:.875rem;gap:8px}
 .studio-main .drop-due-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--color-border);font-size:.875rem}
 .studio-main .drop-due-row .drop-icon-action{padding-inline:4px}
+
+.studio-main .interview-card{max-width:690px;margin-inline:auto}
+.studio-main .interview-header{margin-bottom:1rem}
+.studio-main .interview-header .return-link{margin:0 0 .5rem}
+.studio-main .interview-fields{display:grid;gap:.75rem}
+.studio-main .interview-detail-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-block:.75rem;padding-inline:12px;background:var(--color-card);border:1px solid var(--color-border);border-radius:12px}
+.studio-main .interview-text-action{min-height:44px;color:var(--color-primary)}
+.studio-main .interview-presets{margin-top:.75rem}
+.studio-main .interview-presets .flow-option-list{padding-inline:0}
+.studio-main .interview-personas{margin-top:1rem}
+.studio-main .interview-personas legend{font-size:.875rem;font-weight:600;margin-bottom:.5rem}
+.studio-main .interview-consent{display:flex;gap:.55rem;align-items:flex-start;margin-block:1rem;font-size:.875rem}
+.studio-main .interview-consent input{margin-top:.2rem}
+.studio-main .interview-actions{display:grid;gap:.75rem;margin-top:1rem}
+.studio-main .presentation-setup{max-width:690px}
+.studio-main :is(
+ .flow-option-list>.flow-option,
+ .skill-strip>button,
+ .settings-group button,
+ [aria-label="Self-review"] button,
+ .reader-bar button,
+ .call-options button,
+ .presentation-section-choice,
+ .periods button
+)[aria-pressed=true]{background:var(--control-fill);color:white}
+.studio-main :is(.flow-option,.skill-strip>button)[aria-pressed=true] :is(.flow-option-detail,.text-muted){color:inherit;opacity:.86}
+.studio-main .library-shell .library-compose button[type=submit],
+.studio-main .reader-deck [data-play],
+.studio-main .reader-deck .voice-tuning button{background:var(--control-fill);color:white}

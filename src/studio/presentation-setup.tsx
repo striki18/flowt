@@ -61,10 +61,10 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
  }
  const choices=(options:string[],choose:(v:string)=>void)=><div className="grid grid-cols-2 gap-2">{options.map(o=><button key={o} className={secondary} onClick={()=>choose(o)}>{o}</button>)}</div>
  const heading=['How would you like to practise?','What are you presenting?', 'Who’s your audience?','What’s your objective?','How much time do you have?','How would you like to practise?',p.topic][step]
- return <section className={panel+' drill-sheet space-y-3 break-words'}>
+ return <section className={panel+' presentation-setup space-y-3 break-words'}>
  {pitchPack&&step===6&&<button className="text-sm text-primary underline" onClick={()=>go(0)}>Use your own material</button>}
  {step>0&&<button className="text-sm text-primary" disabled={busy} onClick={()=>{go(step-1);warn('')}}>‹ Back</button>}
- <h2 className="font-medium">{heading}</h2>
+ <h2 className="text-lg font-semibold">{heading}</h2>
  {step===0&&<>
  {draft&&<button className={secondary+' w-full'} onClick={()=>load(draft.p,draft.index)}>Continue · {draft.p.topic} · Section {draft.index+1}</button>}
  {['Present a topic','Present from material'].map((label,i)=><button className={(i?secondary:button)+' w-full'} key={label} onClick={()=>{set({...defaults,material:!!i});write('');link('');select(0);go(1)}}>{label}</button>)}
@@ -98,7 +98,7 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
  {p.style==='Realistic'&&<p className="text-sm text-muted">{level==='advanced'?'Answer two objections and restate your request.':level==='intermediate'?'Address one sceptical question.':'Take one audience question before finishing.'}</p>}
  {cue&&<p>{cue}</p>}
  <details><summary className="py-2 cursor-pointer">{p.sections.length} {p.sections.length===1?'section':'sections'} · Start at {index+1}</summary>
- {p.sections.map((s,i)=><button key={i} aria-pressed={index===i} className="block text-left text-sm w-full py-2 px-2 aria-pressed:bg-accent" onClick={()=>select(i)}>{i+1}. {s}</button>)}</details>
+ {p.sections.map((s,i)=><button key={i} aria-pressed={index===i} className="presentation-section-choice block rounded-lg text-left text-sm w-full py-2 px-2" onClick={()=>select(i)}>{i+1}. {s}</button>)}</details>
  <Goals id="presentation" level={level} mode={p.style==='Realistic'?undefined:p.style}/>
  {p.material&&<p className="text-xs text-muted">Starting sends the full text for coaching and saves it with your session.</p>}
  <button disabled={disabled} className={button+' w-full'} onClick={launch}>Start drill</button>
