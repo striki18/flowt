@@ -1,0 +1,22 @@
+.feature-site{max-width:1080px;margin:auto;padding:0 clamp(20px,5vw,64px) 60px}
+.feature-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--color-border)}
+.feature-nav nav{display:flex;gap:clamp(10px,3vw,22px);align-items:center;font-size:14px}
+.feature-brand{display:flex;align-items:center;gap:8px;font:600 27px var(--font-display)}
+.feature-brand img{width:32px;height:32px;border-radius:9px}
+.feature-button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;background:var(--hero);color:white;border-radius:12px;font-size:14px;font-weight:600}
+.feature-hero{max-width:760px;padding:clamp(35px,7vw,78px) 0 27px}
+.feature-hero h1{font:400 clamp(42px,7vw,76px)/1.04 var(--font-display);letter-spacing:-.045em;margin:0}
+.feature-hero p,.feature-directory p,.feature-reasons p{color:var(--color-muted);line-height:1.6}
+.feature-hero p{max-width:48ch;margin:12px 0 20px;font-size:clamp(16px,2vw,19px)}
+.feature-hero .feature-label{font-size:14px;color:var(--color-primary);font-weight:650;margin-bottom:9px}
+.feature-back{font-size:14px;color:var(--color-primary)}
+.feature-directory,.feature-reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.feature-directory>a,.feature-reasons section{display:block;background:var(--color-card);border:1px solid var(--color-border);border-radius:16px;padding:20px}
+.feature-directory h2,.feature-reasons h2{font:400 clamp(23px,3vw,30px)/1.05 var(--font-display);margin:0 0 8px}
+.feature-directory p,.feature-reasons p{font-size:14px;margin:0 0 9px}
+.feature-directory span{color:var(--color-primary);font-size:13px}
+.feature-example{border-radius:17px;background:var(--hero);color:white;padding:18px 22px;margin:0 0 18px}
+.feature-example p{margin:4px 0 0}
+.feature-footer{display:flex;flex-wrap:wrap;gap:10px 20px;border-top:1px solid var(--color-border);margin-top:22px;padding-top:16px;color:var(--color-primary);font-size:14px}
+@media(max-width:760px){.feature-directory,.feature-reasons{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:490px){.feature-directory,.feature-reasons{grid-template-columns:1fr}}

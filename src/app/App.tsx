@@ -32,6 +32,7 @@ const routes: RouteObject[] = [
   { path: '/home', Component: Tour },
   { path: '/speak', Component: Intro },
   { path: '/features', Component: Marketing },
+  { path: '/features/:feature', Component: Marketing },
   { path: '/studio', Component: StudioLayout, children: [
     { index: true, element: <Navigate replace to="notes" /> },
     { path: 'train', element: <PracticePage key="train" track="train" /> },

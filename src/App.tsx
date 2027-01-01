@@ -1,204 +1,101 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
+import "./marketing.css";
 
-const sections = [
+const features = [
   {
-    name: "Flow",
-    action: "Practise speaking",
-    path: "/speak",
-    title: "Say it out loud.",
-    text: "Build one skill at a time in Practice. In Apply, choose interview preparation, sales calls, negotiation or a full presentation.",
-    detail:
-      "Record a benchmark and compare it with your next attempt in Track. Replay your answer to hear what changed.",
+    id: "flow", name: "Flow Practice", headline: "Practise one speaking skill at a time.",
+    intro: "Short drills for fluency, clarity, vocabulary, vocal delivery and more.",
+    href: "/studio/train", action: "Open Practice", example: "Try a no-filler challenge. State your point, pause, then give one reason.",
+    sections: [
+      ["How it’s designed", "Each drill focuses on a skill and gives you a concrete task. Practise at your level before adding more pressure or complexity."],
+      ["Why it’s useful", "A focused exercise gives you something specific to listen for on replay. Pick one change for the next attempt."],
+      ["What to expect", "A microphone and a voice API key are needed for live coaching. Review the feedback and use Track for comparable benchmark results."],
+    ],
   },
   {
-    name: "Read",
-    action: "Open Read",
-    path: "/studio/read",
-    title: "Pick up where you left off.",
-    text: "Bring a PDF, EPUB, article or pasted text. Read it yourself or listen while the words follow the narration.",
-    detail:
-      "Jump to a sentence, look up a word or test your recall on the pages you’ve already covered.",
+    id: "apply", name: "Flow Apply", headline: "Rehearse the conversation before it happens.",
+    intro: "Mock interviews, sales calls, negotiation and presentations.",
+    href: "/studio/flow", action: "Open Apply", example: "Practise answering a hiring manager’s follow-up about your role in a project.",
+    sections: [
+      ["How it’s designed", "Set the situation, speak your answer and respond to what comes next. Interview Preparation can use your background and details about the role you want."],
+      ["Why it’s useful", "An interruption or follow-up shows where a prepared answer runs out. You can rehearse that moment before the actual conversation."],
+      ["What to expect", "You can also rehearse a presentation around your own topic and audience. Voice coaching and assessment depend on your recording and connection."],
+    ],
   },
   {
-    name: "Drop",
-    action: "Open Drop",
-    path: "/studio/notes",
-    title: "Write it down once.",
-    text: "Send a thought, link or voice note to yourself. When you mention a task and a time, confirm the reminder or keep it as a note.",
-    detail: "Filter your tasks, find a favourite or open Graph to see which notes share a topic.",
+    id: "read", name: "Read", headline: "Keep your place between reading and listening.",
+    intro: "Bring your own books, articles and notes to a single reading library.",
+    href: "/studio/read", action: "Open Read", example: "Import a readable PDF, listen to a passage, then select a word to look it up.",
+    sections: [
+      ["How it’s designed", "Read keeps the book and the text in view. Listen follows the passage as it plays. Recall draws from what you’ve covered."],
+      ["Why it’s useful", "You can switch from reading to listening on the same material and revisit a line without searching for the section again."],
+      ["What to expect", "Use text, readable PDFs, DRM-free EPUBs and supported article links. Available voices and playback speed depend on the device."],
+    ],
   },
-];
-const questions = [
-  [
-    "How do I get started?",
-    "Open Studio to start in Drop. Choose Flow for speaking practice or Read to add your first book.",
-  ],
-  [
-    "What do I need for speaking practice?",
-    "Save your API key in Settings and allow microphone access. Your first speaking benchmark gives you a starting point for later comparisons.",
-  ],
-  [
-    "Can I listen without an API key?",
-    "Yes. Read can use the voices installed on your device. Voice availability and playback speed depend on the device.",
-  ],
-  [
-    "Do reminders need calendar sync?",
-    "No. Confirm the time in Drop. On Android, allow notifications for alerts 30 minutes before, 10 minutes before and at the scheduled time.",
-  ],
-];
-const pill =
-  "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-medium bg-primary text-white";
-function Demo({ index }: { index: number }) {
-  const [step, change] = useState(0);
-  const [answer, choose] = useState("");
-  const next = () => change((step + 1) % 3);
-  return (
-    <div className="flex min-h-80 flex-col justify-between rounded-3xl bg-[#192f59] p-6 text-white sm:p-9">
-      <div className="flex justify-between text-xs tracking-widest">
-        <span>{["FLOW · APPLY", "READ · RECALL", "NOTES · REMINDER"][index]}</span>
-        <span>DEMO</span>
-      </div>
-      <div className="my-7" aria-live="polite">
-        {index === 0 ? (
-          <>
-            <div className="mb-5 flex h-14 items-center gap-1" aria-hidden="true">
-              {Array.from({ length: 36 }, (_, i) => (
-                <span
-                  key={i}
-                  className="w-1 flex-1 rounded-full bg-white"
-                  style={{
-                    height: 8 + 44 * Math.abs(Math.sin(i * 0.74 + step) * Math.cos(i * 0.13)),
-                  }}
-                />
-              ))}
-            </div>
-            <p className="font-display text-2xl">
-              {
-                [
-                  "“Tell me about a time you changed someone’s mind.”",
-                  "“We need this by Friday. What can you deliver?”",
-                  "“What’s the one thing you want us to remember?”",
-                ][step]
-              }
-            </p>
-          </>
-        ) : index === 1 ? (
-          <>
-            <p className="font-display text-2xl">
-              The lighthouse flashed twice. Mara folded the map and steered east.
-            </p>
-            <p className="mt-5 text-sm">
-              {answer
-                ? answer === "East"
-                  ? "Correct. Mara steered east."
-                  : "Try again. Look at the last word."
-                : "Which way did Mara steer?"}
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="rounded-2xl rounded-br-sm bg-white/15 px-4 py-3">
-              Remind me to call John tomorrow at 5 pm.
-            </p>
-            <p className="mt-6 font-display text-2xl">
-              {["Tomorrow at 5 pm?", "Reminder confirmed", "Kept as a note"][step]}
-            </p>
-            {step === 1 && <p className="mt-2 text-sm">Android alerts at 4:30, 4:50 and 5 pm</p>}
-          </>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {(index === 0
-          ? ["Next prompt →"]
-          : index === 1
-            ? ["East", "West"]
-            : step
-              ? ["Reset"]
-              : ["Confirm", "Keep as note"]
-        ).map((label, i) => (
-          <button
-            key={label}
-            className="min-h-11 rounded-full bg-white px-5 text-sm font-medium text-[#192f59]"
-            onClick={() =>
-              index === 0 ? next() : index === 1 ? choose(label) : change(step ? 0 : i + 1)
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  {
+    id: "notes", name: "Notes / Drop", headline: "Capture an idea as quickly as sending a message.",
+    intro: "Keep notes, links, tasks and reminders in one stream. On Android, it’s called Drop.",
+    href: "/studio/notes", action: "Open Notes", example: "Save a meeting idea now. Later, confirm a time for the task you want to follow up on.",
+    sections: [
+      ["How it’s designed", "Start with a single composer. Search or filter your saved items later, and use Graph to explore links between related ideas."],
+      ["Why it’s useful", "You can save an idea while it’s fresh and organise it when you have time. Time-sensitive items can become reminders after you confirm them."],
+      ["What to expect", "On Android, Drop transcribes English voice notes on-device. Review words and dates when recognition is uncertain. Allow notifications for scheduled alerts."],
+    ],
+  },
+  {
+    id: "track", name: "Track", headline: "See what changed between comparable attempts.",
+    intro: "Review speaking sessions, benchmark recordings and skills over time.",
+    href: "/studio/track", action: "Open Track", example: "Replay two matching benchmarks and listen for a clearer opening or steadier pace.",
+    sections: [
+      ["How it’s designed", "Track keeps the original session and the comparison together. Benchmarks provide repeatable conditions for measuring change."],
+      ["Why it’s useful", "Matching exercises and conditions make comparisons easier to interpret. The recording helps you understand what a change in score represents."],
+      ["What to expect", "Results depend on evidence quality. When a reliable comparison isn’t available, use the individual scorecard and recording as feedback on that attempt."],
+    ],
+  },
+  {
+    id: "retention", name: "Retention", headline: "Bring useful words and skills into the next conversation.",
+    intro: "Save words and phrases, revisit them and try using them in context.",
+    href: "/studio/track?section=retention", action: "Open Retention", example: "Save “the trade-off is,” then try it in a negotiation or presentation on a later day.",
+    sections: [
+      ["How it’s designed", "Review is spaced over time. The goal is to recall a phrase or use a skill again after a delay."],
+      ["Why it’s useful", "Using a word in your own example makes it easier to reach for in conversation. A later attempt shows whether it stayed with you."],
+      ["What to expect", "Review activity and evidence from eligible sessions help determine what to practise next."],
+    ],
+  },
+] as const;
+
+function FeatureNav() {
+  return <header className="feature-nav">
+    <Link to="/" className="feature-brand"><img src="/flowt-icon.svg" alt=""/>Flowt</Link>
+    <nav aria-label="Features"><Link to="/features">Features</Link><Link className="feature-button" to="/studio">Open Studio</Link></nav>
+  </header>;
 }
-export default function App() {
-  const [index, select] = useState(0);
-  const item = sections[index];
-  return (
-    <div className="mx-auto max-w-5xl px-5 sm:px-8">
-      <title>Flowt — Flow, Read and Drop</title>
-      <header className="flex items-center justify-between gap-3 border-b border-border py-4">
-        <Link to="/home" className="flex items-center gap-2 font-display text-2xl font-semibold">
-          <img src="/flowt-icon.svg" alt="" width="36" height="36" />
-          Flowt
-        </Link>
-        <nav className="flex items-center gap-6">
-          <a href="#faq" className="hidden text-sm sm:inline">
-            FAQ
-          </a>
-          <Link className={pill} to="/studio">
-            Open Studio →
-          </Link>
-        </nav>
-      </header>
-      <main>
-        <h1 className="mt-10 max-w-3xl font-display text-4xl leading-tight tracking-tight sm:mt-16 sm:text-6xl">
-          Turn what you read into what you say.
-        </h1>
-        <p className="mt-4 max-w-xl text-lg text-muted">Read something useful. Save the idea in Drop, rehearse it out loud in Flow and use it in your next call or interview.</p>
-        <div
-          className="my-7 flex gap-1 rounded-full border border-border bg-card p-1 sm:w-fit"
-          role="group"
-          aria-label="Explore Flowt"
-        >
-          {sections.map((s, i) => (
-            <button
-              key={s.name}
-              aria-pressed={index === i}
-              className={
-                "min-h-11 flex-1 rounded-full px-4 text-sm font-medium sm:px-8 " +
-                (index === i ? "bg-primary text-white" : "")
-              }
-              onClick={() => select(i)}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
-        <section className="grid items-center gap-7 md:grid-cols-2 md:gap-14">
-          <div>
-            <h2 className="font-display text-3xl">{item.title}</h2>
-            <p className="mt-4 leading-relaxed">{item.text}</p>
-            <p className="mt-3 leading-relaxed text-muted">{item.detail}</p>
-            <Link
-              className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary"
-              to={item.path}
-            >
-              {item.action} →
-            </Link>
-          </div>
-          <Demo index={index} key={index} />
-        </section>
-        <section id="faq" className="my-14">
-          <h2 className="mb-4 font-display text-3xl">Questions</h2>
-          {questions.map(([q, a]) => (
-            <details className="border-b border-border" key={q}>
-              <summary className="cursor-pointer py-4 font-medium">{q}</summary>
-              <p className="max-w-2xl pb-5 leading-relaxed text-muted">{a}</p>
-            </details>
-          ))}
-        </section>
-      </main>
-    </div>
-  );
+
+export default function Marketing() {
+  const { feature } = useParams();
+  const entry = features.find(item => item.id === feature);
+  if (feature && !entry) return <Navigate replace to="/features"/>;
+  return <main className="feature-site">
+    <FeatureNav/>
+    {entry ? <>
+      <section className="feature-hero">
+        <Link className="feature-back" to="/features">‹ All features</Link>
+        <p className="feature-label">{entry.name}</p>
+        <h1>{entry.headline}</h1>
+        <p>{entry.intro}</p>
+        <Link className="feature-button" to={entry.href}>{entry.action} →</Link>
+      </section>
+      <aside className="feature-example"><strong>Try it</strong><p>{entry.example}</p></aside>
+      <div className="feature-reasons">{entry.sections.map(([title,body])=><section key={title}><h2>{title}</h2><p>{body}</p></section>)}</div>
+      <nav aria-label="Other features" className="feature-footer">{features.filter(item=>item.id!==feature).map(item=><Link key={item.id} to={"/features/"+item.id}>{item.name} →</Link>)}</nav>
+    </> : <>
+      <section className="feature-hero">
+        <h1>Read, capture and practise.</h1>
+        <p>Explore the tools in Flowt Studio and see how each one fits into your day.</p>
+      </section>
+      <div className="feature-directory">{features.map(item=>
+        <Link to={"/features/"+item.id} key={item.id}><h2>{item.name}</h2><p>{item.intro}</p><span aria-hidden="true">Explore →</span></Link>
+      )}</div>
+    </>}
+  </main>;
 }
