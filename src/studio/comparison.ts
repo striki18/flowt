@@ -22,7 +22,7 @@ export function toggleExcluded(id:string){
 }
 export function learnable(r:Result){
   return validScoredAttempt(r)&&r.score.rubricVersion==='flowt-v4'&&r.score.coverage?.eligible===true&&
-    !r.score.coverage.uncertain&&!excluded(r.id)&&!!r.score.audioAnalyzed&&!!r.score.model&&
+    !r.score.coverage.uncertain&&!r.score.coverage.reviewTimes?.length&&!excluded(r.id)&&!!r.score.audioAnalyzed&&!!r.score.model&&
     !r.config.title?.startsWith('Replay · ')&&r.score.skills.every(s=>s.evidence?.some(q=>
       q.trim().length>=3&&r.transcript.some(t=>t.speaker==='user'&&t.text.toLowerCase().includes(q.toLowerCase()))))
 }

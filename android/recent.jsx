@@ -1,3 +1,4 @@
+import {assessmentLabel} from '../src/studio/assessment-display'
 import React,{useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {comparableScores} from '../src/studio/comparison'
@@ -48,8 +49,7 @@ export function TrackInsights({sessions,spoken,dateKey,Plot}){
   const [selected,set]=useState(null)
   const touch=React.useRef(null)
 
-  const {series,current,prior}=progress(sessions,trusted,comparableScores)
-  const diff=prior?Math.round((current.score.overall-prior.score.overall)*10)/10:null
+  const {current,prior}=progress(sessions,trusted,comparableScores)
   const index=selected===1?1:0
   const move=()=>set(index===0?1:0)
   const href=index===1?'/studio/track?section=activity':current?history+'&session='+encodeURIComponent(current.id):history
@@ -59,9 +59,8 @@ export function TrackInsights({sessions,spoken,dateKey,Plot}){
     if(!current)return <p className="my-6 text-sm text-muted">Verified scores appear here. Open Session history to see your feedback.</p>
     return <>
       <p className="truncate font-medium">{current.config.title} · {date(current)}</p>
-      <h2>{current.score.overall.toFixed(1)} <small>/ 10</small></h2>
-      <p className="text-sm">{prior?(diff===0?'Unchanged':(diff>0?'+':'')+diff.toFixed(1))+' vs previous matching attempt':'First verified result for these conditions'}</p>
-      {prior&&<Plot series={series.slice(0,7).reverse()}/>}
+      <h2>{assessmentLabel(current.score)}</h2>
+      <p className="text-sm">{prior?'Previous matching attempt available':'First verified result for these conditions'}</p>
     </>
   }
   return <section className="growth-slide" aria-label="Progress charts"

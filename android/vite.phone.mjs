@@ -29,18 +29,8 @@ export default defineConfig(async env=>{
    }
    if(file==='pages.tsx'){
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code
-    swap('export function TrackPage() {',`function historyLabel(item,sessions){
-      if(checking(item))return 'Checking…'
-      if(!verifiedAttempt(item))return 'Unverified'
-      const previous=previousComparable(sessions.filter(verifiedAttempt),item)
-      const score=item.score.overall.toFixed(1)+' / 10'
-      if(!previous)return score
-      const diff=Math.round((item.score.overall-previous.score.overall)*10)/10
-      return score+' · '+(diff>0?'+':'')+diff.toFixed(1)
-    }
-    export function TrackPage() {
-      useChecks()`)
-    swap("item.score.overall.toFixed(1) + ' / 10'", "historyLabel(item,sessions)")
+    swap('export function TrackPage() {','export function TrackPage() {\n  useChecks()')
+    swap('assessmentLabel(item.score)', "checking(item)?'Checking…':verifiedAttempt(item)?assessmentLabel(item.score):'Unverified'")
     swap('<VocabularyPractice sessions={sessions}/>','<VocabularyPractice sessions={sessions.filter(verifiedAttempt)}/>')
     swap('const flowSessions=sessions.filter(s=>s.config.track', 'const flowSessions=sessions.filter(s=>verifiedAttempt(s)&&s.config.track')
     swap('const training=sessions.find(s=>s.finishedAt', 'const training=sessions.find(s=>verifiedAttempt(s)&&s.finishedAt')
@@ -63,9 +53,7 @@ export default defineConfig(async env=>{
     code="import {TrackInsights} from '../../android/recent.jsx'\n"+code
     swap("['book','vocabulary','Active vocabulary',due?due+' due':''],", "")
     swap("['calendar','history','Session history',''],['audio','archive','Recordings','']", "['calendar','history','Session history',''],['book','retention','Retention','']")
-    swap("'Fillers/min'","'Um / uh per speaking min'")
     swap('Complete reviews to see retention.', 'Retention needs verified practice and a later review.')
-    swap("const score=(r?:Result)=>r?.score", "const score=(r?:Result)=>r&&!verifiedAttempt(r)?'Unverified':r?.score")
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code
     swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(verifiedAttempt))')
    }
@@ -99,7 +87,6 @@ export default defineConfig(async env=>{
       {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry)}>Start same prompt</button>}`)
     swap('  function cleanup() {','  function cleanup() {\n    setLivePractice(false)')
     swap("    phase.current='starting';setRun(", "    setLivePractice(true);phase.current='starting';setRun(")
-    swap('    {score.analytics&&<div', '    {score.analytics&&trusted(result)&&<div')
 
     swap('(sales||interview||!!practice.result&&isFlow)', '(sales||!!practice.result&&isFlow&&!interview)')
     code=code.replaceAll('>‹ Apply</Link>', '>Back</Link>')
@@ -109,22 +96,15 @@ export default defineConfig(async env=>{
   const allRows=useStudio().workspace.sessions
   const previous=previousComparable(allRows.filter(learnable),result)??(providedPrevious&&learnable(providedPrevious)?providedPrevious:undefined)
   const sameCoverage=previous&&learnable(result)&&comparableScores(previous,result)`)
-    swap('  const change = sameCoverage',`
-  const change = trusted(result) && previous && trusted(previous) && sameCoverage`)
-    swap('{previous&&sameCoverage&&','{previous&&trusted(previous)&&trusted(result)&&sameCoverage&&')
-    swap('previous?.score.goals?.length&&sameCoverage?', 'previous?.score.goals?.length&&sameCoverage&&trusted(result)&&trusted(previous)?')
-    swap('    {score.breakdown&&<div', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom}/>\n    {score.breakdown&&<div')
-    swap('    {score.breakdown&&<p', '      <SkillChange row={result} previous={previous} comparable={sameCoverage} verified={learnable(result)}/>{score.breakdown&&<p')
-    swap('<ScoreGauge score={score.overall}/>','{trusted(result)?<ScoreGauge score={score.overall}/>:<small>{checking(result)?"Checking…":"Estimate · "+score.overall.toFixed(1)+" / 10"}</small>}')
+    swap('  const verifiedFillers=confirmedFillerCount(result.score)', '  const verifiedFillers=phoneFillerCount(result)')
+    swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
+    swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
+    swap('    {score.breakdown&&<p', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom}/>\n    {score.breakdown&&<p')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
-    swap('    {score.analytics&&trusted(result)&&<div',`    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>
-    {score.analytics&&trusted(result)&&<div`)
-    code=code.split('\n').filter(line=>!line.includes('Filler examples · estimated times')).map(line=>
-      line.replace(/<div><dt>Fillers detected<\/dt>.*?<\/dd><\/div>/,'')
-        .replace(/<p>\{previous.score.coverage\?\.uncertain\?'Uncertain filler count'.*?fillers'\}<\/p>/,'')).join('\n')
+    swap('    {score.analytics&&<div', '    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>\n    {score.analytics&&trusted(result)&&<div')
    }
    changed.add(file)
-   return "import {AttemptReview,playMoment} from '../../android/attempt-review.jsx'\nimport {SkillChange,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
+   return "import {AttemptReview,playMoment} from '../../android/attempt-review.jsx'\nimport {phoneFillerCount,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code
   },
   buildEnd(error){if(!error&&changed.size!==8)throw Error('Missing Android evidence integration')}
  })

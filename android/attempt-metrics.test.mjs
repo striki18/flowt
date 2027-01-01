@@ -6,7 +6,7 @@ import {measure} from './measure.mjs'
 
 const row={id:'one',finishedAt:1,recording:true,
   config:{itemId:'negotiation',prompts:['Offer a compromise'],context:'Scope',variant:2},
-  score:{coverage:{events:[{word:'um',second:2}]}}}
+  score:{audioAnalyzed:true,coverage:{events:[{word:'um',second:2}]}}}
 const mic={ok:true,first:1000,pace:130,longPauseCount:1,
   words:{aligned:true,consistent:true,matched:20,total:20,heard:19},
   acoustic:[{label:'um',at:1900,until:2200}],gaps:[{at:3000,length:2200}]}
@@ -22,6 +22,7 @@ test('replay points to learner evidence and chooses one correction',()=>{
   assert.equal(reviewMoment(row,mic).label,'Filler')
   const partial={...mic,words:null}
   assert.equal(reviewMoment(row,partial).label,'Possible filler')
+  assert.equal(reviewMoment(row,partial).correction,undefined)
   assert.equal(reviewMoment(row,{...partial,acoustic:[]}).label,'Pause · 2.2 s')
   assert.equal(reviewMoment(row,{...partial,acoustic:[],gaps:[{at:10,length:1790}]}).at,1000)
   assert.equal(reviewMoment({...row,recording:false},mic),null)

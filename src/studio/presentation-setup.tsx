@@ -69,7 +69,7 @@ export function PresentationSetup({sessions,start,disabled,repeatId,cue,pitchPac
  {step===0&&<>
  {draft&&<button className={secondary+' w-full'} onClick={()=>load(draft.p,draft.index)}>Continue · {draft.p.topic} · Section {draft.index+1}</button>}
  {['Present a topic','Present from material'].map((label,i)=><button className={(i?secondary:button)+' w-full'} key={label} onClick={()=>{set({...defaults,material:!!i});write('');link('');select(0);go(1)}}>{label}</button>)}
- {history.length>0&&<details><summary className="py-2 cursor-pointer">Previous presentations</summary>{history.map(s=><div key={s.id} className="py-3 border-b border-border text-sm"><p>{s.config.title} · {s.config.subtitle}</p><div className="flex justify-between gap-2"><button className="py-2 text-primary" onClick={()=>load(planOf(s.config)!)}>Practise again</button><Link className="py-2 text-primary" to={'/studio/track?section=history&session='+s.id}>Review · {s.score.overall??'—'}</Link></div></div>)}</details>}
+ {history.length>0&&<details><summary className="py-2 cursor-pointer">Previous presentations</summary>{history.map(s=><div key={s.id} className="py-3 border-b border-border text-sm"><p>{s.config.title} · {s.config.subtitle}</p><div className="flex justify-between gap-2"><button className="py-2 text-primary" onClick={()=>load(planOf(s.config)!)}>Practise again</button><Link className="py-2 text-primary" to={'/studio/track?section=history&session='+s.id}>Review</Link></div></div>)}</details>}
  </>}
  {step===1&&<>
  {p.material&&<>
@@ -112,7 +112,7 @@ export function SectionReview({result,repeat}:{result:Result;repeat?:(c:SessionC
  if(!p)return null
  return <div className="space-y-2 text-sm">
  {result.score.sections?.map(s=><details key={s.index} className="border-b border-border py-2">
- <summary className="cursor-pointer">Section {s.index+1} · {s.seconds}s · {s.value}/10</summary>
+ <summary className="cursor-pointer">Section {s.index+1} · {s.seconds}s</summary>
  <p className="my-2 break-words">{p.sections[s.index]}</p>
  <blockquote className="my-2 text-muted">{result.transcript.slice(s.first,s.last+1).filter(t=>t.speaker==='user').map(t=>t.text).join(' ')}</blockquote>
  <p>{s.note}</p><p className="my-2">{s.correction}</p>

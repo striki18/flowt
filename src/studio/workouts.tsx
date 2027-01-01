@@ -89,7 +89,7 @@ export function SpeechPatterns({sessions}:{sessions:Result[]}){
   if(!observed.length)return null
   return <section className={panel}><h2 className="font-semibold">Recurring patterns · {latest.config.title}</h2>
     <p className="mt-2 text-xs text-muted">Up to six comparable attempts with matching transcript evidence.</p>
-    {observed.map(row=><p key={row.skill} className="mt-2 text-sm">{row.skill} was below 7/10 in {row.low} of {row.total} observed attempts.</p>)}
+    {observed.map(row=><p key={row.skill} className="mt-2 text-sm">{row.skill} needed practice in {row.low} of {row.total} observed attempts.</p>)}
   </section>
 }
 

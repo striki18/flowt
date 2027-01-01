@@ -5,7 +5,8 @@ export function attemptMetrics(row,m){
   const words=m.words
   const pace=words?.aligned&&words.matched>=.8*Math.max(words.total,words.heard)&&
     Math.abs(words.total-words.heard)<=Math.max(1,words.total*.1)?m.pace:undefined
-  const fills=words?.consistent&&Array.isArray(m.acoustic)&&
+  const coverage=row.score.coverage
+  const fills=row.score.audioAnalyzed&&coverage&&!coverage.uncertain&&!coverage.reviewTimes?.length&&words?.consistent&&Array.isArray(m.acoustic)&&
     corroborates(m.acoustic,row.score.coverage?.events)?m.acoustic.length:undefined
   return {pace,fills,pauses:m.longPauseCount}
 }
@@ -20,10 +21,13 @@ export function sameRetryPrompt(a,b,sameBrief=false){
 export function reviewMoment(row,m,localAudio=false){
   if(!row.recording&&!localAudio)return null
   const filler=m?.acoustic?.[0]
-  if(filler)return {
-    at:filler.at,end:filler.until,
-    label:attemptMetrics(row,m).fills===undefined?'Possible filler':'Filler',
-    correction:'When you need a word, take one silent beat before you continue.'
+  if(filler){
+    const confirmed=attemptMetrics(row,m).fills>0
+    return {
+      at:filler.at,end:filler.until,
+      label:confirmed?'Filler':'Possible filler',
+      correction:confirmed?'When you need a word, take one silent beat before you continue.':undefined
+    }
   }
   const gap=m?.ok&&!m.reconstructed&&m.gaps.find(g=>g.length>=1800)
   if(gap)return {

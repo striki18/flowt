@@ -1,3 +1,4 @@
+import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {Info} from "./info"
 import {daily,onPhone,phonePermission,allowExact,notesEnabled,taskTime,changeTaskTime,toggleTasks} from './phone-reminders'
 import {VoiceSettings} from "./voice-settings"
@@ -21,8 +22,6 @@ import { previousComparable, samePracticeConditions, validScoredAttempt } from '
 import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
-const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0
-const displayScore = (value: number, count: number) => count ? value.toFixed(1) : '—'
 
 export function ToolsPage() {
   const { workspace, update } = useStudio()
@@ -121,28 +120,24 @@ function TrendChart({ data, track }: { data: ReturnType<typeof periods>; track?:
   const values = data.map(period => ({
     ...period, data: tracks.map(kind => {
       const list = period.sessions.filter(item => item.config.track === kind && (!track || validScoredAttempt(item) && !item.config.benchmark))
-      return { kind, count: list.length, value: track ? average(list.flatMap(item => item.score.overall === null ? [] : [item.score.overall])) : list.length }
+      return { kind, count: list.length, value: list.length }
     }),
   }))
-  const max = track ? 10 : Math.max(1, ...values.flatMap(item => item.data.map(entry => entry.value)))
+  const max = Math.max(1, ...values.flatMap(item => item.data.map(entry => entry.value)))
   return <figure className="mt-3">
     <div className="grid grid-cols-7 gap-1" aria-hidden="true">{values.map(item => <div key={item.key} className="min-w-0 text-center">
       <div className="flex h-24 items-end justify-center gap-0.5 rounded-t bg-background">{item.data.map(entry => <span key={entry.kind} className={`w-2.5 rounded-t ${trackClass(entry.kind)} ${entry.value ? '' : 'opacity-20'}`} style={{ height: `${entry.value ? entry.value / max * 100 : 2}%` }} />)}</div>
       <span className="mt-1 block text-xs leading-tight text-muted">{item.label}</span>
     </div>)}</div>
-    <figcaption className="sr-only">{values.map(item => `${item.label}: ${item.data.map(entry => `${trackName(entry.kind)} ${track ? entry.count ? `${entry.value.toFixed(1)} out of 10` : 'no scores' : `${entry.value} sessions`}`).join(', ')}`).join('; ')}</figcaption>
+    <figcaption className="sr-only">{values.map(item => item.label+": "+item.data.map(entry => trackName(entry.kind)+" "+entry.value+" sessions").join(", ")).join(". ")}</figcaption>
   </figure>
 }
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
   const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && ['flowt-v2','flowt-v3','flowt-v4'].includes(item.score.rubricVersion||''))
-  const skills = [...new Set(relevant.flatMap(item => item.score.skills.map(skill => skill.name)))]
-  return <div><h3 className="text-sm font-semibold">{trackName(track)} · {track === 'flow' ? 'cold-call skills' : 'speaking skills'}</h3>
-    {!skills.length ? <p className="mt-2 text-sm text-muted">No sessions yet for this track.</p> : <dl className="mt-3 space-y-2">{skills.map(skill => {
-      const values = relevant.flatMap(item => item.score.skills.filter(entry => entry.name === skill).map(entry => entry.value))
-      const mean = average(values)
-      return <div key={skill} className="grid grid-cols-[minmax(5rem,1fr)_2fr_auto] items-center gap-2 text-sm"><dt>{skill}</dt><dd className="contents"><span className="h-2 rounded-full bg-secondary" aria-hidden="true"><span className={`block h-full rounded-full ${trackClass(track)}`} style={{ width: `${mean * 10}%` }} /></span><span className="tabular-nums text-muted">{displayScore(mean, values.length)} / 10</span></dd></div>
-    })}</dl>}
+  const latest=[...relevant].sort((a,b)=>b.finishedAt-a.finishedAt)[0]
+  return <div><h3 className="text-sm font-semibold">{trackName(track)} · Latest reviewed goals</h3>
+    {latest?.score.goals?.length?<dl className="mt-3 space-y-2">{latest.score.goals.map(goal=><div key={goal.label} className="flex justify-between gap-2 text-sm"><dt>{goal.label}</dt><dd>{goalVerdict(goal,confirmedFillerCount(latest.score))}</dd></div>)}</dl>:<p className="mt-2 text-sm text-muted">Goals · Unverified</p>}
   </div>
 }
 
@@ -197,7 +192,7 @@ export function TrackPage() {
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" onClick={()=>go({section:"history",session:item.id})}>
               <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
-              <span className={badge}>{item.score.overall === null ? 'Not scored' : item.score.overall.toFixed(1) + ' / 10'} ›</span>
+              <span className={badge}>{assessmentLabel(item.score)} ›</span>
             </button>
 
           </li>)}
@@ -229,7 +224,7 @@ export function TrackPage() {
         </div>
         <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
         <Link className="return-link" to="/studio/track?section=reading">Reading aloud ›</Link><TrendChart data={trend} />
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · average observed score</h3><TrendChart data={trend} track={track} /></div>)}</div>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · reviewed attempts</h3><TrendChart data={trend} track={track} /></div>)}</div>
       </section>
       </>}
       {section==='workout'&&<DailyWorkout standalone sessions={sessions}/>}
@@ -243,7 +238,7 @@ export function TrackPage() {
       {section==='transfer'&&<>
       <section className={panel}>
         <h2 className={h2}>Practice → Apply check</h2>
-        {loop?<p className="mt-2 text-sm leading-relaxed">Your {loop.weakness.name.toLowerCase()} score was {loop.weakness.value.toFixed(1)}/10. You practised {loop.training.config.title}. {loop.follow?`A comparable call scored ${loop.follow.score.skills.find(s=>s.name===loop.weakness.name)?.value.toFixed(1)}/10 afterward.`:'Repeat the same buyer, mode, scenario and difficulty to check whether it improved.'}</p>:<p className="mt-2 text-sm text-muted">Finish a call in Apply, do its recommended Practice drill, then repeat the same buyer and scenario to measure improvement.</p>}
+        {loop?<p className="mt-2 text-sm leading-relaxed">You practised {loop.training.config.title} after your call. {loop.follow?'Open the matching call to review the goals.':'Repeat the same buyer, mode, scenario and difficulty to compare the goals.'}</p>:<p className="mt-2 text-sm text-muted">Finish a call in Apply, do its recommended Practice drill, then repeat the same buyer and scenario.</p>}
         {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
       </section>
       </>}

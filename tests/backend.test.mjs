@@ -553,7 +553,7 @@ test('retry comparisons and reusable language survive session finalisation and r
  const {result}=await res.json()
  assert.equal(result.score.status,'scored')
  assert.deepEqual(result.score.attempts.map(x=>x.value),[6,8])
- assert.match(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
+ assert.doesNotMatch(result.score.feedback,/Attempt 2 · 8\/10 \(\+2\)/)
  assert.deepEqual(result.score.language,language)
 })
 

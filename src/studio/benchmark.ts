@@ -1,3 +1,4 @@
+import {confirmedFillerCount} from './assessment-display'
 import type {Result} from './services'
 import {comparableScores,excluded,validScoredAttempt} from './comparison'
 
@@ -12,13 +13,9 @@ export function benchmarkState(rows:Result[],now=Date.now()){
  const prompt='Speak for up to two minutes about '+topic.toLowerCase()+'. State your point, give two reasons, include one real example, and finish with a concise conclusion.'
  return {all,series,latest,first:series[0],prior:series.at(-2),topic,prompt,due,label:!latest?'Start baseline':due?'In '+due+(due===1?' day':' days'):'Due now'}
 }
-export function delta(now:Result,then?:Result){
- if(!then||then.id===now.id)return '—'
- const diff=Math.round((now.score.overall!-then.score.overall!)*10)/10
- return (diff>0?'+':'')+diff.toFixed(1)
-}
 export function fillers(r?:Result){
  const a=r?.score.analytics
- if(!a?.speakingSeconds||!r?.score.audioAnalyzed||!r.score.coverage?.eligible||!Number.isFinite(a.fillers))return
- return +(a.fillers*60/a.speakingSeconds).toFixed(1)
+ if(!r||!a?.speakingSeconds||!r.score.coverage?.eligible)return
+ const count=confirmedFillerCount(r.score)
+ if(count!==undefined)return +(count*60/a.speakingSeconds).toFixed(1)
 }

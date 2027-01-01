@@ -93,7 +93,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
                 </button>
               })}
             </div>
-            <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How levels unlock</summary><p className="mt-1 leading-relaxed">Meet all three goals twice at the same level. Score at least 5/10 both times for Intermediate or 7/10 for Advanced. Earlier levels remain available.</p></details>
+            <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">How levels unlock</summary><p className="mt-1 leading-relaxed">Meet all three goals twice at the same level. Both attempts must meet the level’s assessment requirements. Earlier levels remain available.</p></details>
           </div>}
 
             </div>

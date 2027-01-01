@@ -8,7 +8,7 @@ import {scope} from '../src/studio/account-session'
 import {getGeminiKey} from '../src/studio/services'
 import {sourceFor,validateRecall} from './recall-evidence.mjs'
 import {registerPlugin} from '@capacitor/core'
-import {acousticCheck,attributedFillers,corroborates,changes} from './acoustic.mjs'
+import {acousticCheck,attributedFillers,corroborates} from './acoustic.mjs'
 const detector=registerPlugin('FilledPause')
 
 const key=r=>'flowt.phone-measure.v1'+scope+'.'+r.id
@@ -159,26 +159,6 @@ export function PhoneEvidence({row,recording}){
   </details></>
 }
 
-export function SkillChange({row,previous,comparable,verified}){
-  if(row.score.status!=='scored')return null
-  if(checking(row)||checking(previous||row))return <p role="status">Checking the recording before comparing skills…</p>
-  const reason=!verified?'This attempt has not passed all progress checks.':
-    row.config.itemId==='interview'?'Interview questions vary between sessions.':
-    !previous||!comparable?'Repeat the same exercise at this level for a comparison.':
-    !trusted(previous)?'The earlier recording was not verified.':''
-  if(reason)return <p className="text-sm mt-3 text-muted">No skill comparison yet. {reason}</p>
-  const diff=changes(row.score.skills,previous.score.skills)
-  return <section className="my-3" aria-label="Skill changes">
-    <strong>Since {new Date(previous.finishedAt).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</strong>
-    <p>Overall · {previous.score.overall.toFixed(1)} → {row.score.overall.toFixed(1)}</p>
-    {!diff.length&&<p>All skill scores held steady.</p>}
-    {[true,false].map(up=>{
-      const group=diff.filter(d=>(d.delta>0)===up)
-      return group.length?<div className="mt-2 text-sm" key={String(up)}>
-        <strong>{up?'Improved':'Lower this time'}</strong>
-        {group.map(d=><div key={d.name} className="flex justify-between gap-2">
-          <span>{d.name}</span><span>{d.before.toFixed(1)} → {d.value.toFixed(1)} ({up?'+':''}{d.delta.toFixed(1)})</span></div>)}
-      </div>:null
-    })}
-  </section>
+export function phoneFillerCount(row){
+  return checking(row)?undefined:attemptMetrics(row,read(row)).fills
 }

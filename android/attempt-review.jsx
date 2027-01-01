@@ -49,7 +49,7 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
     <h4 className="font-semibold">Review and retry</h4>
     {moment?<button className={action+' mt-2'} onClick={play}>Hear {time(moment.at)} · {moment.label}</button>:
       <p className="mt-2 text-muted" role="status">{checking(row)?'Checking your recording…':'No verified replay point yet.'}</p>}
-    <p className="my-2">{moment?.correction||'On your next attempt, state your main point in one short sentence.'}</p>
+    {moment?.correction&&<p className="my-2">{moment.correction}</p>}
     {repeat?<button className={action+' bg-primary text-white'} onClick={()=>repeat(row.config)}>Retry this exercise</button>:
       <Link className={action} to={repeatPracticePath(row.config)}
         state={{repeatId:row.id,reviewRetry:true,customConfig:row.config.itemId==='custom-conversation'?row.config:undefined}}>Retry this exercise</Link>}
@@ -57,7 +57,7 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
       <thead><tr><th scope="col" className="sr-only">Measurement</th>{previous&&<th scope="col">Previous</th>}<th scope="col">This try</th></tr></thead>
       <tbody>{metrics.map(([label,key])=><tr key={key}>
         <th scope="row" className="py-1 font-normal">{label}</th>
-        {previous&&<td>{before[key]??'—'}</td>}<td>{now[key]??'—'}</td>
+        {previous&&<td>{key==='fills'&&before[key]===0?'None confirmed':before[key]??'—'}</td>}<td>{key==='fills'&&now[key]===0?'None confirmed':now[key]??'—'}</td>
       </tr>)}</tbody>
     </table>
     <p className="mt-1 text-xs text-muted">A dash means the recording did not verify that measurement.</p>
