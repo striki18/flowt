@@ -11,8 +11,7 @@ export function rememberFlow(apply:boolean){
 }
 export function FlowTabs({apply=false}:{apply?:boolean}){
  return <><h1 className="studio-heading mb-3 font-display text-4xl">Flow</h1>
- <nav aria-label="Flow sections" className="mb-4 flex rounded-full bg-accent p-1 text-sm font-medium">
- {[false,true].map(v=><Link key={String(v)} to={v?"/studio/flow":"/studio/train"} aria-current={v===apply?"page":undefined}
- className={"grid min-h-10 flex-1 place-items-center rounded-full "+(v===apply?"bg-[var(--navy)] text-white":"text-muted")}>{v?"Apply":"Practice"}</Link>)}
+ <nav aria-label="Flow sections" className="studio-segments mb-4">
+ {[false,true].map(v=><Link key={String(v)} to={v?"/studio/flow":"/studio/train"} aria-current={v===apply?"page":undefined}>{v?"Apply":"Practice"}</Link>)}
  </nav></>
 }

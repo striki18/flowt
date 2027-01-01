@@ -68,8 +68,6 @@
 }
 
 @media(max-width:767px){
-  [aria-label="Drop sections"] {flex-wrap:nowrap;justify-content:space-between;gap:0}
-  [aria-label="Drop sections"] button {padding-inline:clamp(3px,1.4vw,10px);font-size:clamp(11px,3.45vw,14px);min-height:44px}
   .nexus-compose button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;white-space:nowrap;padding-inline:9px}
   .nexus-compose button svg {flex-shrink:0}
   .nexus-compose button[type=submit] {flex-grow:1}
@@ -190,7 +188,6 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .notes-capture :is(input,select,.bg-card,.bg-background) {color:var(--color-foreground)}
 .notes-capture button[type=submit] {color:#13244a;background:var(--paper)}
 .notes-capture .nexus-compose button[type=button] {background:transparent;color:white;border-color:#6c80a1}
-[aria-label="Drop sections"] button {font-weight:500}
 @media(max-width:767px){
   .studio-main {padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));padding-bottom:calc(112px + env(safe-area-inset-bottom))}
   .studio-header > div {min-height:72px;padding-inline:20px}
@@ -269,12 +266,6 @@ details[open] > :is(summary.drill-label,.exercise-picker summary,.train-workout 
 .library-compose textarea {color:white;caret-color:white;max-height:120px}
 .library-compose textarea::placeholder {color:#c3d2e9}
 .library-compose button:disabled {opacity:.55}
-[data-page=notes] [aria-label="Drop sections"] {display:flex;flex-wrap:nowrap;gap:2px;justify-content:space-between}
-[data-page=notes] [aria-label="Drop sections"] button {flex:1 0 auto;min-height:44px;padding-inline:4px}
-@media(max-width:420px){
-  [data-page=notes] [aria-label="Drop sections"]{overflow-x:auto}
-  [data-page=notes] [aria-label="Drop sections"] button{font-size:clamp(11px,3.25vw,13px);padding-inline:3px}
-}
 @media(max-width:420px){
  .library-message {max-width:94%}
 }

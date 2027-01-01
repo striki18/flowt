@@ -854,12 +854,12 @@ export function Reader() {
     <div className="reader-studio mx-auto min-w-0 max-w-2xl space-y-4 pb-10">
       <div className="flex justify-between items-center"><h1 className="font-display text-3xl font-semibold">Read</h1>
       <button aria-label="Library" className="flex items-center gap-2 min-h-11 text-sm font-medium text-primary" disabled={disabled} onClick={()=>{stop();findBook('');setParams({library:'1'})}}><Glyph name="library"/>Library</button></div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="studio-segments" role="group" aria-label="Add reading material">
         {["URL", "Paste text"].map((m) => (
           <button
             key={m}
             disabled={disabled}
-            className={secondary + " px-1"}
+            type="button"
             aria-expanded={input === m}
             onClick={() => {
               warn("");
@@ -869,7 +869,7 @@ export function Reader() {
             {m}
           </button>
         ))}
-        <label className={button + " px-1"}>
+        <label className="segment-file">
           Import file
           <input
             className="sr-only"
@@ -942,13 +942,13 @@ export function Reader() {
         {!speaking&&<button className={button} disabled={disabled} onClick={resumeMode}>{(position(mode).some(Boolean)?["Continue reading","Continue reading aloud","Continue listening"]:["Start reading","Start reading aloud","Start listening"])[mode]}</button>}</div>
       </div>}
       {book&&(
-          <div className="reading-modes grid grid-cols-3 gap-1 rounded-full bg-accent p-1">
+          <div className="reading-modes studio-segments" role="group" aria-label="Reading mode">
             {modes.map((m, i) => (
               <button
                 key={m}
                 disabled={disabled}
                 aria-pressed={mode === i}
-                className="min-h-11 rounded-full text-sm font-medium aria-pressed:bg-primary aria-pressed:text-white"
+                type="button"
                 onClick={() => {
                   stop();
 

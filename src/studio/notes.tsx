@@ -915,7 +915,7 @@ export function NotesPage() {
       )}
       <nav
         aria-label="Drop sections"
-        className="flex items-center gap-1 border-b border-border pb-2"
+        className="studio-segments drop-segments"
       >
         {tabs.map((tab) => (
           <button
@@ -925,11 +925,7 @@ export function NotesPage() {
             disabled={recording || !!voiceDraft || transcribing || busy}
             aria-pressed={view === tab.id}
             onClick={()=>openSection(tab.id)}
-            className={
-              view === tab.id
-                ? "rounded-full px-3 py-2 text-sm bg-[var(--navy)] text-white"
-                : "rounded-full px-3 py-2 text-sm text-muted hover:bg-card"
-            }
+
           >
             {tab.label}
           </button>

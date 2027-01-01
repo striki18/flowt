@@ -88,11 +88,11 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
             <p className="mb-3 text-sm text-muted">{skill.id==="workwords"?"Respond to a colleague or client, then try again in a new situation.":skill.id === "negotiation" && drill.id !== "negotiation-preparation" ? "Practise with a negotiating counterpart, then get spoken feedback before a retry." : "Your coach gives spoken feedback between attempts."}</p>
           {!isBenchmark && <div className="mt-1">
             <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">Level</p>{repeat && <span className="text-xs text-muted">Fixed difficulty practice</span>}</div>
-            <div role="group" aria-label="Exercise difficulty" className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl bg-background p-1.5">
+            <div role="group" aria-label="Exercise difficulty" className="studio-segments mt-2">
               {difficulty.map((item,index) => {
                 const locked = index > difficulty.indexOf(unlockedLevel) && item !== level
-                return <button key={item} type="button" disabled={locked} aria-pressed={item===level} onClick={()=>onChooseLevel(item)} className={`min-h-12 min-w-0 rounded-lg px-1 py-2 text-center text-xs font-medium capitalize transition-colors sm:px-2 sm:text-sm ${item===level?'bg-card text-primary shadow-xs':locked?'text-muted/75':'text-foreground hover:bg-card'}`}>
-                  <span className="block">{item}</span><span className="mt-0.5 block text-[10px] font-normal normal-case text-muted">{item===level?'Current':locked?'Locked':'Available'}</span>
+                return <button key={item} type="button" disabled={locked} aria-pressed={item===level} onClick={()=>onChooseLevel(item)} className="difficulty-segment capitalize">
+                  <span className="block">{item}</span><span className="segment-caption mt-0.5 block text-[10px] font-normal normal-case">{item===level?'Current':locked?'Locked':'Available'}</span>
                 </button>
               })}
             </div>

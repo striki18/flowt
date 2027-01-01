@@ -44,3 +44,26 @@
 .studio-main .flow-option-title,.studio-main .flow-option-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .studio-main .flow-option-title{font-size:.875rem;font-weight:600;line-height:1.4}
 .studio-main .flow-option-detail{font-size:.75rem;font-weight:400;line-height:1.4;color:var(--color-muted)}
+
+.studio-main .studio-segments{
+ --segment-border:var(--color-border);
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+ overflow:hidden;border:1px solid var(--segment-border);border-radius:12px;background:var(--color-card);
+}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .studio-main .studio-segments{--segment-border:color-mix(in srgb,var(--color-input) 86%,var(--color-foreground))}
+.studio-main .studio-segments>:is(a,button,label){
+ display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:4px 6px;
+ border-radius:0;color:var(--color-foreground);font-size:.875rem;line-height:1.25;font-weight:500;text-align:center;background:transparent;
+}
+.studio-main .studio-segments>:is(a,button,label)+:is(a,button,label){border-inline-start:1px solid var(--segment-border)}
+.studio-main .studio-segments>:is([aria-current="page"],[aria-pressed=true],[aria-expanded=true]){
+ background:var(--navy);color:white;font-weight:600;
+}
+.studio-main .studio-segments>:is(a,button):not([aria-current="page"],[aria-pressed=true],[aria-expanded=true],:disabled):hover,
+.studio-main .studio-segments>label:not(:has(input:disabled)):hover{background:var(--color-secondary)}
+.studio-main .studio-segments>:is(:focus-visible,label:focus-within){outline:2px solid var(--color-primary);outline-offset:-3px;z-index:1}
+.studio-main .studio-segments>:is(:disabled,label:has(input:disabled)){opacity:.55;cursor:not-allowed}
+.studio-main .studio-segments .segment-file{cursor:pointer}
+.studio-main .studio-segments .difficulty-segment{flex-direction:column}
+.studio-main .studio-segments .segment-caption{opacity:.82}
+.studio-main .drop-segments>button{font-size:clamp(10px,3vw,13px);padding-inline:2px}
