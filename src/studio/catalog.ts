@@ -17,6 +17,19 @@ export const categoryIcons={
 } as const
 
 type Category = typeof categories[number]['id']
+export function practiceSectionId(category:Category,mergeStructure:boolean):Category{
+  if(mergeStructure&&(category==='publicspeaking'||category==='expression'))return 'control'
+  return category
+}
+
+export function practiceSections(mergeStructure:boolean){
+  return categories
+    .filter(section=>section.id!=='expression'&&(!mergeStructure||section.id!=='publicspeaking'))
+    .map(section=>mergeStructure&&section.id==='control'
+      ? {...section,name:'Structure & story',blurb:'Organise ideas, tell stories and speak to an audience.'}
+      : section)
+}
+
 const drill = (category: Category, id: string, name: string, tagline: string, prompt: string) => ({ category, id, name, tagline, prompt })
 
 // Standalone Train scenario. Public speaking drills remain in Flow.

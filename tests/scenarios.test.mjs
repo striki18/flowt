@@ -7,7 +7,7 @@ const load=async path=>{
   const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
   return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 }
-const {buyers,modes,buyerContext}=await load('../src/studio/catalog.ts')
+const {buyers,modes,buyerContext,drills,practiceSections,practiceSectionId}=await load('../src/studio/catalog.ts')
 const {scenarioProfiles,buildFlowConfig,scenarioVersion}=await load('../src/studio/scenario-depth.ts')
 const cases=buyers.flatMap(buyer=>buyer.scenarios.map(scenario=>({buyer,scenario,key:buyer.id+'/'+scenario.id})))
 test('all 15 buyers and 40 existing scenarios have a unique behaviour profile',()=>{
@@ -168,4 +168,17 @@ test('Experiment preserves six challenges, distinct tones, replay context and pr
      assert.equal(new Set(rows.map(r=>r[2])).size,3)
    }
  }
+})
+
+test('Android groups every public-speaking, story and clarity drill without changing drill identity',()=>{
+  const grouped=['publicspeaking','control','expression']
+  const expected=drills.filter(drill=>grouped.includes(drill.category)&&drill.id!=='benchmark-speaking')
+  const actual=drills.filter(drill=>practiceSectionId(drill.category,true)==='control'&&drill.id!=='benchmark-speaking')
+  assert.equal(actual.length,21)
+  assert.deepEqual(actual,expected)
+  assert.equal(practiceSections(true).find(section=>section.id==='control').name,'Structure & story')
+  assert(!practiceSections(true).some(section=>section.id==='publicspeaking'))
+  assert(practiceSections(false).some(section=>section.name==='Public speaking'))
+  assert.equal(practiceSectionId('publicspeaking',false),'publicspeaking')
+  assert.equal(practiceSectionId('negotiation',true),'negotiation')
 })
