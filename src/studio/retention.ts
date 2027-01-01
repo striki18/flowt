@@ -96,7 +96,7 @@ export function repeatPracticePath(config:Result['config']){
     if(config.salesTier)query.set('tier',String(config.salesTier))
   }else query.set('drill',config.itemId)
   query.set('level',config.level||'beginner')
-  return '/studio/'+(config.itemId==='presentation'||config.itemId.startsWith('negotiation-')?'flow':config.track)+'?'+query.toString()
+  return '/studio/'+(config.itemId==='presentation'?'flow':config.track)+'?'+query.toString()
 }
 
 export type JournalEntry = {

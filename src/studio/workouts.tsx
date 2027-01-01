@@ -122,7 +122,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
   const thinking=['thinking-out-loud','impromptu-talk','handle-the-derail'].sort((a,b)=>practiced(a)-practiced(b))[0]
   const warmup=Math.max(1,Math.floor(minutes/5))
   const middle=Math.floor((minutes-2*warmup)/2)
-  const drillLink=(id:string)=>((id.startsWith('negotiation-')||id.startsWith('workwords-'))?'/studio/flow':'/studio/train')+'?drill='+id
+  const drillLink=(id:string)=>(id.startsWith('workwords-')?'/studio/flow':'/studio/train')+'?drill='+id
   const drillName=(id:string)=>drills.find(d=>d.id===id)?.name||'Speaking exercise'
   const baseline=sessions.find(s=>s.config.benchmark&&learnable(s))
   const basis=recommend(baseline)

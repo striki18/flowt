@@ -15,7 +15,7 @@ const features = [
   },
   {
     id: "apply", name: "Flow Scenarios", headline: "Rehearse the conversation before it happens.",
-    intro: "Mock interviews, sales calls, negotiation and presentations.",
+    intro: "Mock interviews, sales calls and presentations.",
     href: "/studio/flow", action: "Open Scenarios", example: "Practise answering a hiring manager’s follow-up about your role in a project.",
     sections: [
       ["How it’s designed", "Set the situation, speak your answer and respond to what comes next. Interview Preparation can use your background and details about the role you want."],

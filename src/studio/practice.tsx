@@ -730,7 +730,8 @@ export function PracticePage({ track:route }: { track: Track }) {
       sheet.focus({preventScroll:true})
     })
   }
-  const fromApply=useLocation().state?.fromApply
+  const locationState=useLocation().state
+  const fromApply=locationState?.fromApply
   const repeatId=useLocation().state?.repeatId
   const repeatResult=workspace.sessions.find(s=>s.id===repeatId)
   const repeatConfig=repeatResult?.config
@@ -809,7 +810,6 @@ export function PracticePage({ track:route }: { track: Track }) {
       ['interview=1','case','Interview preparation','Answer questions about your target role'],
       ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
       ['sales=1&pack=cold-call','phone','Cold calls','Opening, probing, pitching and closing'],
-      ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
       ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
       ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
     ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
@@ -891,6 +891,11 @@ export function PracticePage({ track:route }: { track: Track }) {
   }
   const bench=benchmarkState(workspace.sessions)
   const testing=!isFlow&&drill.id==='benchmark-speaking'
+  if(negotiation&&route==='flow'&&!active&&!practice.result){
+    const query=new URLSearchParams(search)
+    query.set('section','negotiation')
+    return <Navigate replace to={'/studio/train?'+query.toString()} state={locationState}/>
+  }
   if(showHome)return <>
     <LeaveDialog practice={practice}/>
     {onApply?<div className="flow-index"><FlowTabs apply/>{applyHomeActions}{applyList}</div>:
@@ -940,11 +945,11 @@ export function PracticePage({ track:route }: { track: Track }) {
     : 'Relay is a shared task and handoff tool. It assigns owners, tracks due dates and surfaces overdue work. An optional pilot covers one workflow.'
   const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
-  return <div className={applyHome?'flow-index':!active && (isFlow||presentation||negotiation) ? 'flow-detail' : ''}>
+  return <div className={applyHome?'flow-index':!active && (isFlow||presentation) ? 'flow-detail' : ''}>
     {!active && <>{isFlow ? applyHome?<><FlowTabs apply/>{homeActions}</>:studio||interview||sales?null:<>
       <Link className="return-link" to="/studio/flow">‹ Back</Link>
       <PageTitle label="Flow" title="Flow"/>
-    </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Back</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to={onPhone&&search.has('section')?'/studio/train?library=1&section='+encodeURIComponent(search.get('section')!):'/studio/train'}>‹ Back</Link>}
+    </> : presentation?<><Link className="return-link" to="/studio/flow">‹ Back</Link><PageTitle label="Presentation" title="Presentation"/></>: <Link className="return-link" to={negotiation&&onPhone?'/studio/train?library=1&section=negotiation':onPhone&&search.has('section')?'/studio/train?library=1&section='+encodeURIComponent(search.get('section')!):'/studio/train'}>‹ Back</Link>}
     {studio&&<>
     <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Scenarios</Link>
     <h1 className="mb-3 font-display">Experiment</h1>

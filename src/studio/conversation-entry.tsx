@@ -63,7 +63,7 @@ export function ConversationEntry(){
     <h3 className="font-medium">{item.situation}</h3><p className="text-sm text-muted">{item.outcome}</p>
     <Link to="/studio/flow?custom=1" state={{customConfig:rehearsal(item)}} className={button}>Open Rehearse</Link>
     <div className="flex flex-wrap gap-2">
-      {situations[item.kind]?.slice(1).map(id=><Link key={id} className={secondary} to={(id.startsWith('negotiation-')?'/studio/flow':'/studio/train')+'?drill='+id}>{name(id)}</Link>)}
+      {situations[item.kind]?.slice(1).map(id=><Link key={id} className={secondary} to={'/studio/train?drill='+id}>{name(id)}</Link>)}
     </div>
    </div>
    <details><summary className="cursor-pointer py-2 font-medium">One line, then say it</summary>

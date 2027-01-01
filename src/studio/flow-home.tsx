@@ -19,9 +19,9 @@ export function FlowHome({sessions,today,browse,section,actions}:{sessions:Resul
  const first=focus.weakest?focus.drill:drills.find(d=>d.id==='no-fillers')!
  const second=first.id==='word-endings'?'pause-practice':'word-endings'
  const useNext=next&&next.id!==first.id&&next.id!==second
- const apply=useNext?next.url:'/studio/flow?drill=negotiation-interests'
+ const apply=useNext?next.url:'/studio/train?section=negotiation&drill=negotiation-interests'
  const weekly=<Link className={'growth-link'+(b.due?'':' feature')} to={benchmarkUrl}><Icon name="trend"/><span className="flex-1">{!b.latest?'Start baseline':b.due?'Speaking check':'Weekly speaking check'}{!b.due&&<small>2 min · {b.latest?'Compare with your last attempt':'Open Drills and Scenarios'}</small>}</span>{b.due?b.label:<Icon name="arrow"/>}</Link>
- const sections=practiceSections(onPhone).filter(c=>c.id!=='negotiation')
+ const sections=practiceSections(onPhone)
  if(today)return <div className="flow-index space-y-4"><Link className="return-link" to={flow}>‹ Flow</Link>
  <h1 className="font-display text-3xl">Today’s drills</h1><p className="text-sm text-muted">8 min · 3 exercises</p>
  <div className={panel}><small>1 of 3 · 2 min</small><h2 className="my-2 font-display text-2xl">{first.name}</h2><p>{first.tagline}</p><Link className={button+' mt-4 w-full'} to={flow+'?drill='+first.id}>Start practice</Link></div>
