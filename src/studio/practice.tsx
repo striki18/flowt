@@ -1,5 +1,5 @@
 import {repeatPracticePath} from './retention'
-import {ConversationEntry} from './conversation-entry'
+import {ConversationEntry,NextConversationLink} from './conversation-entry'
 import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
 import {keepAudioRunning} from "./background-audio"
 import {onPhone} from "./phone-reminders"
@@ -814,16 +814,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.retry} /></div>}
       {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
       {!active&&applyHome&&shortcut<0&&<div className="flow-index">
-        {search.has('conversation')?<ConversationEntry/>:<Link className="growth-link feature" to="/studio/flow?conversation=1"><span>What’s coming up?<small>Rehearse a real conversation</small></span><Icon name="arrow"/></Link>}
-        <details className="rounded-xl border border-border p-3">
-          <summary className="cursor-pointer font-medium">Five-minute practice</summary>
-          <div className="settings-group mt-2">
-            <Link to="/studio/flow?interview=1&amp;pack=star">Job interviews · STAR</Link>
-            <Link to="/studio/flow?sales=1&amp;pack=cold-call">B2B cold calls</Link>
-            <Link to="/studio/flow?sales=1&amp;pack=objections">Objection handling</Link>
-            <Link to="/studio/flow?drill=presentation&amp;pack=pitch">Client pitches</Link>
-          </div>
-        </details>
+        {search.has('conversation')?<ConversationEntry/>:<NextConversationLink/>}
         <h2>Real situations</h2>
         <div className="settings-group">{([
           ['interview=1','case','Interview preparation','Answer questions about your target role'],
@@ -833,6 +824,15 @@ export function PracticePage({ track:route }: { track: Track }) {
           ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
         ] as const).map(([path,icon,name,sub])=><Link key={path} to={'/studio/flow?'+path}><Icon name={icon} size={19}/><span>{name}<small className="block text-muted">{sub}</small></span></Link>)}</div>
+        <div className="settings-group quick-practice"><details>
+          <summary>Five-minute practice</summary>
+          <div className="flex flex-wrap gap-2 pb-2 text-sm">
+            <Link className={secondary} to="/studio/flow?interview=1&amp;pack=star">Job interviews · STAR</Link>
+            <Link className={secondary} to="/studio/flow?sales=1&amp;pack=cold-call">B2B cold calls</Link>
+            <Link className={secondary} to="/studio/flow?sales=1&amp;pack=objections">Objection handling</Link>
+            <Link className={secondary} to="/studio/flow?drill=presentation&amp;pack=pitch">Client pitches</Link>
+          </div>
+        </details></div>
       </div>}
       {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}

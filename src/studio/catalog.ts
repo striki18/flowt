@@ -11,6 +11,11 @@ export const categories = [
   { id: 'business', name: 'Business communication', blurb: 'Meetings, updates, feedback and client conversations.' },
 ] as const
 
+export const categoryIcons={
+ articulation:'mic',flow:'audio',vocabulary:'book',publicspeaking:'chat',control:'trend',
+ expression:'note',vocality:'audio',workwords:'note',negotiation:'chat',business:'case'
+} as const
+
 type Category = typeof categories[number]['id']
 const drill = (category: Category, id: string, name: string, tagline: string, prompt: string) => ({ category, id, name, tagline, prompt })
 

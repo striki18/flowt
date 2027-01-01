@@ -1,3 +1,4 @@
+import {useStudio} from './layout'
 import {Info} from "./info"
 import {transferFor} from './transfer'
 import {lessonFor} from './lessons'
@@ -83,9 +84,9 @@ export function Welcome({done}:{done:()=>void}){
    <footer><button className="min-h-12 w-full rounded-full bg-[var(--navy)] text-white font-semibold" onClick={()=>finish(names)}>Get started</button></footer>
  </main>
 }
-function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string}){
+function Example({lesson,storageKey,attempted}:{lesson:readonly string[];storageKey:string;attempted:boolean}){
  const [open,setOpen]=useState(()=>{
-   try{return localStorage.getItem(storageKey)!=='skip'}catch{return true}
+   try{return !attempted&&localStorage.getItem(storageKey)!=='skip'}catch{return !attempted}
  })
  function toggle(){
    setOpen(!open)
@@ -93,21 +94,23 @@ function Example({lesson,storageKey}:{lesson:readonly string[];storageKey:string
  }
  return <section aria-label="Quick example" className="my-3 text-sm leading-snug">
    <button type="button" aria-expanded={open} onClick={toggle} className="flex min-h-10 w-full items-center justify-between text-left">
-     <strong>{open?'Quick example':'Show example'}</strong><span className="text-xs text-muted">{open?'Skip':'⌄'}</span>
+     <strong>{open?'Quick example':'Show example'}</strong><span className="text-xs example-toggle">{open?'Skip':'⌄'}</span>
    </button>
    {open&&<div className="space-y-1">
      <p>{lesson[0]}</p>
-     <p className="text-muted"><span className="font-medium">Before</span> · {lesson[1]}</p>
+     <p className="example-before"><span className="font-medium">Before</span> · {lesson[1]}</p>
      <p><span className="font-medium">After</span> · {lesson[2]}</p>
    </div>}
  </section>
 }
 
 export function Goals({id,level,mode,round}:{id:string;level?:string;mode?:string;round?:string}){
+ const {workspace}=useStudio()
+ const attempted=workspace.sessions.some(row=>row.config.itemId===id&&row.turns>0)
  const lesson=lessonFor(id,id==='presentation'?undefined:mode,round,level)
  const key=JSON.stringify(['flowt.example',scope,id,mode,round,level])
  const items=goalsFor(id,level,mode,round)
- return <>{lesson&&<Example key={key} lesson={lesson} storageKey={key}/>}{items.length>0&&<section aria-label="Your goals" className="my-3 text-sm"><strong>Goals</strong><ul className="mt-1 list-disc pl-4 leading-snug">{items.map(label=><li key={label}>{label}</li>)}</ul></section>}</>
+ return <>{lesson&&<Example key={key+attempted} lesson={lesson} storageKey={key} attempted={attempted}/>}{items.length>0&&<section aria-label="Your goals" className="my-3 text-sm"><strong>Goals</strong><ul className="mt-1 list-disc pl-4 leading-snug">{items.map(label=><li key={label}>{label}</li>)}</ul></section>}</>
 }
 
 export function taskLevel(sessions:Result[],itemId:string,title:string){

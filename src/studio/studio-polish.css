@@ -1,0 +1,27 @@
+.studio-main .studio-page-title{margin-bottom:1rem}
+.studio-main .studio-page-title h1,.studio-main .studio-heading{margin-top:0;font-weight:500;letter-spacing:-.035em}
+.studio-main .flow-index{max-width:690px}
+.studio-main .flow-index .settings-group{margin-bottom:.75rem}
+.studio-main .conversation-link{min-height:58px;padding:11px 16px}
+.studio-main .conversation-link small{color:inherit;opacity:.9}
+.studio-main .quick-practice summary{min-height:44px}
+.studio-main .track-overview .track-summary{padding-inline:0}
+.studio-main .track-overview .track-side>section{padding:13px 15px}
+.studio-main .track-overview .track-summary>.track-section{padding:12px 15px}
+.studio-main .track-overview .track-heatmap{max-width:320px;gap:4px}
+.studio-main .track-overview .track-heatmap .track-cell{aspect-ratio:1.55;border-radius:3px}
+.studio-main .track-overview .track-legend{border:0;padding-top:0}
+.studio-main .track-overview .track-side nav>a{min-height:46px;font-size:.875rem}
+.studio-main .example-before,.studio-main .example-toggle{color:inherit;opacity:.92}
+.studio-main .shelf-empty{box-shadow:none}
+.studio-main .shelf-empty details{color:var(--color-foreground)}
+.studio-main .shelf-empty details p{padding-bottom:6px}
+.studio-main .settings-page .settings-group summary{min-height:46px}
+.studio-main .settings-page h2{line-height:1.4}
+.studio-main[data-page=notes] input[aria-label*="Search"]{border-radius:12px}
+@media(max-width:767px){
+ .studio-main[data-page=track]>.studio-page-title{margin-bottom:12px}
+ .studio-main .track-overview{gap:10px}
+ .studio-main .track-side{gap:10px}
+ .studio-main .flow-index .growth-link{margin-bottom:8px}
+}

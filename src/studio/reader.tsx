@@ -926,12 +926,13 @@ export function Reader() {
         </form>
       )}
       {!book && (
-        <section className={panel + " shelf-info"}>
+        <section className={panel + " shelf-empty"}>
           <h2 className={h2}>Your bookshelf</h2>
-          <p className="mt-2 text-sm">
-            PDF with selectable text, unlocked EPUB, TXT or Markdown. Up to 20 MB and 400 PDF pages.
-            {scope?'Text and bookmarks sync. Keep the original.':'Saved on this device. Keep the original.'}
-          </p>
+          <p className="mt-1 text-sm text-muted">Add a book, article or passage to get started.</p>
+          <details className="mt-1 text-sm">
+            <summary className="font-medium">Supported files</summary>
+            <p className="text-muted">PDF with selectable text, unlocked EPUB, TXT or Markdown. Up to 20 MB and 400 PDF pages.</p>
+          </details>
         </section>
       )}
       {book&&<div className="book-feature">

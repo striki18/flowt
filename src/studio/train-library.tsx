@@ -1,6 +1,6 @@
 import {Goals} from './learning'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
-import { categories, drills, trainLevelChallenge, type TrainDifficulty } from './catalog'
+import { categories, categoryIcons, drills, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { Icon } from './layout'
 
 const hints: Record<(typeof categories)[number]['id'],string> = {
@@ -48,11 +48,11 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
     {!negotiating&&<>
     <div className="mb-1 flex items-center justify-between"><p className="kicker">Select skill</p><button className="min-h-11 px-2 text-sm font-medium text-primary lg:hidden" aria-controls="flow-skills" aria-expanded={expandedSkills} onClick={()=>expandSkills(v=>!v)}>{expandedSkills?"Show less":"Show all"}</button></div>
     <div id="flow-skills" ref={list} style={expandedSkills?{maxHeight:"none"}:undefined} className="skill-strip flex min-w-0 gap-1 overflow-x-auto snap-x lg:grid lg:grid-cols-8" role="group" aria-label="Choose a skill">
-      {categories.filter(c=>c.id!=="negotiation"&&c.id!=="expression").map((category,index) => {
+      {categories.filter(c=>c.id!=="negotiation"&&c.id!=="expression").map(category => {
         const selected = !isBenchmark && skill.id === category.id
         return <button key={category.id} type="button" aria-pressed={selected} onClick={() => {selectSkill(category.id);expandSkills(false)}}
           className={`flex w-32 shrink-0 snap-start flex-col justify-between rounded-xl px-1.5 py-2.5 text-left lg:w-auto lg:min-w-0 transition-colors ${selected ? 'border-primary/40 bg-accent text-primary' : 'border-border bg-card hover:border-input hover:bg-secondary/40'}`}>
-          <Icon name={(['audio','mic','book','chat','trend','note','phone','grid'] as const)[index]}/>
+          <Icon name={categoryIcons[category.id]}/>
           <span className="block text-[13px] lg:text-xs font-semibold leading-tight">{category.name}</span>
           <span className="mt-1 block text-[11px] leading-tight text-muted">{hints[category.id]}</span>
         </button>

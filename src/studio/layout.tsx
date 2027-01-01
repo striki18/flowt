@@ -1,3 +1,4 @@
+import './studio-polish.css'
 import {flowPath,rememberFlow} from './flow-tabs'
 import {firstVisit} from './learning'
 import {daily,onPhone} from './phone-reminders'
@@ -55,7 +56,7 @@ export function useStudio() {
 }
 
 export function PageTitle({ label, title, description, action }: { label: string; title: string; description?: string; action?: ReactNode }) {
-  return <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7"><div>
+  return <div className="studio-page-title mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7"><div>
     <title>{title} — Flowt Studio</title>
     {label!==title && <p className={eyebrow}>{label}</p>}
     <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>

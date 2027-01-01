@@ -1,6 +1,6 @@
 import {useState} from 'react'
-import {Link,useNavigate} from 'react-router'
-import {button,secondary,panel} from './layout'
+import {Link} from 'react-router'
+import {button,secondary,panel,Icon} from './layout'
 import {drills} from './catalog'
 import {makeMemory,openNexus,putRecord} from './nexus-store'
 import {recentConversations,saveConversation,situations,type RealConversation} from './real-conversation'
@@ -14,8 +14,10 @@ function rehearsal(item:RealConversation):SessionConfig{
    level:'beginner',other:'Counterpart',context:'Situation: '+item.situation+'\nIntended outcome: '+item.outcome,
    prompts:['Open the exchange in character.']}
 }
-export function ConversationEntry({compact=false}:{compact?:boolean}){
- const navigate=useNavigate()
+export function NextConversationLink(){
+ return <Link className="growth-link feature conversation-link" to={details}><span>What’s coming up?<small>Rehearse a real conversation</small></span><Icon name="arrow"/></Link>
+}
+export function ConversationEntry(){
  const [item,choose]=useState(()=>recentConversations()[0])
  const [situation,setSituation]=useState('')
  const [outcome,setOutcome]=useState('')
@@ -33,7 +35,6 @@ export function ConversationEntry({compact=false}:{compact?:boolean}){
    const entry={id:crypto.randomUUID(),situation:situation.trim(),outcome:outcome.trim(),kind,createdAt:Date.now()}
    try{saveConversation(entry);choose(entry);setResult(undefined);setNote('');setLine('');setDump('');setPushback('');hide(false);markSaved(false);setError('')}
    catch{setError('Could not save this conversation on this device.');return}
-   if(compact)navigate(details)
  }
  function reportBack(){
    if(!item||!result)return
@@ -57,7 +58,7 @@ export function ConversationEntry({compact=false}:{compact?:boolean}){
     <button className={button} disabled={!situation.trim()||!outcome.trim()}>Find a rehearsal</button>
   </form>
   {error&&<p role="alert" className="text-sm">{error}</p>}
-  {item&&(compact?<Link to={details} className={secondary}>Open your conversation plan</Link>:<>
+  {item&&<>
    <div className="space-y-2 border-t border-border pt-3">
     <h3 className="font-medium">{item.situation}</h3><p className="text-sm text-muted">{item.outcome}</p>
     <Link to="/studio/flow?custom=1" state={{customConfig:rehearsal(item)}} className={button}>Open Rehearse</Link>
@@ -87,6 +88,6 @@ export function ConversationEntry({compact=false}:{compact?:boolean}){
     </>}
     {item.report&&<><p className="text-sm">Try the weak spot again in another situation in a few days.</p><Link className={secondary} to="/studio/notes">Set a reminder in Drop</Link></>}
    </div>
-  </>)}
+  </>}
  </section>
 }
