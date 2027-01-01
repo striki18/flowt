@@ -19,8 +19,8 @@ export function goalVerdict(goal:GoalCheck|undefined,fillers?:number){
   return goal.status==='achieved'?'Met':'Not yet'
 }
 
-export function coachingCopy(value:string,fillers?:number){
-  const text=value.split(/\s+Attempt \d+\s*\u00b7\s*\d+(?:\.\d+)?\s*\/\s*10/i)[0]
+export function coachingCopy(value:string|undefined,fillers?:number){
+  const text=(value||'').split(/\s+Attempt \d+\s*\u00b7\s*\d+(?:\.\d+)?\s*\/\s*10/i)[0]
   return (fillers===undefined&&fillerClaim.test(text))||
     /\b(?:zero|0|no) (?:audible |detectable )?(?:fillers|hesitations)\b|\bfiller[- ]free\b/i.test(text)?'':text
 }
