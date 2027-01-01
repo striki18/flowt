@@ -33,9 +33,9 @@ const features = [
     ],
   },
   {
-    id: "notes", name: "Notes / Drop", headline: "Capture an idea as quickly as sending a message.",
-    intro: "Keep notes, links, tasks and reminders in one stream. On Android, it’s called Drop.",
-    href: "/studio/notes", action: "Open Notes", example: "Save a meeting idea now. Later, confirm a time for the task you want to follow up on.",
+    id: "notes", name: "Drop", headline: "Capture an idea as quickly as sending a message.",
+    intro: "Keep notes, links, tasks and reminders in one stream.",
+    href: "/studio/notes", action: "Open Drop", example: "Save a meeting idea now. Later, confirm a time for the task you want to follow up on.",
     sections: [
       ["How it’s designed", "Start with a single composer. Search or filter your saved items later, and use Graph to explore links between related ideas."],
       ["Why it’s useful", "You can save an idea while it’s fresh and organise it when you have time. Time-sensitive items can become reminders after you confirm them."],

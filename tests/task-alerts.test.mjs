@@ -99,3 +99,9 @@ test("Android waits for the notification permission prompt before synchronising 
   await Promise.all([prompt, sync]);
   assert.equal(added.length, 3);
 });
+
+test("Snooze schedules only one alert at the new time", () => {
+  const alarms=plan.taskPlan([{...timed,snoozed:true}], "09:00");
+  assert.deepEqual(alarms.map(alarm=>alarm.at),[timed.remindAt]);
+  assert.equal(plan.taskPlan([{...timed,snoozed:true,task:"done"}],"09:00").length,0);
+});

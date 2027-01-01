@@ -306,5 +306,3 @@ progress.wizard-progress,.book-feature progress{appearance:none;border:0;border-
 @media(max-width:480px){
  [data-page=notes] [aria-label="Notes sections"] button{font-size:clamp(11px,3.15vw,13px);padding-inline:2px;min-width:0}
 }
-.library-message[data-task=open]:has(.task-bell){padding-right:42px}
-.library-message .task-bell{position:absolute;right:0;top:0;display:grid;place-items:center;width:42px;height:44px;opacity:.72}

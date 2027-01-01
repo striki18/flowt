@@ -8,12 +8,17 @@ export function localDate(ms:number){
   return new Date(ms-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
 
+export function formatReminder(at:number){
+  return new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
+}
+
 export function Suggestion({initial,existing,save,dismiss,disabled}:{initial:string;existing:boolean;save:(at?:number,done?:boolean)=>void;dismiss:()=>void;disabled:boolean}){
   const [when,setWhen]=useState(initial)
   const [editing,edit]=useState(!initial||existing)
   const at=new Date(when).getTime()
-  return <div className="mt-2 border-t border-current/20 pt-2 text-sm" role="group" aria-label="Reminder suggestion">
-    <span className="flex items-center gap-2"><Icon name="bell"/>{when?new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Choose a date and time'}</span>
+  return <div className="drop-reminder drop-reminder-proposal" role="group" aria-label="Reminder suggestion">
+    <span className="flex items-center gap-2"><Icon name="bell"/>{when?formatReminder(at):'Choose a date and time'}</span>
+    {at>Date.now()&&<p className="drop-alert-times">Alerts · 30 min before, 10 min before, at the time</p>}
     {editing&&<input className="my-1 block w-full min-w-0 rounded-lg bg-background p-2 text-foreground" type="datetime-local" aria-label="Reminder date and time" value={when} onChange={e=>setWhen(e.target.value)}/>}
     {when&&at<=Date.now()&&<p>Choose a future time.</p>}
     <div className="flex flex-wrap gap-x-3">
@@ -47,7 +52,12 @@ export function useHold(open:(item:MemoryItem)=>void){
       start.current=[e.clientX,e.clientY]
       timer.current=window.setTimeout(()=>{held.current=true;open(item)},500)
     },
-    onPointerMove:(e:React.PointerEvent)=>{if(Math.hypot(e.clientX-start.current[0],e.clientY-start.current[1])>10)clear()},
+    onPointerMove:(e:React.PointerEvent)=>{if(held.current||!e.isPrimary||e.buttons===0)return
+      const dx=e.clientX-start.current[0],dy=e.clientY-start.current[1]
+      if(Math.hypot(dx,dy)>10)clear()
+      if(e.pointerType==='touch'&&Math.abs(dx)>55&&Math.abs(dy)<Math.abs(dx)/2){
+        held.current=true;open(item)
+      }},
     onPointerUp:clear,onPointerCancel:clear,onPointerLeave:clear,
     onContextMenu:(e:React.MouseEvent)=>{e.preventDefault();clear();open(item)},
     onClickCapture:(e:React.MouseEvent)=>{if(held.current){held.current=false;e.preventDefault();e.stopPropagation()}}

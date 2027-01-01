@@ -17,7 +17,7 @@ export function taskPlan(items: MemoryItem[], time: string): TaskAlarm[] {
       names.push(label);
       continue;
     }
-    for (const minutes of [30, 10, 0]) {
+    for (const minutes of item.snoozed ? [0] : [30, 10, 0]) {
       const at = item.remindAt - minutes * 60000;
       result.push({
         key: JSON.stringify([item.id, item.remindAt, minutes]),

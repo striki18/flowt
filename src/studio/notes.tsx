@@ -1,5 +1,5 @@
 import {taskPermissionMessage,askForTasks,onPhone,exactAllowed,allowExact,syncNotes} from './phone-reminders'
-import {Suggestion,localDate,LinkArt,useHold} from './note-actions'
+import {Suggestion,localDate,formatReminder,LinkArt,useHold} from './note-actions'
 import {scope} from './account-session'
 import {Artwork} from './art'
 import { paginate } from "./pagination";
@@ -135,7 +135,11 @@ export function NotesPage() {
   const [menu,showMenu]=useState<MemoryItem|null>(null)
   const [deleted,remember]=useState<NexusData|null>(null)
   const sheet=useRef<HTMLDialogElement>(null)
-  const hold=useHold(item=>{showMenu(item);sheet.current?.showModal()})
+  function openActions(item:MemoryItem){
+    showMenu(item)
+    if(!sheet.current?.open)sheet.current?.showModal()
+  }
+  const hold=useHold(openActions)
   useEffect(()=>{
     if(!deleted)return
     const timer=setTimeout(()=>remember(null),10000)
@@ -153,18 +157,19 @@ export function NotesPage() {
     if(task==="open")requestTaskAlerts()
     void runAction(async()=>{
       const saved=await updateMemory(connection(),item.id,current=>({
-        ...current, task, remindAt:task==="open"?current.remindAt:undefined, updatedAt:Date.now()
+        ...current, task, remindAt:task==="open"?current.remindAt:undefined, snoozed:task==="open"?current.snoozed:undefined, updatedAt:Date.now()
       }))
       if(saved)showSavedItem(saved)
       propose(null)
     })
   }
-  function schedule(item: MemoryItem, remindAt?: number, completed=false) {
+  function schedule(item: MemoryItem, remindAt?: number, completed=false, snoozed=false) {
     if(remindAt)requestTaskAlerts(true)
     void runAction(async () => {
       const saved = await updateMemory(connection(), item.id, (current) => ({
         ...current,
         remindAt,
+        snoozed:snoozed||undefined,
         task:completed?"done":"open",
         updatedAt: Date.now(),
       }));
@@ -173,6 +178,15 @@ export function NotesPage() {
 
       setClock(Date.now());
     });
+  }
+  function pin(item:MemoryItem){
+    void runAction(async()=>{
+      const saved=await updateMemory(connection(),item.id,current=>({...current,pinned:!current.pinned,updatedAt:Date.now()}))
+      if(saved)showSavedItem(saved)
+    })
+  }
+  function openReminder(item:MemoryItem){
+    propose({id:item.id,when:item.remindAt?localDate(item.remindAt):suggestedTime(item.body)})
   }
   const [limit, setLimit] = useState(80);
   const feed = useRef<HTMLDivElement>(null);
@@ -786,6 +800,10 @@ export function NotesPage() {
         if (!ids.has(clip.id)) entries.push({ id: clip.id, clip, createdAt: clip.createdAt });
     return searching ? entries : entries.sort((a, b) => a.createdAt - b.createdAt);
   }, [audioRows, data.items, visible, searching, view]);
+  const pinned=!searching&&view==='home'?data.items.filter(item=>item.pinned):[]
+  useEffect(()=>{
+    if(proposal)requestAnimationFrame(()=>feed.current?.querySelector('.drop-reminder-proposal')?.scrollIntoView({block:'nearest'}))
+  },[proposal])
   const shown = searching ? timeline.slice(0, limit) : timeline.slice(-limit);
   useEffect(() => {
     if (ready && !selected && feed.current)
@@ -858,7 +876,7 @@ export function NotesPage() {
     >
       <title>Drop — Flowt</title>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-4xl">{view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
+        <h1 className="flex items-center gap-2 font-display text-4xl">{view==="home"&&<Icon name="drop" size={22}/>} {view==="home"?"Drop":view==="graph"?"Graph":tabs.find(tab=>tab.id===view)?.label}</h1>
         <div className="flex items-center gap-4">
           <button aria-label="Import / export" title="Import / export" disabled={recording} className="grid min-h-11 min-w-11 place-items-center text-sm" onClick={() => setImportOpen((v) => !v)}>
             <svg className="sm:hidden" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4"/></svg>
@@ -935,6 +953,10 @@ export function NotesPage() {
       {deleted&&<div role="status" className="flex items-center justify-between text-sm">Note deleted<button disabled={disabled} className={quiet} onClick={undo}>Undo</button></div>}
       <dialog ref={sheet} aria-label="Message actions" onClose={()=>showMenu(null)} className="fixed inset-0 m-auto w-[min(88vw,320px)] rounded-2xl bg-card p-3 text-foreground backdrop:bg-black/30">
         {menu&&<div className="grid gap-1" onClick={()=>sheet.current?.close()}>
+          {menu.task==='open'&&<button className={quiet} onClick={()=>setTask(menu,'done')}>Done</button>}
+          {menu.remindAt&&menu.task!=='done'&&<button className={quiet} onClick={()=>schedule(menu,Date.now()+10*60000,false,true)}><Icon name="clock"/> Snooze 10 min</button>}
+          <button className={quiet} onClick={()=>pin(menu)}><Icon name="pin"/> {menu.pinned?'Unpin':'Pin'}</button>
+          <button className={quiet} onClick={()=>openReminder(menu)}><Icon name="bell"/> {menu.remindAt?'Edit reminder':'Convert to reminder'}</button>
           <button className={quiet} onClick={()=>focus(menu.id)}>Edit</button>
           {!menu.bookId&&<button className={quiet} onClick={()=>setTask(menu,menu.task?undefined:"open")}>{menu.task?"Remove task":"Make task"}</button>}
           <button className={quiet} onClick={()=>editItem(menu,{favourite:!menu.favourite})}>{menu.favourite?'Remove favourite':'Favourite'}</button>
@@ -942,7 +964,6 @@ export function NotesPage() {
             try{await navigator.clipboard.writeText([menu.body||menu.title,menu.url&&!menu.body.includes(menu.url)?menu.url:''].filter(Boolean).join(' '));setStatus("Copied")}
             catch{setError("Unable to copy this message.")}
           }}>Copy</button>
-          <button className={quiet} onClick={()=>propose({id:menu.id,when:menu.remindAt?localDate(menu.remindAt):suggestedTime(menu.body)})}>{menu.remindAt?'Edit reminder':'Set reminder'}</button>
           <button className={quiet+' text-red-600'} onClick={()=>removeItem(menu)}>Delete</button>
           <button className={quiet}>Cancel</button>
         </div>}
@@ -1063,6 +1084,9 @@ export function NotesPage() {
                   Include related words and synonyms
                 </label>
               )}
+              {pinned.length>0&&<details className="drop-pins"><summary><Icon name="pin"/>Pinned <span>{pinned.length}</span></summary>
+                {pinned.map(item=><button key={item.id} className="drop-pin-link" type="button" onClick={()=>focus(item.id)}>{titleFor(item)}</button>)}
+              </details>}
               <div
                 ref={feed}
                 className={searching ? "library-feed search-results" : "library-feed"}
@@ -1153,11 +1177,11 @@ export function NotesPage() {
                       )}
 
                       {item&&proposal?.id===item.id?
-                        (view==="home"||view==="notes"||view==="tasks")?null:
-                        <Suggestion key={item.id} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
-                        item?.remindAt?<button className="mt-1 flex min-h-10 items-center justify-end gap-1 text-xs" aria-label="Scheduled reminder" onClick={()=>propose({id:item.id,when:localDate(item.remindAt!)})}>
-                          <Icon name="bell" />{new Date(item.remindAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
-                        </button>:item?.task==="open"?<button className="task-bell" aria-label="Set task time" onClick={()=>propose({id:item.id,when:suggestedTime(item.body)})}><Icon name="bell"/></button>:null}
+                        <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt} disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>:
+                        item?.remindAt&&<button className="drop-reminder" aria-label="Scheduled reminder" disabled={disabled} onClick={()=>openReminder(item)}>
+                          <Icon name="bell" size={18}/><span><strong>{formatReminder(item.remindAt)}</strong>
+                          <small>{item.snoozed?'Snoozed · one alert':'Alerts · 30 min before, 10 min before, at the time'}</small></span>
+                        </button>}
                       {row && (
                         <div className="text-xs">
                           <AudioPlayer clip={row.audio} />{" "}
@@ -1224,7 +1248,8 @@ export function NotesPage() {
                           </div>
                         </div>
                       )}
-                      <div className="drop-meta flex items-center justify-end gap-2 text-[11px] text-muted">
+                      <div className="drop-meta flex items-center justify-end gap-1 text-[11px] text-muted">
+                        {item?.pinned&&<span className="drop-pinned"><Icon name="pin"/>Pinned</span>}
                         {item?.favourite && <span>★</span>}
                         <time>
                           {new Date(createdAt).toLocaleString(undefined, {
@@ -1233,9 +1258,10 @@ export function NotesPage() {
                             minute: "2-digit",
                           })}
                         </time>
-                        {item&&<button type="button" className="drop-more" aria-label="More actions"
+                        {item?.task==='open'&&!item.remindAt&&<button type="button" className="drop-icon-action" aria-label="Set task time" title="Set task time" disabled={disabled||recording||transcribing||!!voiceDraft} onClick={()=>openReminder(item)}><Icon name="bell" size={18}/></button>}
+                        {item&&<button type="button" className="drop-icon-action drop-more" aria-label={'Actions for '+titleFor(item)} title="Actions"
                           disabled={disabled||recording||transcribing||!!voiceDraft}
-                          onClick={()=>{showMenu(item);sheet.current?.showModal()}}>•••</button>}
+                          onClick={()=>openActions(item)}><Icon name="more" size={18}/></button>}
                       </div>
                     </div>
                   </div>
@@ -1455,12 +1481,6 @@ export function NotesPage() {
       )}
       {(view === "home" || view==="notes" || view==="tasks") && !active && (
         <div className="library-dock">
-          {proposal&&(()=>{
-            const item=data.items.find(entry=>entry.id===proposal.id)
-            if(!item)return null
-            return <Suggestion key={item.id+proposal.when} initial={proposal.when} existing={!!item.remindAt}
-              disabled={disabled} save={(at,done)=>schedule(item,at,done)} dismiss={()=>propose(null)}/>
-          })()}
           {voiceDraft && !busy && (
             <div>
               <label className="block text-sm font-medium">Check transcript
