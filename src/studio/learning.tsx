@@ -115,7 +115,7 @@ export function taskLevel(sessions:Result[],itemId:string,title:string){
  const levels=['beginner','intermediate','advanced'] as const
  for(const [i,level] of levels.entries()){
    const recent=attempts.filter(s=>(s.config.level||'beginner')===level).sort((a,b)=>b.finishedAt-a.finishedAt).slice(0,2)
-   if(recent.length<2||recent.some(s=>(s.score.overall||0)<(i?7:5)||s.score.goals?.some(g=>g.status!=='achieved')))return level
+   if(recent.length<2||recent.some(s=>s.score.goals?.some(g=>g.status!=='achieved'||!g.quote)))return level
  }
  return 'advanced'
 }

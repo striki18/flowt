@@ -1,27 +1,18 @@
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
-import {useState,useEffect,useRef} from 'react'
+import {useState} from 'react'
 import {Link} from 'react-router'
 import {Icon,button,panel,dateKey} from './layout'
-import {benchmarkState,benchmarkUrl,fillers} from './benchmark'
+import {benchmarkState,benchmarkUrl} from './benchmark'
 import {RecordingPlayer} from './practice'
-import {buildReviewPlans,languageReviews,type WordGoal} from './retention'
-import {readReviews} from './practice-local'
+import {trackProgress} from './track-progress'
+import {recentConversations} from './real-conversation'
 import type {Result} from './services'
 import {recommend} from './recommend'
 import './growth.css'
+import './track-overview.css'
 type Rows={sessions:Result[]}
 const url='/studio/track?section='
 const stamp=(r:Result)=>new Date(r.finishedAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})
-const titles=['Speaking progress','Skill profile','Activity','Speech habits','Retention']
-function Calendar({sessions}:Rows){
- const [offset,move]=useState(0),now=new Date(),start=new Date(now.getFullYear(),now.getMonth()+offset,1)
- const days=Array.from({length:new Date(start.getFullYear(),start.getMonth()+1,0).getDate()},(_,i)=>dateKey(new Date(start.getFullYear(),start.getMonth(),i+1)))
- const month=sessions.filter(r=>days.includes(dateKey(new Date(r.finishedAt))))
- const active=new Set(month.map(r=>dateKey(new Date(r.finishedAt))))
- return <><div className="flex items-center justify-between"><button aria-label="Previous month" onClick={()=>move(offset-1)}>‹</button>{start.toLocaleDateString(undefined,{month:'long',year:'numeric'})}<button aria-label="Next month" disabled={!offset} onClick={()=>move(offset+1)}>›</button></div>
- <small>{active.size} practice days · {Math.round(month.reduce((n,r)=>n+r.duration,0)/60)} min</small>
- <div className="growth-month">{[...'MTWTFSS'].map((d,i)=><b key={i}>{d}</b>)}{days.map((d,i)=><Link key={d} style={i?{}:{gridColumnStart:1+(start.getDay()+6)%7}} aria-label={d} className={active.has(d)?'played':''} to={url+'history&day='+d}>{i+1}</Link>)}</div></>
-}
 function GoalsTable({latest,columns}:{latest:Result;columns:{label:string,row?:Result}[]}){
  const goals=latest.score.goals||[]
  if(!goals.length)return <p className="text-sm text-muted">Goals · Unverified</p>
@@ -31,35 +22,47 @@ function GoalsTable({latest,columns}:{latest:Result;columns:{label:string,row?:R
  <th scope="row" className="py-2 font-normal">{label}</th>{columns.map(({label:column,row})=><td key={column}>{row?goalVerdict(row.score.goals?.find(g=>g.label===label),confirmedFillerCount(row.score)):'—'}</td>)}</tr>)}</tbody>
  </table>
 }
-function Plot({series}:{series:Result[]}){
- const values=series.map(r=>({r,v:fillers(r)})).filter(({v})=>v!==undefined).slice(-7)
- if(!values.length)return <p className="text-sm text-muted">Filler rate · Unverified</p>
- const max=Math.max(1,...values.map(({v})=>v!))
- return <svg viewBox="0 0 288 155" role="img" aria-label={values.map(({r,v})=>stamp(r)+' '+v).join(', ')}>
- {values.map(({v,r},i)=>{const x=22+i*244/Math.max(1,values.length-1),y=125-105*v!/max;return <g key={r.id} fill="#6382af"><rect x={x-11} y={y} width="22" height={125-y} rx="4"/><text x={x} y={y-9} textAnchor="middle" fill="currentColor" fontSize="11">{v}</text><text x={x} y="144" textAnchor="middle" fontSize="10" fill="currentColor">{new Date(r.finishedAt).toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</text></g>})}</svg>
-}
-function Retained({sessions}:Rows){
- const lang=languageReviews(sessions),skills=buildReviewPlans(sessions)
- const groups=[['Words','word'],['Phrases','phrase'],['Sentences','sentence'],['Skills','skill']].map(([name,k])=>{
- const items=k==='skill'?skills:lang.filter(p=>p.entry.kind===k)
- return {name,n:items.length,passed:items.filter(p=>p.passes>("firstPassAt" in p?1:0)).length}})
- const total=groups.reduce((a,g)=>a+g.n,0),passed=groups.reduce((a,g)=>a+g.passed,0)
- return <><h2>{total?Math.round(100*passed/total)+'%':'—'}</h2><small>{total?passed+' of '+total+' items with a delayed pass':'Complete reviews to see retention.'}</small>
- {groups.map(g=><div key={g.name} className="mt-2 text-xs">{g.name}<span className="float-right">{g.passed} of {g.n}</span><div className="mt-1 rounded-full bg-accent"><div className="h-1.5 rounded-full" style={{background:g.name==='Skills'?'#bc8734':'#268b80',width:100*g.passed/(g.n||1)+'%'}}/></div></div>)}</>
-}
 export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
- const {latest,first,series,label}=benchmarkState(sessions)
- const [i,show]=useState(0),start=useRef([0,0])
- const [due,set]=useState<number>()
- useEffect(()=>{void readReviews<WordGoal>().then(rows=>set(rows.filter(r=>r.kind==='word'&&!r.retired&&r.due<=Date.now()).length)).catch(()=>{})},[])
- const empty=<div className="my-8"><p>Take a speaking benchmark to start tracking progress.</p><Link className={button+' mt-4'} to={benchmarkUrl}>Start baseline</Link></div>
- return <div className="growth">
- <section className="growth-slide" aria-label="Progress charts" onTouchStart={e=>{const t=e.touches[0];start.current=[t.clientX,t.clientY]}} onTouchEnd={e=>{const t=e.changedTouches[0],dx=start.current[0]-t.clientX;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(start.current[1]-t.clientY))show((i+(dx>0?1:4))%5)}}>
- <div className="flex items-center justify-between"><strong aria-live="polite">{titles[i]}</strong><div><button aria-label="Previous chart" onClick={()=>show((i+4)%5)}>‹</button><button aria-label="Next chart" onClick={()=>show((i+1)%5)}>›</button></div></div>
- {i===2?<Calendar sessions={spoken}/>:i===4?<Retained sessions={sessions}/>:!latest?empty:i===0?<GoalsTable latest={latest} columns={[{label:'Baseline',row:first},{label:'Latest',row:latest}]}/>:i===1?<GoalsTable latest={latest} columns={[{label:'Latest',row:latest}]}/>:<><small>Confirmed fillers per speaking minute</small><Plot series={series}/><small>Speaking pace · {latest.score.analytics?.wordsPerMinute??'—'} words/min</small></>}
- <footer><Link to={url+['benchmark','skills','activity','trends','retention'][i]}>View details ›</Link><div>{titles.map((t,k)=><button key={t} aria-label={t} aria-pressed={i===k} onClick={()=>show(k)}><i/></button>)}</div></footer>
- </section>
- <nav className="settings-group" aria-label="Track details">{([['trend','benchmark','Weekly benchmark',label],['book','vocabulary','Active vocabulary',due?due+' due':''],['calendar','history','Session history',''],['audio','archive','Recordings','']] as const).map(([icon,k,name,hint])=><Link key={k} to={url+k}><Icon name={icon} size={19}/>{name}<small>{hint}</small></Link>)}</nav></div>
+ const {label}=benchmarkState(sessions)
+ const {met,retry,held}=trackProgress(sessions)
+ const report=recentConversations().find(item=>item.report)
+ const today=new Date()
+ const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7))
+ const counts=new Map<string,number>()
+ for(const row of spoken){
+   const key=dateKey(new Date(row.finishedAt))
+   counts.set(key,(counts.get(key)||0)+1)
+ }
+ const cells=Array.from({length:91},(_,i)=>{
+   const date=new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()-84+i)
+   const key=dateKey(date),count=counts.get(key)||0
+   return {key,count,intensity:date>today||!count?0:count<=2?1:count<=4?2:count<=7?3:4}
+ })
+ const items=[
+   {heading:'Goals met',item:met,empty:'Your first verified goal will appear here.'},
+   {heading:'Improved on retry',item:retry,empty:'Retry the same prompt to compare the same goal.'},
+   {heading:'Stuck later',item:held,empty:'No delayed match yet.'}
+ ]
+ return <div className="track-overview">
+   <section className="settings-group track-summary" aria-label="Speaking progress">
+   {items.map(({heading,item,empty})=><div className="track-section" key={heading}><h2>{heading}</h2>
+     {item?<><Link to={url+'history&session='+encodeURIComponent(item.row.id)} className="track-goal">{item.label} ›</Link>
+       {heading==='Improved on retry'&&<small className="track-badge">Not yet → Met</small>}
+       {heading==='Goals met'&&<small className="track-badge">Met</small>}
+       <p>{heading==='Stuck later'?item.row.config.title+' · '+stamp(item.row):('note' in item?item.note:undefined)||item.row.config.title}</p></>:<p>{empty}</p>}
+   </div>)}
+   {report&&<div className="track-section"><h2>Real conversation</h2><div className="track-goal">{report.outcome}</div><p>Self-reported · {report.report?.result}</p>{report.report?.note&&<p>{report.report.note}</p>}</div>}
+   <div className="track-section"><Link to={url+'history'}>View session history ›</Link></div>
+   </section>
+   <aside className="track-side">
+     <section className="settings-group track-section" aria-label="Practice activity">
+       <div className="track-activity-title"><h2>Activity</h2><small>Last 13 weeks</small></div>
+       <div className="track-heatmap">{cells.map(({key,count,intensity})=>count?<Link className="track-cell" data-level={intensity} key={key} aria-label={key+' · '+count+' sessions'} to={url+'history&day='+key}/>:<span className="track-cell" data-level={0} key={key} title={key}/>)}</div>
+       <div className="track-legend">Less {Array.from({length:5},(_,level)=><span key={level} className="track-cell" data-level={level}/>)} More</div>
+     </section>
+     <nav className="settings-group" aria-label="Track details"><Link to={url+'benchmark'}><Icon name="trend"/>Speaking benchmark<small>{label}</small></Link><Link to={url+'retention'}><Icon name="book"/>Retention reviews</Link><Link to={url+'archive'}><Icon name="audio"/>Recordings</Link></nav>
+   </aside>
+ </div>
 }
 export function Report({sessions}:Rows){
  const {first,latest,prior}=benchmarkState(sessions)

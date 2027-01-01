@@ -5,7 +5,7 @@ import ts from 'typescript'
 const source=readFileSync(new URL('../src/studio/comparison.ts',import.meta.url),'utf8')
 const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {comparableScores,previousComparable,nextDifficulty,validScoredAttempt}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
-const base={id:'one',config:{track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',level:'beginner'},transcript:[{speaker:'user',text:'A clear answer'}],duration:45,finishedAt:1,score:{status:'scored',overall:8,skills:[{name:'Opener',value:8,evidence:['clear']},{name:'Discovery',value:8,evidence:['clear']}],rubricVersion:'flowt-v4',coverage:{eligible:true},model:'test',audioAnalyzed:true}}
+const base={id:'one',config:{track:'flow',itemId:'skeptic',mode:'call',scenarioId:'bad-quarter',level:'beginner'},transcript:[{speaker:'user',text:'A clear answer'}],duration:45,finishedAt:1,score:{status:'scored',overall:8,skills:[{name:'Opener',value:8,evidence:['clear']},{name:'Discovery',value:8,evidence:['clear']}],rubricVersion:'flowt-v4',coverage:{eligible:true},model:'test',audioAnalyzed:true,goals:['One','Two','Three'].map(label=>({label,status:'achieved',quote:'A clear answer'}))}}
 const result=(changes={},config={},score={})=>({...base,...changes,config:{...base.config,...config},score:{...base.score,...score}})
 test('zero duration, unscored and legacy results are excluded from numeric comparisons',()=>{
   assert(validScoredAttempt(base));assert(!validScoredAttempt(result({duration:0})));assert(!validScoredAttempt(result({}, {}, {status:'failed',overall:null})));assert(!validScoredAttempt(result({}, {}, {rubricVersion:undefined})))
@@ -47,9 +47,11 @@ test('intentional lower-level review does not erase higher difficulty progressio
   const review=result({id:'review',finishedAt:4},{level:'beginner'})
   assert.equal(nextDifficulty([advanced,base,review],base.config),'advanced')
 })
-test('difficulty requires both attempts to pass the threshold, not an inflated average',()=>{
-  const weak=result({id:'weak',finishedAt:2},{},{overall:3})
-  assert.equal(nextDifficulty([base,weak],base.config),'beginner')
+test('difficulty uses verified goal verdicts instead of overall grade',()=>{
+  const lowOverall=result({id:'low',finishedAt:2},{},{overall:3})
+  assert.equal(nextDifficulty([base,lowOverall],base.config),'intermediate')
+  const disputed=result({id:'disputed',finishedAt:2},{},{coverage:{eligible:true,uncertain:true}})
+  assert.equal(nextDifficulty([base,disputed],base.config),'beginner')
 })
 
 test('high totals alone cannot advance a drill with missing or developing goals',()=>{

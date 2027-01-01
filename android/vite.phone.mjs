@@ -44,17 +44,8 @@ export default defineConfig(async env=>{
     code=code.slice(0,start)+"export {acousticRate as fillers} from '../../android/phone-evidence.jsx'\n"
    }
    if(file==='growth.tsx'){
-    const start=code.indexOf(' const empty=',code.indexOf('export function Growth('))
-    const end=code.indexOf('<nav className="settings-group" aria-label="Track details"',start)
-    if(start<0||end<0)throw Error('Track layout changed')
-    code=code.slice(0,start)+` return <div className="growth">
-      <TrackInsights spoken={spoken} dateKey={dateKey} sessions={sessions} Plot={Plot}/>
-    `+code.slice(end)
-    code="import {TrackInsights} from '../../android/recent.jsx'\n"+code
-    swap("['book','vocabulary','Active vocabulary',due?due+' due':''],", "")
-    swap("['calendar','history','Session history',''],['audio','archive','Recordings','']", "['calendar','history','Session history',''],['book','retention','Retention','']")
-    swap('Complete reviews to see retention.', 'Retention needs verified practice and a later review.')
     code="import {learnable as verifiedAttempt} from './comparison'\n"+code
+    swap('export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){','export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){\n useChecks()')
     swap('const {first,latest,prior}=benchmarkState(sessions)','const {first,latest,prior}=benchmarkState(sessions.filter(verifiedAttempt))')
    }
    if(file==='solo.tsx'){
@@ -70,21 +61,9 @@ export default defineConfig(async env=>{
       repeat={disabled||busy||recording?undefined:config=>{replayBox.current?.querySelector('audio')?.pause();void start(config)}}/><p>{scored.score.feedback}</p>`)
    }
    if(file==='practice.tsx'){
-    swap('  const queued=useRef<number|null>(null)', '  const queued=useRef<number|null>(null);const stopAt=useRef<number|null>(null)')
-    swap('      queued.current=detail.time','      stopAt.current=typeof detail.end===\'number\'?detail.end:null;queued.current=detail.time')
-    swap('onLoadedMetadata={seek} controls','onLoadedMetadata={seek} onTimeUpdate={()=>{const audio=player.current;if(audio&&stopAt.current!==null&&audio.currentTime>=stopAt.current){stopAt.current=null;audio.pause()}}} controls')
-    swap('  async function start(config:SessionConfig,brief?:string) {', '  const retryFrom=useRef<Result|null>(null)\n  async function start(config:SessionConfig,brief?:string,exact=false) {')
-    swap('    if(phase.current||recovering)return', '    if(phase.current||recovering)return\n    retryFrom.current=exact?result:null')
-    swap('if(!config.benchmark)config=', 'if(!exact&&!config.benchmark)config=')
-    swap('scorePanel,warnTime:', 'scorePanel,retryFrom:retryFrom.current,retry:(config:SessionConfig)=>start(config,briefRef.current,true),warnTime:')
-    swap('result={result} previous={previousComparable(workspace.sessions,result)}/>', 'result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry} retryFrom={practice.retryFrom}/>')
-    swap('previous={previous} repeat={practice.start}', 'previous={previous} repeat={practice.retry} retryFrom={practice.retryFrom}')
-    swap('  const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config', `  const repeatConfig=workspace.sessions.find(s=>s.id===repeatId)?.config
-  const reviewRetry=useLocation().state?.reviewRetry&&repeatConfig&&!['interview','solo','remix'].includes(repeatConfig.itemId)?repeatConfig:undefined`)
-    swap('const start=()=>void practice.start({track:', 'const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry):practice.start({track:')
-    swap("context:'Fixed difficulty. Exercise: '+bench.prompt})", "context:'Fixed difficulty. Exercise: '+bench.prompt}))")
-    swap('      <LivePanel practice={practice} />', `      <LivePanel practice={practice} />
-      {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry)}>Start same prompt</button>}`)
+    swap('result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry}/>', 'result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry} retryFrom={practice.retryFrom}/>')
+    swap('previous={previous} repeat={practice.retry}', 'previous={previous} repeat={practice.retry} retryFrom={practice.retryFrom}')
+    code=code.replace(/    <div className="mt-4" data-web-retry>[\s\S]+?    <\/div>\r?\n/,'')
     swap('  function cleanup() {','  function cleanup() {\n    setLivePractice(false)')
     swap("    phase.current='starting';setRun(", "    setLivePractice(true);phase.current='starting';setRun(")
 

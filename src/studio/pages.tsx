@@ -206,27 +206,7 @@ export function TrackPage() {
       </section>
       <SpeechPatterns sessions={sessions}/>
       </>}
-      {section==='activity'&&<>
-      <section className={panel}>
-        <h2 className={h2}>Practice streaks</h2>
-        <p className="mt-1 text-sm text-muted">{streak.practised ? 'Practised today — your streak is alive.' : 'Finish a Practice drill or call in Apply to keep your streak going.'}</p>
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{metrics.map(([label, value]) => <div className="rounded-xl border border-border bg-background p-3" key={label}><dt className="text-sm text-muted">{label}</dt><dd className="mt-1 font-display text-xl font-semibold">{value}</dd></div>)}</dl>
-      </section>
-      <section className={panel}>
-        <h2 className={h2}>Activity</h2><p className="mt-1 text-sm text-muted">Sessions per day · last 7 days</p>
-        <ol className="mt-4 grid grid-cols-7 gap-1.5">{sevenDays.map(item => <li key={item.key} className={`rounded-lg border p-1.5 text-center sm:p-3 ${item.sessions.length ? 'border-primary/40 bg-accent' : 'border-border bg-background'}`}><span className="block text-xs leading-tight text-muted">{item.label}</span><span className="mt-1 block text-sm font-semibold" aria-label={`${item.sessions.length} sessions`}>{item.sessions.length}</span></li>)}</ol>
-      </section>
-      </>}
-      {section==='trends'&&<>
-      <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Performance trends</h2><p className="mt-1 text-sm text-muted">Sessions completed · Apply vs Practice</p></div>
-          <div className="inline-flex gap-1 rounded-full border border-border p-1" aria-label="Trend period">{ranges.map(item => <button key={item.id} className={range === item.id ? button : secondary} aria-pressed={range === item.id} onClick={() => setRange(item.id)}>{item.name}</button>)}</div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted">{(['flow', 'train'] as const).map(track => <span key={track} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${trackClass(track)}`} />{trackName(track)}</span>)}</div>
-        <Link className="return-link" to="/studio/track?section=reading">Reading aloud ›</Link><TrendChart data={trend} />
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">{(['flow', 'train'] as const).map(track => <div key={track}><h3 className="text-sm font-semibold">{trackName(track)} · reviewed attempts</h3><TrendChart data={trend} track={track} /></div>)}</div>
-      </section>
-      </>}
+      {(section==='activity'||section==='trends')&&<Growth sessions={sessions} spoken={spoken}/>}
       {section==='workout'&&<DailyWorkout standalone sessions={sessions}/>}
       {section==='retention'&&<>
       <Link className="return-link" to="/studio/track?section=transfer">Practice → Apply check ›</Link><ReviewPanel sessions={sessions} now={today.getTime()} />

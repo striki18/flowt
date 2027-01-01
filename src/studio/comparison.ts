@@ -73,16 +73,10 @@ export function nextDifficulty(sessions: Result[], task: Pick<Result['config'],'
   const latest=atLevel[0]
   const previous=atLevel[1]
   if(!previous||previous.id===latest.id||latest.finishedAt<=previous.finishedAt)return level
-  if(latest.score.goals?.length||previous.score.goals?.length){
-    if(!samePracticeConditions(latest,previous))return level
-    for(const attempt of [latest,previous]){
-      const goals=attempt.score.goals||[]
-      if(goals.length<3||goals.some(g=>g.status!=='achieved'||!g.quote))return level
-    }
-  }else if(!comparableScores(latest,previous))return level
-  // Both attempts must demonstrate the threshold, not merely average to it.
-  const lower=Math.min(latest.score.overall??0,previous.score.overall??0)
-  if(level==='beginner'&&lower>=5)return 'intermediate'
-  if(level==='intermediate'&&lower>=7)return 'advanced'
-  return level
+  if(!samePracticeConditions(latest,previous))return level
+  for(const attempt of [latest,previous]){
+    const goals=attempt.score.goals||[]
+    if(goals.length<3||goals.some(goal=>goal.status!=='achieved'||!goal.quote))return level
+  }
+  return difficulty[Math.min(difficulty.indexOf(level)+1,difficulty.length-1)]
 }

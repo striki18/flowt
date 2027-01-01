@@ -318,6 +318,16 @@ export const phraseExamples=[
  ['Repairing a misunderstanding','What I meant was that we need more time.','Someone thought you cancelled the meeting. Explain that only the time changed.']
 ]
 export function promptFor(drill:typeof drills[number],attempt:number,level='beginner'){
+ if(drill.id==='upgrade-plain-words')return [
+   'The demo was good. It was short and answered our security question. Give the update in your own words with a specific detail.',
+   'Your manager asks if the demo was good. It was short and answered the security question, but did not cover rollout. Explain what matters to this listener.',
+   'You said the demo was good. Answer “Good how?” on the spot using the supplied facts: it was short and answered the security question.'
+ ][level==='advanced'?2:level==='intermediate'?1:0]
+ if(drill.id==='support-opinion')return [
+   'Should teams keep one meeting-free morning a week? Give your view and one reason. Then consider an objection.',
+   'Should teams keep one meeting-free morning a week? Give a reason, state the strongest fair objection, then say whether it changes your view.',
+   'A manager says a meeting-free morning would delay urgent decisions. Explain your view and reasoning, give the objection a fair hearing and revise or defend your view under questioning.'
+ ][level==='advanced'?2:level==='intermediate'?1:0]
  if(drill.id==='negotiation-anchor')return ['Quote $8,000 for four milestones. Explain what the fee covers, then wait for the client. Your private minimum is $6,500.','The client offers $6,000 for four milestones priced at $8,000. Explore a scope change. Your private minimum is $6,500.','Your four milestones cost $8,000. The client cites a cheaper offer and wants an answer today. Your private minimum is $6,500.'][level==='advanced'?2:level==='intermediate'?1:0]
  if(drill.id==='state-point-first')return ['“So, after thinking about it, I guess we should move the meeting.” Say it directly. Give two reasons.','Tell your manager the launch needs another day. Lead with one sentence, then explain two risks.','You have 20 seconds to request a delay and give two reasons. A director interrupts. Return to your point.'][level==='advanced'?2:level==='intermediate'?1:0]
  if(drill.id==='no-fillers'&&level==='beginner')return ['Describe one change to your morning routine and its benefit. Pause silently before the benefit.','Explain a weekend plan and why you chose it. Leave a quiet beat before your reason.','Describe a recent purchase and why you chose it. Pause before explaining your choice.'][attempt%3]

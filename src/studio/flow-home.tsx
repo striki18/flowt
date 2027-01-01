@@ -1,3 +1,4 @@
+import {ConversationEntry} from './conversation-entry'
 import {FlowTabs} from './flow-tabs'
 import {Link} from 'react-router'
 import {benchmarkState,benchmarkUrl} from './benchmark'
@@ -28,7 +29,7 @@ export function FlowHome({sessions,today}:{sessions:Result[],today:boolean}){
  {due&&<div className={panel}><b>Use it again</b><p>{due.entry.hint||due.entry.intent}</p></div>}
  <Recap sessions={sessions}/><DailyWorkout sessions={sessions}/>
  </div>
- return <div className="flow-index"><FlowTabs/>{!b.due&&weekly}
+ return <div className="flow-index"><FlowTabs/>{!b.due&&weekly}<ConversationEntry compact/>
  <Link className={'growth-link'+(b.due?' feature':'')} to={flow+'?today=1'}><span>Today’s practice<small>8 min · {focus.weakest?.name||'Fluency'} &amp; {second==='word-endings'?'articulation':'pacing'}</small></span><Icon name="arrow"/></Link>
  <h2>Speaking drills</h2><div className="settings-group">{categories.filter(c=>!['negotiation','expression'].includes(c.id)).map((c,i)=>{
  const d=drills.find(x=>x.category===c.id&&x.id!=='benchmark-speaking')!

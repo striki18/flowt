@@ -17,6 +17,15 @@ const saasRoles=[
   {id:'enterprise', interviewer:'VP of Sales', position:'Enterprise Account Executive', company:'AccessTrail',
    product:'AccessTrail centralizes employee access reviews and collects audit evidence from identity and HR tools. CISOs and compliance leaders buy it. Security, procurement and IT must approve rollout. It flags gaps but does not grant compliance certification.',
    duties:'Build and close enterprise pipeline. Probe executive discovery, multithreading, procurement, a security review and mutual action plans. Ask how the candidate would quantify impact without making compliance guarantees.'},
+  {id:'gtm-engineer', interviewer:'Head of Revenue Operations', position:'GTM Engineer', company:'RelayDesk',
+   product:'RelayDesk makes a shared inbox for IT support teams. Its trial demand is rising, but account enrichment and routing often assign the wrong owner.',
+   duties:'Design a reliable lead routing workflow. Probe data sources, conflicting ownership, failure handling, manual overrides and how to validate accuracy before rollout.'},
+  {id:'gtm-launch', interviewer:'VP of Go-to-Market', position:'GTM Strategy Manager', company:'FieldLedger',
+   product:'FieldLedger helps field-service crews capture job evidence on mobile. The company wants to launch a higher-priced offering to regional operators.',
+   duties:'Choose an initial segment and explain the buying triggers. Probe positioning, pricing assumptions, channel choices and how to define a convincing pilot.'},
+  {id:'gtm-growth', interviewer:'Head of Growth', position:'GTM Growth Lead', company:'SignalDock',
+   product:'SignalDock helps operations teams reconcile logistics exceptions. Trials are growing and few customers activate the first workflow.',
+   duties:'Diagnose the activation gap, propose and prioritize a test, explain how to isolate results, and coordinate the follow-up with sales and product.'},
 ] as const
 const roles=['HR','Hiring manager','CEO','Owner']
 const roleName:Record<string,string>={HR:"Recruiter","Hiring manager":"Hiring manager",CEO:"Executive",Owner:"Business owner"}
@@ -125,8 +134,8 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
       <button className={secondary} disabled={busy} onClick={()=>{setManual(true);setQuick(false);setDetailsAdded(!onPhone);fail('');go(1)}}>Add experience manually</button>
       {error&&<p role="alert">{error}</p>}
     </div>}
-    {onPhone&&step===0&&<details className="mt-5 rounded-xl border border-border p-3">
-      <summary className="cursor-pointer font-medium">SaaS sales practice scenarios</summary>
+    {step===0&&<details className="mt-5 rounded-xl border border-border p-3">
+      <summary className="cursor-pointer font-medium">Sales and GTM hiring scenarios</summary>
       <div className="mt-2 grid gap-2">{saasRoles.map(item=><button key={item.id} className={secondary} onClick={()=>{
         setScenario(item);setCompany(item.company);setPosition(item.position);setRole("Hiring manager");
         setJob("Fictional SaaS interview. The hiring manager is the "+item.interviewer+". Product and customers: "+item.product+" Hiring responsibilities and evaluation: "+item.duties);

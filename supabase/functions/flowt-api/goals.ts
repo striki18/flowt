@@ -13,7 +13,7 @@ const catalogue:Record<string,string[]> = {
   'one-breath-lines': ["Complete each phrase","Avoid rushing the ending","Say three short sentences","Breathe at natural boundaries","Vary length while keeping rhythm"],
   'story-start-to-finish': ["Establish the situation","Resolve the story","Order three events","Link causes to effects","Reconstruct events from the ending"],
   'thinking-out-loud': ["Describe each step","Use clear transitions","Explain one action at a time","Anticipate a likely mistake","Adapt to a missing resource"],
-  'upgrade-plain-words': ["Avoid vague praise","Choose accurate descriptions","Name one specific quality","Distinguish two similar words","Show quality through a fact"],
+  'upgrade-plain-words': ["Replace the vague word", "Preserve the original meaning", "Add a specific detail", "Add a detail relevant to this listener", "Answer Good how with a concrete detail"],
   'word-of-the-day': ["Preserve the correct meaning","Use two different sentences","Give personal and work examples","Change the noun and paraphrase","Use the word without defining it"],
   'better-verbs': ["Use three distinct verbs","Show a change of mood","Contrast three actions","Change only the verb","Imply intention without naming it"],
   'describe-without-repeating': ["Avoid repeating descriptors","Make the object recognisable","Describe shape and purpose","Explain it with an analogy","Adapt the explanation for a child"],
@@ -36,7 +36,7 @@ const catalogue:Record<string,string[]> = {
   'explain-simply':['Use everyday language','Explain what the fee covers','Give a familiar example','Distinguish access from ownership','Separate revenue from profit with numbers'],
   'organize-thoughts': ["Identify the main problem","Connect causes to action","Sequence the ideas","Prioritise a likely cause","Justify one practical change"],
   'answer-directly': ["Answer before elaborating","Illustrate your method","Give one relevant example","Eliminate the preamble","Handle a probing question"],
-  'support-opinion': ["Take a clear position","Give two reasons","Acknowledge an objection","Respond to an objection","Close with a reasoned conclusion"],
+  'support-opinion': ["State a position and one reason", "State a fair objection", "Explain whether you keep or revise the view", "Weigh the objection against your reason", "Respond to pushback and justify the decision"],
   'natural-phrasing':['Use complete, grammatical sentences','Choose wording that fits the situation','Make the intended action clear','Adapt the same message for two listeners','Repair a misunderstanding without changing meaning'],
   'be-precise': ["Use the supplied facts","Name the missing approval","Give a specific next step","Replace vague claims with evidence","Separate facts from prediction"],
   'adapt-to-listener': ["Address both listeners","Keep the facts consistent","Adjust the amount of detail","Change the emphasis","Anticipate each listener’s concern"],
@@ -90,7 +90,7 @@ const catalogue:Record<string,string[]> = {
   'remix': ["Keep the central idea","Adapt to the audience","Follow the round constraint","Vary your delivery","Keep the meaning under pressure"],
   'solo': ["State one main idea","Use a relevant detail","End with a clear point","Connect ideas smoothly","Vary tempo deliberately"],
   'opener': ["Give a reason for calling","Explain why it matters","Ask one clear question","Adjust to the buyer’s response","Earn permission to continue"],
-  'objection': ["Acknowledge the concern","Offer a relevant response","Ask a useful question","Explore the underlying concern","Check whether the issue is resolved"],
+  'objection': ["Acknowledge the actual concern", "Ask a relevant question", "Respond to one familiar objection", "Follow up on what the buyer said", "Respect a genuine refusal and close politely"],
   'call': ["Explain the reason for calling","Discover the buyer’s priority","Suggest a next step","Answer an objection with evidence","Secure a specific follow-up"],
 }
 export function goalsFor(id:string,level='beginner',mode?:string,round?:string){
