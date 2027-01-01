@@ -2,7 +2,7 @@ import {Goals} from './learning'
 import { useState, useRef, useLayoutEffect, type ReactNode } from 'react'
 import { categories, categoryIcons, drills, practiceSectionId, practiceSections, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import {onPhone} from './phone-reminders'
-import { Icon } from './layout'
+import { FlowOptionContent, Icon } from './layout'
 
 const hints: Record<(typeof categories)[number]['id'],string> = {
   vocality:'Voice and rhythm', articulation: 'Clear sounds', flow: 'Steady rhythm', vocabulary: 'Word choice',
@@ -71,10 +71,10 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
             <h2 className="text-sm font-semibold">{isBenchmark ? 'Benchmark' : skill.name}</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">{isBenchmark ? 'Repeat a fixed speaking task.' : skill.blurb}</p>
           </div>
-          <div className="space-y-1 p-2" role="group" aria-label="Choose an exercise">
+          <div className="flow-option-list px-3" role="group" aria-label="Choose an exercise">
             {available.map(item => <button type="button" key={item.id} aria-pressed={item.id === drill.id} onClick={() => onChoose(item.id)}
-              className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${item.id === drill.id ? 'bg-accent font-semibold text-primary' : 'hover:bg-secondary/60'}`}>
-              <span className="min-w-0 flex-1 leading-snug">{item.name}</span>{item.id === drill.id && <Icon name="arrow" size={15} />}
+              className="flow-option">
+              <FlowOptionContent title={item.name} detail={item.tagline} icon={categoryIcons[skill.id]}/>
             </button>)}
           </div>
         </div>

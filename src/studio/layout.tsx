@@ -54,6 +54,19 @@ export function useStudio() {
   return studio
 }
 
+type FlowOption = { title:string; detail?:string; icon:keyof typeof paths }
+
+export function FlowOptionContent({title,detail,icon}:FlowOption){
+  return <><Icon name={icon} size={18}/><span className="flow-option-copy">
+    <span className="flow-option-title">{title}</span>
+    {detail&&<small className="flow-option-detail" title={detail}>{detail}</small>}
+  </span></>
+}
+
+export function FlowOptionLink({to,...option}:FlowOption&{to:string}){
+  return <Link className="flow-option" to={to}><FlowOptionContent {...option}/></Link>
+}
+
 export function PageTitle({ label, title, description, action }: { label: string; title: string; description?: string; action?: ReactNode }) {
   return <div className="studio-page-title mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7"><div>
     <title>{title} — Flowt Studio</title>

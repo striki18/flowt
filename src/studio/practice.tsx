@@ -22,7 +22,7 @@ import {practiceMic} from './input'
 import {DailyWorkout,CustomConversation,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
 import {sessionVariation,spokenTargets} from './retention'
 import { buyerContext, buyers, promptFor, categories, drills, modes, trainLevelChallenge, type TrainDifficulty } from './catalog'
@@ -32,11 +32,10 @@ import { prepareCapture, connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
 import { excluded, toggleExcluded, learnable, comparableScores, nextDifficulty, previousComparable } from './comparison'
-import { button, eyebrow, h2, Icon, PageTitle, panel, secondary, useStudio } from './layout'
+import { button, eyebrow, h2, Icon, FlowOptionContent, FlowOptionLink, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-const selection = (active: boolean) => `rounded-xl border transition-colors ${active ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'}`
 export const textField = 'min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-base md:text-sm'
 
 function plausibleTime(t:Turn){
@@ -617,15 +616,10 @@ function LivePanel({ practice }: { practice: ReturnType<typeof usePractice> }) {
   </section>
 }
 
-function Choice({ active, disabled, onClick, title, detail, extra, action }: { active: boolean; disabled: boolean; onClick: () => void; title: string; detail?: string; extra?: string; action?: ReactNode }) {
-  return <div className={`flow-choice ${selection(active)} flex min-w-0 flex-col`}>
-    <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="min-h-12 flex-1 cursor-pointer rounded-xl p-3 text-left disabled:cursor-not-allowed">
-      <span className="block text-sm font-semibold leading-snug">{title}</span>
-      {detail && <span className={`mt-1 block text-sm leading-snug ${active ? 'text-primary' : 'text-muted'}`}>{detail}</span>}
-      {extra && <span className="mt-2 block text-sm leading-relaxed text-muted">{extra}</span>}
-    </button>
-    {active && action && <div className="hidden px-3.5 pb-3 md:block">{action}</div>}
-  </div>
+function Choice({active,disabled,onClick,title,detail,icon='chat'}:{active:boolean;disabled:boolean;onClick:()=>void;title:string;detail:string;icon?:'chat'|'phone'}){
+  return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick} className="flow-option">
+    <FlowOptionContent title={title} detail={detail} icon={icon}/>
+  </button>
 }
 
 function requestedPrompt(past:Result[],level:string|null){
@@ -820,14 +814,14 @@ export function PracticePage({ track:route }: { track: Track }) {
       {!active&&applyHome&&shortcut<0&&<div className="flow-index">
         <NextConversationLink/>
         <h2>Real situations</h2>
-        <div className="settings-group">{([
+        <div className="settings-group flow-option-list">{([
           ['interview=1','case','Interview preparation','Answer questions about your target role'],
           ['sales=1','phone','Sales calls','Choose a buyer, scenario and mode'],
           ['sales=1&pack=cold-call','phone','Cold calls','Practise a B2B opener and next step'],
           ['drill=negotiation-preparation','chat','Negotiation','Agree on terms and trade-offs'],
           ['drill=presentation','mic','Presentation','Deliver a full talk to an audience'],
           ['experiment=1','grid','Experiment','Remix, rehearse or speak freestyle']
-        ] as const).map(([path,icon,name,sub])=><Link key={path} to={'/studio/flow?'+path}><Icon name={icon} size={19}/><span>{name}<small className="block text-muted">{sub}</small></span></Link>)}</div>
+        ] as const).map(([path,icon,name,sub])=><FlowOptionLink key={path} to={'/studio/flow?'+path} icon={icon} title={name} detail={sub}/>)}</div>
       </div>}
       {!active&&(sales||interview||!!practice.result&&isFlow)&&<Link className="return-link" to="/studio/flow">‹ Apply</Link>}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}
@@ -852,7 +846,7 @@ export function PracticePage({ track:route }: { track: Track }) {
           {flowStep===0&&<>
             <h2 className={`${h2} mt-4`}>What are we practising?</h2>
             <p className="mt-1 text-sm text-muted">{buyers.length} buyers · {buyers.reduce((count,item)=>count+item.scenarios.length,0)} scenarios</p>
-            <div className="mode-list">{modes.map(item=><Choice key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
+            <div className="settings-group flow-option-list mt-3">{modes.map(item=><Choice icon="phone" key={item.id} active={mode.id===item.id} disabled={active} title={item.name} detail={item.blurb} onClick={()=>{choose('mode',item.id);setFlowStep(1)}} />)}</div>
             <details className="mt-4 border-t border-border py-2"><summary className="min-h-11 cursor-pointer font-medium">Browse all buyers and scenarios</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{buyers.map(item=><div key={item.id} className="rounded-xl border border-border bg-background p-3"><p className="font-semibold">{item.name} · {item.role}</p><p className="mt-1 text-xs text-muted">{item.company} · {item.scenarios.length} scenarios</p><ul className="mt-2 list-inside list-disc text-sm text-muted">{item.scenarios.map(s=><li key={s.id}>{s.title}</li>)}</ul></div>)}</div></details>
           </>}
           {flowStep===1&&<>
@@ -866,11 +860,12 @@ export function PracticePage({ track:route }: { track: Track }) {
           {flowStep===2&&<>
             <h2 className={`${h2} mt-4`}>Pick a scenario</h2>
             <p className="mt-1 text-sm text-muted">{buyer.name} · {buyer.scenarios.length} situations. {buyerContext[buyer.id]?.priority}</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">{buyer.scenarios.map(item=><Choice key={item.id} active={scenario.id===item.id} disabled={active} title={item.title} detail={item.brief} onClick={()=>{choose('scenario',item.id);setFlowStep(3)}} />)}</div>
+            <div className="settings-group flow-option-list mt-3">{buyer.scenarios.map(item=><Choice key={item.id} active={scenario.id===item.id} disabled={active} title={item.title} detail={item.brief} onClick={()=>{choose('scenario',item.id);setFlowStep(3)}} />)}</div>
           </>}
           {flowStep===3&&<>
             <h2 className={`${h2} mt-4`}>Ready to practise</h2>
             <p className="mt-2 text-sm text-muted">{mode.name} · {buyer.name} · {scenario.title}</p>
+            <p className="mt-1 text-sm text-muted">{scenario.brief}</p>
             <p className="mt-1 text-xs text-muted">Difficulty: {level}{requestedLevel?' (comparable repeat)':''}</p>
             <Goals id={buyer.id} level={level} mode={mode.id}/>
             <div className="mt-4 max-w-xs">{startButton}</div>

@@ -26,3 +26,21 @@
  .studio-main:has(.practice-start-dock){padding-bottom:calc(174px + env(safe-area-inset-bottom))}
  .studio-main .practice-start-dock{position:fixed;z-index:20;bottom:calc(88px + env(safe-area-inset-bottom));inset-inline:0;background:var(--color-background);padding:8px max(20px,env(safe-area-inset-left));border-top:1px solid var(--color-border)}
 }
+
+.studio-main .flow-option-list{padding-inline:1rem}
+.studio-main .flow-option-list>.flow-option{
+ display:flex;align-items:center;gap:10px;width:100%;min-height:3.5rem;padding:5px 0;
+ text-align:left;color:var(--color-foreground);border-radius:0
+}
+.studio-main .flow-option-list>.flow-option>*{min-width:0}
+.studio-main .flow-option-list>.flow-option>svg{flex:0 0 18px}
+.studio-main .flow-option-list>.flow-option+.flow-option{border-top:1px solid var(--color-border)}
+.studio-main .flow-option-list>.flow-option::after{
+ content:'';display:block;flex:0 0 7px;height:7px;margin-inline:4px;
+ border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:.55
+}
+.studio-main .flow-option-list>.flow-option[aria-pressed=true]{color:var(--color-primary);background:var(--color-accent)}
+.studio-main .flow-option-copy{display:grid;flex:1;gap:1px}
+.studio-main .flow-option-title,.studio-main .flow-option-detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-main .flow-option-title{font-size:.875rem;font-weight:600;line-height:1.4}
+.studio-main .flow-option-detail{font-size:.75rem;font-weight:400;line-height:1.4;color:var(--color-muted)}
