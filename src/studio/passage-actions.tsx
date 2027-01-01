@@ -47,7 +47,7 @@ export function PassageActions({
         };
         await putReview(entry);
       }
-      report(existing ? "Already in Active vocabulary." : "Saved to Active vocabulary in Track.");
+      report(existing ? "Already in Vocabulary." : "Saved to Vocabulary in Track.");
     } catch {
       warn("Could not save this word.");
     } finally {

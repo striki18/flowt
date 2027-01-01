@@ -140,7 +140,7 @@ export function DailyWorkout({sessions,standalone}:{sessions:Result[],standalone
     {minutes:warmup,title:'Warm up · '+drillName('crisp-consonants'),url:drillLink('crisp-consonants')},
     {minutes:warmup,title:'Think aloud · '+drillName(thinking),url:drillLink(thinking)},
     {minutes:middle,title:personal?personal.reason+' · '+personal.label:review?'Due review · '+review.skill.name:'Focus · '+drillName(target),url:personal?personal.url:review?repeatPracticePath(review.baseline.config):drillLink(target)},
-    {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Apply · Buyer conversation':'Apply · '+drillName(stretch),url:goalTask}
+    {minutes:minutes-2*warmup-middle,title:goal==='Cold calling'?'Scenarios · Buyer conversation':'Scenarios · '+drillName(stretch),url:goalTask}
   ]
   function save(){
     const next={goal,days,minutes,started:plan?.goal===goal?plan.started:Date.now()}

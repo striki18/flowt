@@ -8,7 +8,7 @@ const geminiKey='test-only-gemini-key-01234567890123456789'
 const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/coaching-rounds.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour|coaching-rounds).ts'.*$/gm,'')
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/coaching-rounds.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/track-skills.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour|coaching-rounds|track-skills).ts'.*$/gm,'')
 const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,locateQuote,agreesWithRecording,analytics}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
 const {locateQuote,agreesWithRecording,analytics,handle,reconcile,liveSetup,rubric,performanceEvidence,variation,scenarioSeconds,exhaustedRetries}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
@@ -762,4 +762,19 @@ test('an existing recording can recover take comparisons and a reason without re
   assert.equal(score.overall,oldScore)
   assert.equal(score.coachingTakes[1].verdict,'applied')
   assert.equal(score.coaching.why,'The listener immediately hears why it matters.')
+})
+test('paired Track ratings use the right learner take and exclude transcript-only audio claims',async()=>{
+  reset()
+  const first='Our handoffs are getting stuck.'
+  const retry='We need one owner for the handoff to resolve delays.'
+  modelResponse={...goodResponse(),coachingTakes:[
+    {index:0,turn:0,quote:first,note:'Described the problem.',advice:'',verdict:'observed',ratings:[
+      {skill:'Sentence flow',value:5,turn:0,quote:first},{skill:'Articulation',value:9,turn:0,quote:first}]},
+    {index:1,turn:2,quote:retry,note:'Put the decision first.',advice:'Lead with the decision.',verdict:'applied',ratings:[
+      {skill:'Sentence flow',value:8,turn:2,quote:retry},{skill:'Vocabulary',value:9,turn:0,quote:first}]}
+  ]}
+  const saved=await finish([{speaker:'user',text:first},{speaker:'coach',text:'Lead with the decision. Try again.'},{speaker:'user',text:retry}],44)
+  assert.equal(saved.status,200)
+  const score=(await saved.json()).result.score
+  assert.deepEqual(score.coachingTakes.map(t=>t.ratings.map(r=>[r.skill,r.value])),[[['Sentence flow',5]],[['Sentence flow',8]]])
 })

@@ -109,7 +109,7 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
   const valid=step===5?profile.trim().length>=10&&profile.length<=12000:step===6?(siteOK&&!!(position.trim()||company.trim()||job.trim()||site.trim())):!!answers[step-1]?.trim()
   return <section className={panel+" interview-card"} data-step={step} aria-label="Interview Preparation">
     <header className="interview-header">
-      {step===0&&<Link className="return-link" to="/studio/flow">Back to Apply</Link>}
+      {step===0&&<Link className="return-link" to="/studio/flow">Back to Scenarios</Link>}
       <h1 className="font-display">{step===6?"Job details":step===7?"Interview setup":"Interview Preparation"}</h1>
     </header>
     {step===6&&<div className="interview-fields">

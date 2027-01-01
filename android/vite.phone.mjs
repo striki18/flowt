@@ -69,7 +69,7 @@ export default defineConfig(async env=>{
     swap('  function cleanup() {','  function cleanup() {\n    setLivePractice(false)')
     swap("    phase.current='starting';setRun(", "    setLivePractice(true);phase.current='starting';setRun(")
 
-    swap('Scorecard({ result, previous, repeat }', 'Scorecard({ result, previous:providedPrevious, repeat, retryFrom }')
+    swap('Scorecard({ result, previous, repeat, showBest }', 'Scorecard({ result, previous:providedPrevious, repeat, showBest, retryFrom }')
     swap('previous?: Result; repeat?', 'previous?: Result; retryFrom?:Result|null; repeat?')
     swap('  const sameCoverage = previous && comparableScores(previous,result)',`  useChecks()
   const allRows=reviewSessions

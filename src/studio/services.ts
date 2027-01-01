@@ -1,3 +1,4 @@
+import type {TrackSkill} from '../../supabase/functions/flowt-api/track-skills'
 import type {SalesMode,SalesTier} from './catalog'
 import {scope,identity} from './account-session'
 import {displayCopy} from './display-copy'
@@ -11,13 +12,13 @@ export type Skill = { name: string; value: number; evidence?: string[]; issue?: 
 export type Analytics = { words: number; fillers: number; fillerRate: number; repeatedWords: { word: string; count: number }[]; speakingSeconds?: number; listeningSeconds?: number; wordsPerMinute?: number; elapsedPace?: number; pauses?: { count: number; perMinute: number; averageSeconds: number; longestSeconds: number }; targetAccuracy?: { matched: number; total: number }; responseLatency?: { medianMs: number; samples: number }; source: 'transcript' | 'mic-estimate' | 'recording-estimate' }
 export type GoalCheck={turn?:number;label:string;status:"achieved"|"developing"|"unobserved";quote?:string;note?:string}
 export type CoachingReview = { suggestion:string; why?:string; example:string; quote:string; response?:{verdict:"applied"|"needs-practice"; note:string; quote:string; suggestion:string} }
-export type CoachingTakeReview={first:number;last:number;prompt:number;cue?:number;quote?:string;note?:string;advice?:string;verdict?:"applied"|"partly-applied"|"needs-practice"}
+export type CoachingTakeReview={first:number;last:number;prompt:number;cue?:number;ratings?:{skill:TrackSkill;value:number;quote:string}[];quote?:string;note?:string;advice?:string;verdict?:"applied"|"partly-applied"|"needs-practice"}
 export type Assessment = {
   coachingTakes?:CoachingTakeReview[]
   coachedFrom?:string
   coaching?:CoachingReview
   attempts?:{first:number;last:number;value:number;note:string;quote:string}[]
-  language?:{turn:number;kind:'word'|'phrase'|'sentence';intent:string;target:string;quote:string;hint:string;use:boolean}[]
+  language?:{turn:number;kind:'word'|'phrase'|'sentence';intent:string;target:string;quote:string;hint:string;meaning?:string;use:boolean}[]
  sections?:{index:number;first:number;last:number;seconds:number;at:number;value:number;note:string;correction:string}[]; behaviours?:(Omit<GoalCheck,"label"> & {id:string})[]; goals?:GoalCheck[]; breakdown?:{task:string[],exercise:number,communication:number|null,weight:number}; source: 'gemini'; status: 'scored' | 'insufficient_evidence' | 'failed'; overall: number | null; skills: Skill[]; coverage?:{baseline?:boolean;assisted?:boolean;eligible?:boolean;uncertain?:boolean;needsRecording:string[];reviewTimes?:number[];events?:{word:string;second:number}[];repaired?:number}; notAssessed?: string[]; criteria?: string; feedback: string; exercise: string; repeated?: string[]; alternatives?: string[]; quote?: string; model?: string; audioAnalyzed?: boolean; analytics?: Analytics; rubricVersion?: string }
 export type SessionConfig = { variant?:number;recall?:string;recallCue?:string; track: Track; itemId: string; title: string; subtitle: string; other: string; prompts: string[]; context: string; mode?: SalesMode; salesTier?: SalesTier; callKind?: "cold"|"sales"; scenarioId?: string; scenarioVersion?: string; benchmark?: boolean; level?: 'beginner' | 'intermediate' | 'advanced' }
 export type Result = { id: string; config: SessionConfig; finishedAt: number; duration: number; turns: number; transcript: Turn[]; score: Assessment; recording: boolean }

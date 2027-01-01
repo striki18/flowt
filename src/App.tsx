@@ -4,9 +4,9 @@ import "./marketing.css";
 
 const features = [
   {
-    id: "flow", name: "Flow Practice", headline: "Practise one speaking skill at a time.",
+    id: "flow", name: "Flow Drills", headline: "Practise one speaking skill at a time.",
     intro: "Short drills for fluency, clarity, vocabulary, vocal delivery and more.",
-    href: "/studio/train", action: "Open Practice", example: "Try a no-filler challenge. State your point, pause, then give one reason.",
+    href: "/studio/train", action: "Open Drills", example: "Try a no-filler challenge. State your point, pause, then give one reason.",
     sections: [
       ["How it’s designed", "Each drill focuses on a skill and gives you a concrete task. Practise at your level before adding more pressure or complexity."],
       ["Why it’s useful", "A focused exercise gives you something specific to listen for on replay. Pick one change for the next attempt."],
@@ -14,9 +14,9 @@ const features = [
     ],
   },
   {
-    id: "apply", name: "Flow Apply", headline: "Rehearse the conversation before it happens.",
+    id: "apply", name: "Flow Scenarios", headline: "Rehearse the conversation before it happens.",
     intro: "Mock interviews, sales calls, negotiation and presentations.",
-    href: "/studio/flow", action: "Open Apply", example: "Practise answering a hiring manager’s follow-up about your role in a project.",
+    href: "/studio/flow", action: "Open Scenarios", example: "Practise answering a hiring manager’s follow-up about your role in a project.",
     sections: [
       ["How it’s designed", "Set the situation, speak your answer and respond to what comes next. Interview Preparation can use your background and details about the role you want."],
       ["Why it’s useful", "An interruption or follow-up shows where a prepared answer runs out. You can rehearse that moment before the actual conversation."],

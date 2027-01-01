@@ -115,7 +115,7 @@ export function TrainLibrary({ drill, level, unlockedLevel, repeat, onChoose, on
           <label className="min-w-0 text-sm font-medium" htmlFor="train-skill">Skill
             <select id="train-skill" value={isBenchmark ? 'benchmark' : skill.id} onChange={event => selectSkill(event.target.value)} className="mt-1.5 block min-h-12 w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base">
               {sections.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-              <option value="benchmark">Speaking benchmark</option>
+              <option value="benchmark">Speaking check</option>
             </select>
           </label>
           <label className="min-w-0 text-sm font-medium" htmlFor="train-exercise">Exercise

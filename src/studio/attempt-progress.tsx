@@ -3,11 +3,12 @@ import {Link} from 'react-router'
 import {coachingTakes,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {coachingCopy} from './assessment-display'
 import {excluded} from './comparison'
+import {takeRatings} from './track-progress'
 import {cloud,getGeminiKey,type CoachingTakeReview,type Result} from './services'
 import {useStudio,secondary} from './layout'
 import {saveSession} from './practice-local'
 
-export function AttemptProgress({result:original,sessions,fillers}:{result:Result;sessions:Result[];fillers?:number}){
+export function AttemptProgress({result:original,sessions,fillers,showBest=false}:{result:Result;sessions:Result[];fillers?:number;showBest?:boolean}){
   const {update}=useStudio()
   const [recovered,setRecovered]=useState<Result>()
   const [busy,setBusy]=useState(false)
@@ -39,6 +40,15 @@ export function AttemptProgress({result:original,sessions,fillers}:{result:Resul
     return takes.map((take,index)=>({entry,round,take,index}))
   })
   if(!rows.length)return null
+  const last=rows.at(-1)!
+  const group=rows.filter(row=>rows.length===chain.length||row.entry.id===last.entry.id&&row.take.prompt===last.take.prompt)
+  const candidates=showBest&&!excluded(result.id)?group.map(row=>({
+    row, ratings:takeRatings(row.entry,row.take)
+  })).filter(({row},index)=>index===0||row.entry.score.model===result.score.model&&row.entry.score.rubricVersion===result.score.rubricVersion):[]
+  const scored=candidates.slice(1).filter(item=>item.ratings.length)
+  const shared=candidates[0]?.ratings.filter(rating=>scored.every(item=>item.ratings.some(r=>r.skill===rating.skill)))??[]
+  const total=(item:typeof scored[number])=>shared.reduce((sum,skill)=>sum+(item.ratings.find(rating=>rating.skill===skill.skill)?.value??0),0)
+  const best=shared.length&&scored.length?scored.reduce((leading,item)=>total(item)>total(leading)?item:leading).row:undefined
   let promptNumber=0
   let retries=0
   return <section className="my-4 border-y border-border py-3 text-sm" aria-label="Attempt progress">
@@ -54,7 +64,7 @@ export function AttemptProgress({result:original,sessions,fillers}:{result:Resul
         const verdict=advice&&take.verdict
         const status=verdict==='applied'?'Applied':verdict==='partly-applied'?'Partly applied':verdict==='needs-practice'?'Needs another try':''
         return <li key={entry.id+'-'+index} className="py-2">
-          <div className="flex items-baseline justify-between gap-3"><strong>{label}{i===rows.length-1&&i>0?' · Final':''}</strong>{status&&<span>{status}</span>}</div>
+          <div className="flex items-baseline justify-between gap-3"><strong>{label}{i===rows.length-1&&i>0?' · Final':''}{best===rows[i]?' · Best retry':''}</strong>{status&&<span>{status}</span>}</div>
           {advice&&<p className="text-muted">{advice}</p>}
           <p>{reviewed||'No reliable comparison for this take.'}</p>
           {reviewed&&take.quote&&<p className="text-muted">“{take.quote}”</p>}
@@ -62,7 +72,7 @@ export function AttemptProgress({result:original,sessions,fillers}:{result:Resul
         </li>
       })}
     </ol>
-    {rows.some(({entry,take})=>entry.id===result.id&&(!take.note||take.cue!==undefined&&!take.verdict))&&!!getGeminiKey()&&
+    {rows.some(({entry,take})=>entry.id===result.id&&(!take.note||!take.ratings?.length||take.cue!==undefined&&!take.verdict))&&!!getGeminiKey()&&
       <button className={secondary} disabled={busy} onClick={()=>void recover()}>{busy?'Reviewing takes…':'Review captured takes'}</button>}
     {recovered?.id===result.id&&recovered.score.coaching&&<div className="mt-3 space-y-1"><strong>Try next</strong><p>{recovered.score.coaching.suggestion}</p>{recovered.score.coaching.why&&<p className="text-muted">{recovered.score.coaching.why}</p>}<p>“{recovered.score.coaching.example}”</p></div>}
     {message&&<p role="status" className="mt-2 text-muted">{message}</p>}

@@ -66,7 +66,7 @@ function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:num
         </div>}
         <p className="text-xs">Self-review only. Record a response above to log recall.</p>
       </div>}
-      {plan.baseline.config.mode==="call"&&<p className="text-xs text-muted">For consistent practice, finish the scheduled checks and meet the review standard in three new buyer situations at least a day apart, spanning 14 days. A lower first encounter resets this streak.</p>}
+      {plan.baseline.config.mode==="call"&&<p className="text-xs text-muted">For consistent practice, finish the scheduled checks and meet the review standard in three new buyer situations at least a day apart, spanning 14 days. A lower first encounter resets this review sequence.</p>}
       <dl className="divide-y divide-border">{evidence.stages.map(([name,label])=><div key={name} className="flex justify-between gap-2 py-2"><dt>{name}</dt><dd className="text-right text-xs text-muted">{label}</dd></div>)}</dl>
       <SoloPractice title="Respond under pressure" prompt={triggerFor(plan.skill.name)}/>
       <p className="font-medium">Real-world mission</p>
@@ -84,7 +84,7 @@ function ReviewCard({plan,now,sessions}:{plan:ReviewPlan;now:number;sessions:Res
   const drill=drills.find(d=>d.id===p.skill.nextDrill&&d.id!=='benchmark-speaking')
   const date=p.dueAt===null?'Review sequence complete':due?'Ready to review':'Next check '+new Date(p.dueAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})
   return <article className="rounded-xl border border-border bg-background p-3">
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">{p.skill.name} · {p.baseline.config.track==='flow'?'Apply':'Practice'}</h3><span className="text-xs font-medium text-primary">{date}</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">{p.skill.name} · {p.baseline.config.track==='flow'?'Scenarios':'Drills'}</h3><span className="text-xs font-medium text-primary">{date}</span></div>
     <p className="mt-1 text-sm text-muted">{p.baseline.config.title} · {p.baseline.config.subtitle}</p>
     <div className="mt-2 flex items-center gap-3"><div className="h-1.5 flex-1 rounded-full bg-secondary" role="progressbar" aria-label="Scheduled review passes" aria-valuemin={0} aria-valuemax={retentionIntervals.length} aria-valuenow={p.passes}><div className="h-full rounded-full bg-primary" style={{width:p.passes/retentionIntervals.length*100+'%'}}/></div><span className="text-xs text-muted">{p.passes}/{retentionIntervals.length} checks</span></div>
     {p.lastFailure&&<p className="mt-2 text-xs text-muted">The last repeat still needed practice. Review intervals reset to practise the correction again.</p>}
@@ -104,7 +104,7 @@ export function ReviewPanel({sessions,now}:{sessions:Result[];now:number}){
 
   const due=plans.filter(p=>p.dueAt!==null&&p.dueAt<=now).length
   return <section className={panel}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={h2}>Skill retention</h2>{plans.length>0&&<span className="text-sm text-muted">{due} due</span>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className={h2}>Review</h2>{plans.length>0&&<span className="text-sm text-muted">{due} due</span>}</div>
     {objectives.length>0&&<div className="mt-4"><h3 className="font-medium">Goal reviews</h3>{objectives.map(p=><details key={p.key} className="border-b border-border text-sm">
       <summary className="py-3 cursor-pointer">{p.label}<span className="block mt-1 text-xs text-muted">{p.baseline.config.title} · {p.baseline.config.level} · {p.dueAt===null?'Completed':p.dueAt<=now?'Due now':new Date(p.dueAt).toLocaleDateString()} · {p.passes}/{retentionIntervals.length} checks</span></summary>
       <p>{p.note}</p>{p.misses>1&&<p className="my-2">Needs practice in {p.misses} attempts</p>}
@@ -147,7 +147,7 @@ export function VocabularyPractice({sessions}:{sessions:Result[]}){
     }catch{setMessage('Could not save vocabulary on this device.')}
   }
   return <details open className={panel}>
-    <summary className="cursor-pointer font-medium">Active vocabulary · {goals.filter(g=>g.due<=Date.now()).length} due</summary>
+    <summary className="cursor-pointer font-medium">Vocabulary · {goals.filter(g=>g.due<=Date.now()).length} due</summary>
     <div className="mt-3 space-y-3 text-sm">
       {frequent.length>0&&<p>Adjacent repetitions in recent sessions · {frequent.map(([term,n])=>term+' ('+n+' sessions)').join(', ')}</p>}
       {recent&&<div className="flex flex-wrap gap-2"><span>From {recent.config.title}</span>{recent.score.alternatives?.slice(0,4).map((a,i)=><button key={i} className={secondary} onClick={()=>setPhrase(a)}>{a}</button>)}</div>}

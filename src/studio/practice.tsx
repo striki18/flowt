@@ -112,7 +112,7 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
   async function save(){
     set('saving')
     try{
-      const label=result.config.track==='train'?'Practice':'Apply'
+      const label=result.config.track==='train'?'Drills':'Scenarios'
       const body=[skill.issue,skill.correction,skill.nextDrill&&drills.find(d=>d.id===skill.nextDrill)?.name].filter(Boolean).join('\n\n')
       set(await saveSkillInsight(result.id,skill.name,label+' · '+skill.name+' · '+result.config.title,body))
     }catch{set('failed')}
@@ -122,7 +122,7 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
     <button className="min-h-11 font-medium" disabled={state==='saving'} onClick={save}>{state==='failed'?'Couldn’t save · Retry':state==='saving'?'Saving…':'Save to Graph'}</button>}</div>
 }
 
-export function Scorecard({ result, previous, repeat }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void }) {
+export function Scorecard({ result, previous, repeat, showBest }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void; showBest?:boolean }) {
   const reviewSessions=useStudio().workspace.sessions
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill, weakest } = recommend(result)
@@ -152,10 +152,10 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
     <h2 className="sr-only">Session scorecard</h2>
     <div className="result-hero rounded-t-3xl bg-primary p-5 text-white sm:p-6">
       <div className="flex items-center justify-between gap-3 text-xs font-medium">
-        <span className="uppercase tracking-widest">{result.config.benchmark?'Benchmark':score.status==='scored'?'Session review':partial?'Partial feedback':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
+        <span className="uppercase tracking-widest">{result.config.benchmark?'Speaking check':score.status==='scored'?'Session review':partial?'Partial feedback':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
         <span>{time(result.duration)}</span>
       </div>
-      <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{result.config.title}</h3>
+      <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{displayCopy(result.config.title)}</h3>
       <p className="mt-2 text-sm text-white/90">{!coachVisible?'':score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):partial&&result.config.itemId==='no-fillers'?'Goals reviewed · Filler count unverified':feedback}</p>
     </div>
     {selfReview&&<section className="mt-4 space-y-2" aria-label="Self-review">
@@ -185,7 +185,7 @@ export function Scorecard({ result, previous, repeat }: { result: Result; previo
         </>}
       </details>)}
     </section>
-    <AttemptProgress result={result} sessions={reviewSessions} fillers={verifiedFillers}/>
+    <AttemptProgress result={result} sessions={reviewSessions} fillers={verifiedFillers} showBest={showBest}/>
     {coached&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
       <h4 className="font-semibold">Coach’s correction</h4>
       {applied&&!score.coachingTakes?.some(take=>take.verdict)&&<p><strong>{applied.verdict==='applied'?'Applied on retry':'Still needs practice'}</strong> · {applied.suggestion} {applied.note} “{applied.quote}”</p>}
@@ -785,9 +785,9 @@ export function PracticePage({ track:route }: { track: Track }) {
     setParked(true)
     window.scrollTo(0,0)
   }
-  const homeActions=(unfinished||recoveredSave)&&<div className="mb-4 space-y-2" aria-label={onApply?'Apply session actions':'Practice session actions'}>
+  const homeActions=(unfinished||recoveredSave)&&<div className="mb-4 space-y-2" aria-label={onApply?'Scenario actions':'Drill actions'}>
     {unfinished&&<button type="button" className={button} onClick={continueAttempt}>Continue</button>}
-    <p className="text-sm text-muted">{practice.run?.config.title}{unfinished?' · Unfinished':' · Save pending'}</p>
+    <p className="text-sm text-muted">{displayCopy(practice.run?.config.title??'')}{unfinished?' · Unfinished':' · Save pending'}</p>
     {recoveredSave&&<div className="flex flex-wrap gap-2">
       <button type="button" className={secondary} onClick={()=>{setParked(true);void practice.save()}}>Retry save</button>
       <button type="button" className={secondary} onClick={()=>confirmReplace(true)}>Discard unsaved attempt</button>
@@ -906,7 +906,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   if(testing||(!active&&practice.result?.config.benchmark&&!search.has('drill'))){
     const result=practice.result?.config.benchmark?practice.result:null
     const accepted=result&&bench.all.some(r=>r.id===result.id)
-    const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry,repeatResult):practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking benchmark',subtitle:'Speaking benchmark',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt}))
+    const start=()=>void (reviewRetry?.benchmark?practice.retry(reviewRetry,repeatResult):practice.start({track:'train',itemId:'benchmark-speaking',benchmark:true,title:'Speaking check',subtitle:'Speaking check',level:'beginner',other:'Coach',prompts:[bench.prompt],context:'Fixed difficulty. Exercise: '+bench.prompt}))
     return <div className="flow-index space-y-4">
       <LeaveDialog practice={practice}/>
       <LivePanel practice={practice} onReturn={pauseToHome}/>
@@ -917,20 +917,20 @@ export function PracticePage({ track:route }: { track: Track }) {
         <Scorecard result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry}/>
       </div>}
       {!accepted&&<>
-        <h1 className="font-display text-3xl">Speaking benchmark</h1>
+        <h1 className="font-display text-3xl">Speaking check</h1>
         <p className="text-sm text-muted">{bench.latest?'Weekly check':'First session'} · Up to 2 minutes</p>
         <section className={panel}><h2 className="font-display text-2xl">{bench.topic}</h2>
           <ul className="my-4 list-disc space-y-2 pl-5 text-sm"><li>State your point.</li><li>Give two reasons.</li><li>Share a real example.</li><li>Finish with a clear conclusion.</li></ul>
-          {!connected&&!connecting?<button className={secondary} onClick={()=>void connect()}>Retry connection</button>:!geminiConfigured&&!connecting?<Link className={button+' w-full'} to="/studio/settings?api=1">Set up API key</Link>:<button type="button" className={button+' w-full'} disabled={connecting||practice.recovering} onClick={start}><Icon name="mic"/>{bench.latest?'Start benchmark':'Start baseline'}</button>}
+          {!connected&&!connecting?<button className={secondary} onClick={()=>void connect()}>Retry connection</button>:!geminiConfigured&&!connecting?<Link className={button+' w-full'} to="/studio/settings?api=1">Set up API key</Link>:<button type="button" className={button+' w-full'} disabled={connecting||practice.recovering} onClick={start}><Icon name="mic"/>{bench.latest?'Start speaking check':'Start baseline'}</button>}
         </section>
-        {!bench.latest&&<p className="text-center text-sm text-muted">Complete your baseline to unlock Practice and Apply.</p>}
+        {!bench.latest&&<p className="text-center text-sm text-muted">Complete your baseline to unlock Drills and Scenarios.</p>}
       </>}
       </>}
     </div>
   }
   if(isFlow&&search.has('conversation')&&!active){
     return <div className="flow-index conversation-page">
-      <Link className="return-link" to="/studio/flow"><span aria-hidden="true">‹</span> Back to Apply</Link>
+      <Link className="return-link" to="/studio/flow"><span aria-hidden="true">‹</span> Back to Scenarios</Link>
       <ConversationEntry/>
     </div>
   }
@@ -946,7 +946,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       <PageTitle label="Flow" title="Flow"/>
     </> : (negotiation||presentation)?<><Link className="return-link" to="/studio/flow">‹ Back</Link><PageTitle label={presentation?"Presentation":"Negotiation"} title={presentation?"Presentation":"Negotiation"}/></>: <Link className="return-link" to={onPhone&&search.has('section')?'/studio/train?library=1&section='+encodeURIComponent(search.get('section')!):'/studio/train'}>‹ Back</Link>}
     {studio&&<>
-    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Apply</Link>
+    <Link className="return-link" to="/studio/flow" onClick={e=>{if(soloBusy)e.preventDefault()}}>Back to Scenarios</Link>
     <h1 className="mb-3 font-display">Experiment</h1>
 
     <div className="mb-4 grid grid-cols-3 gap-2" role="group" aria-label="Training shortcuts">

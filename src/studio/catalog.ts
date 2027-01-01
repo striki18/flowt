@@ -38,7 +38,7 @@ const drill = (category: Category, id: string, name: string, tagline: string, pr
 // Standalone Train scenario. Public speaking drills remain in Flow.
 export const presentationDrill=drill('publicspeaking','presentation','Presentation','Present an idea and take questions.','Pitch a change that would improve everyday life for your audience.')
 export const drills = [
-  drill('control', 'benchmark-speaking', 'Speaking benchmark', 'Repeat the same two-minute task weekly.', 'Speak for up to two minutes about a habit worth keeping. State your point, give two reasons, include one real example, and finish with a concise conclusion.'),
+  drill('control', 'benchmark-speaking', 'Speaking check', 'Repeat the same two-minute task weekly.', 'Speak for up to two minutes about a habit worth keeping. State your point, give two reasons, include one real example, and finish with a concise conclusion.'),
   drill('articulation', 'tongue-twisters', 'Tongue twisters', 'Tricky sounds, said cleanly.', 'Say “Red lorry, yellow lorry” clearly three times, then try it faster.'),
   drill('articulation', 'crisp-consonants', 'Crisp consonants', 'T, P, K, B — sharp and clear.', 'Say “Pat packed the big blue bag.” Land each consonant without overemphasising it.'),
   drill('vocality', 'pace-control', 'Pace control', 'Slow, steady, every word lands.', 'Describe your morning at a calm, even pace. Leave a short pause after each thought.'),

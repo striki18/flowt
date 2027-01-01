@@ -1,3 +1,4 @@
+import {displayCopy} from './display-copy'
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {hasLearnerSpeech} from './session-review'
 import {Info} from "./info"
@@ -62,7 +63,7 @@ export function ToolsPage() {
         <p className="mt-1 text-sm text-muted">{next.allowance} · {next.monthly ? 'resets every month' : 'one-time free allowance'}</p>
         <p className="mt-3 text-sm leading-relaxed text-muted">{next.note}</p>
         <a className={`${button} mt-5`} href={next.url} target="_blank" rel="noopener noreferrer">Open {next.name} <Icon name="arrow" /></a>
-      </> : <p className="mt-2 text-sm text-muted">Restore a tool, or start a practice session in Apply.</p>}
+      </> : <p className="mt-2 text-sm text-muted">Restore a tool, or start a practice session in Scenarios.</p>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted" role="status">{available.length} of {tools.length} tools available</p><button className={secondary} disabled={available.length === tools.length} onClick={() => update(old => ({ ...old, used: {} }))}>Restore all tools</button></div>
     </section>
     <section className="mt-5">
@@ -80,7 +81,7 @@ export function ToolsPage() {
   </>
 }
 
-const trackName = (track: Track) => track === 'flow' ? 'Apply' : 'Practice'
+const trackName = (track: Track) => track === 'flow' ? 'Scenarios' : 'Drills'
 
 function SkillBreakdown({ track, sessions }: { track: Track; sessions: Result[] }) {
   const relevant = sessions.filter(item => item.config.track === track && !item.config.benchmark && validScoredAttempt(item) && ['flowt-v2','flowt-v3','flowt-v4'].includes(item.score.rubricVersion||''))
@@ -99,7 +100,7 @@ export function TrackPage() {
   const section=query.get('section')
   const session=section==='history'?workspace.sessions.find(item=>item.id===query.get('session')):undefined
   useEffect(()=>{window.scrollTo(0,0)},[section,session?.id])
-  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Skill retention"],["vocabulary","Active vocabulary"],["benchmark","Speaking benchmark"],["transfer","Practice → Apply check"]],[["reading","Reading aloud"],["archive","Data downloads"]]]
+  const groups=[[["history","Session history"],["skills","Skill breakdown"],["activity","Activity"],["trends","Performance trends"]],[["workout","Daily workout"],["retention","Review"],["vocabulary","Vocabulary"],["benchmark","Speaking check"],["transfer","Transfer check"]],[["reading","Reading aloud"],["archive","Data downloads"]]]
   const today = new Date()
   const sessions = workspace.sessions
   const spoken = sessions.filter(row=>row.duration>0&&(row.recording||hasLearnerSpeech(row)))
@@ -119,18 +120,18 @@ export function TrackPage() {
   })[0]
   if(session)return <>
     <Link className="return-link" to="/studio/track?section=history">‹ Session history</Link>
-    <Scorecard key={session.id} result={session} previous={previousComparable(sessions,session)} />
+    <Scorecard showBest key={session.id} result={session} previous={previousComparable(sessions,session)} />
   </>
   if(groups.some(group=>group.some(([id])=>id===section)))return <>
     <Link className="return-link" to="/studio/track">‹ Track</Link>
     <div className="space-y-5">
       {section==='history'&&<>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">{query.has("day")?<Link to="/studio/track?section=history">{query.get("day")} · Show all</Link>:"Attempts with captured speech, newest first."}</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Apply</option><option value="train">Practice</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label></div></div>
-        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{spoken.length ? 'No matching sessions.' : 'Nothing tracked yet. Finish a call in Apply or a Practice drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className={h2}>Session history</h2><p className="mt-1 text-sm text-muted">{query.has("day")?<Link to="/studio/track?section=history">{query.get("day")} · Show all</Link>:"Attempts with captured speech, newest first."}</p></div><div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 text-sm">Track<select className={textField} value={filter} onChange={event => setFilter(event.target.value as Track | 'all')}><option value="all">All</option><option value="flow">Scenarios</option><option value="train">Drills</option></select></label><label className="flex items-center gap-2 text-sm">Skill<select className={textField} value={skillFilter} onChange={e=>setSkillFilter(e.target.value)}><option value="all">All</option>{availableSkills.map(x=><option key={x}>{x}</option>)}</select></label><label className="flex items-center gap-2 text-sm">Exercise<select className={textField} value={exerciseFilter} onChange={e=>setExerciseFilter(e.target.value)}><option value="all">All</option>{exercises.map(([id,name])=><option value={id} key={id}>{displayCopy(name)}</option>)}</select></label></div></div>
+        {!history.length ? <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-sm text-muted">{spoken.length ? 'No matching sessions.' : 'Nothing tracked yet. Finish a call in Scenarios or a drill to see it here.'}</p> : <ul className="mt-4 divide-y divide-border">
           {history.map(item => <li key={item.id} className="py-3">
             <button className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-lg text-left" onClick={()=>go({section:"history",session:item.id})}>
-              <span><span className="block text-sm font-semibold">{item.config.title}{item.config.benchmark?' · Benchmark':''}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
+              <span><span className="block text-sm font-semibold">{displayCopy(item.config.title)}</span><span className="mt-1 block text-sm text-muted">{trackName(item.config.track)} · {new Date(item.finishedAt).toLocaleString()}</span></span>
               <span className={badge}>{assessmentLabel(item.score)} ›</span>
             </button>
 
@@ -149,16 +150,16 @@ export function TrackPage() {
       {(section==='activity'||section==='trends')&&<Growth sessions={sessions} spoken={spoken}/>}
       {section==='workout'&&<DailyWorkout standalone sessions={sessions}/>}
       {section==='retention'&&<>
-      <Link className="return-link" to="/studio/track?section=transfer">Practice → Apply check ›</Link><ReviewPanel sessions={sessions} now={today.getTime()} />
+      <Link className="return-link" to="/studio/track?section=transfer">Transfer check ›</Link><ReviewPanel sessions={sessions} now={today.getTime()} />
       </>}
       {section==='vocabulary'&&<>
       <VocabularyPractice sessions={sessions}/>
       </>}
-      {section==='benchmark'&&<Benchmarks sessions={sessions} compare={query.has('compare')}/>}
+      {section==='benchmark'&&<Benchmarks sessions={sessions}/>}
       {section==='transfer'&&<>
       <section className={panel}>
-        <h2 className={h2}>Practice → Apply check</h2>
-        {loop?<p className="mt-2 text-sm leading-relaxed">You practised {loop.training.config.title} after your call. {loop.follow?'Open the matching call to review the goals.':'Repeat the same buyer, mode, scenario and difficulty to compare the goals.'}</p>:<p className="mt-2 text-sm text-muted">Finish a call in Apply, do its recommended Practice drill, then repeat the same buyer and scenario.</p>}
+        <h2 className={h2}>Transfer check</h2>
+        {loop?<p className="mt-2 text-sm leading-relaxed">You practised {loop.training.config.title} after your call. {loop.follow?'Open the matching call to review the goals.':'Repeat the same buyer, mode, scenario and difficulty to compare the goals.'}</p>:<p className="mt-2 text-sm text-muted">Finish a call in Scenarios, do its recommended drill, then repeat the same buyer and scenario.</p>}
         {loop&&!loop.follow&&<Link className={`${secondary} mt-3`} to={`/studio/flow?mode=${loop.first.config.mode}&buyer=${loop.first.config.itemId}&scenario=${loop.first.config.scenarioId}&level=${loop.first.config.level??"beginner"}`}>Repeat comparable call</Link>}
       </section>
       </>}
@@ -212,7 +213,7 @@ export function SettingsPage() {
         <FocusSettings/>
       </div>
       <h2>Flow</h2><div className="settings-group">
-        <details name="preferences"><summary className="with-info"><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Practice and Apply. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
+        <details name="preferences"><summary className="with-info"><Icon name="audio" size={19}/>Voice accent<Info title="Voice accent">Choose how your coach or conversation partner speaks in Drills and Scenarios. Try an accent you expect to hear in an interview. This setting only changes the speaker you hear.</Info></summary><fieldset disabled={!connected}><section className={panel}>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
         <DeviceCheck/>

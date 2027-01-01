@@ -1,3 +1,4 @@
+import {trackSkills} from '../../supabase/functions/flowt-api/track-skills'
 import { z } from "zod";
 import { get, keys, setMany, update } from "./library-store";
 import { exportNexus, loadNexus, mergeImport, openNexus, parseImport } from "./nexus-store";
@@ -44,12 +45,13 @@ const analytics = z.object({
   speakingSeconds: n,
   listeningSeconds: n,
   wordsPerMinute: n,
+  elapsedPace: n,
   pauses: z
     .object({ count: num, perMinute: num, averageSeconds: num, longestSeconds: num })
     .optional(),
   targetAccuracy: z.object({ matched: num, total: num }).optional(),
   responseLatency: z.object({ medianMs: num, samples: num }).optional(),
-  source: z.enum(["transcript", "mic-estimate"]),
+  source: z.enum(["transcript", "mic-estimate", "recording-estimate"]),
 });
 const session = z.object({
   id,
@@ -66,9 +68,10 @@ const session = z.object({
     status: z.enum(["failed", "scored", "insufficient_evidence"]),
     overall: num.nullable(),
     coachedFrom:optional,
-    coachingTakes:z.object({first:num,last:num,prompt:num,cue:n,quote:optional,note:optional,advice:optional,verdict:z.enum(["applied","partly-applied","needs-practice"]).optional()}).array().optional(),
+    coachingTakes:z.object({first:num,last:num,prompt:num,cue:n,ratings:z.object({skill:z.enum(trackSkills),value:num,quote:str}).array().optional(),quote:optional,note:optional,advice:optional,verdict:z.enum(["applied","partly-applied","needs-practice"]).optional()}).array().optional(),
     coaching:z.object({suggestion:str,why:optional,example:str,quote:str,response:z.object({verdict:z.enum(["applied","needs-practice"]),note:str,quote:str,suggestion:str}).optional()}).optional(),
     goals:z.object({label:str,status:z.enum(["achieved","developing","unobserved"]),quote:optional,note:optional}).array().optional(),
+    language:z.object({turn:num,kind:z.enum(["word","phrase","sentence"]),intent:str,target:str,quote:str,hint:str,meaning:optional,use:z.boolean()}).array().optional(),
     breakdown:z.object({task:strings,exercise:num,communication:num.nullable(),weight:num}).optional(),
     skills: skill.array(),
     coverage:z.object({eligible:z.boolean().optional(),uncertain:z.boolean().optional(),needsRecording:strings,events:z.object({word:str,second:num}).array().optional(),repaired:num.optional()}).optional(),

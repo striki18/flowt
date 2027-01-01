@@ -273,7 +273,7 @@ export function WordPopup({
           meaning:existing?.meaning||value.senses?.[0]?.[1],context:existing?.context||value.context,
         }
         if(!existing||(!existing.meaning&&entry.meaning)||(!existing.context&&entry.context))await putReview(entry)
-        setSaved({text:'Saved to Active vocabulary'})
+        setSaved({text:'Saved to Vocabulary'})
       }
     }catch{setSaved({text:'Could not save. Try again.'})}
     finally{setSaving(false)}

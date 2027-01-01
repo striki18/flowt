@@ -4,9 +4,7 @@
 .studio-main .flow-index .settings-group{margin-bottom:.75rem}
 .studio-main .conversation-link{min-height:58px;padding:11px 16px}
 .studio-main .conversation-link small{color:inherit;opacity:.9}
-.studio-main .track-overview .track-summary{padding-inline:0}
 .studio-main .track-overview .track-side>section{padding:13px 15px}
-.studio-main .track-overview .track-summary>.track-section{padding:12px 15px}
 .studio-main .track-overview .track-heatmap{max-width:320px;gap:4px}
 .studio-main .track-overview .track-heatmap .track-cell{aspect-ratio:1.55;border-radius:3px}
 .studio-main .track-overview .track-legend{border:0;padding-top:0}
@@ -169,13 +167,3 @@
 :root:is([data-theme=Black],[data-theme=Charcoal]) .studio-main [data-phone-drop] .drop-status-bell{color:#c7a6ff}
 .studio-main [data-phone-drop] .drop-card audio{max-width:100%}
 .studio-main [data-phone-drop] .drop-reminder{margin-block:4px 0}
-
-.studio-main [data-phone-track] .track-summary{display:grid;gap:10px;border:0;background:transparent;overflow:visible}
-.studio-main [data-phone-track] .track-summary>.track-section{border:1px solid var(--color-border);border-radius:16px;background:var(--color-card)}
-.studio-main [data-phone-track] .track-hero h2{font-size:1.05rem;letter-spacing:-.02em}
-.track-retry-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.track-retry-pair>div{background:var(--color-background);border-radius:12px;padding:8px 10px}
-.track-retry-pair>div:nth-child(2){background:var(--color-accent)}
-.track-retry-pair strong{display:block;font-size:1.65rem;font-variant-numeric:tabular-nums;font-weight:650;line-height:1.2}
-.track-retry-pair :is(small,strong>span,.track-pair-label){font-size:.75rem;color:var(--color-muted)}
-.track-pair-label{grid-column:1/-1}

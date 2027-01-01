@@ -183,13 +183,13 @@ export const practiceFields={
   first:{type:'integer'},last:{type:'integer'},quote:{type:'string'},value:{type:'number',minimum:1,maximum:10},note:{type:'string'},restart:{type:'string'}
  },required:['first','last','quote','value','note','restart']}},
  language:{type:'array',items:{type:'object',properties:{
-  kind:{type:'string',enum:['word','phrase','sentence']},intent:{type:'string',enum:intents},turn:{type:'integer'},quote:{type:'string'},target:{type:'string'},hint:{type:'string'},use:{type:'boolean'}
- },required:['kind','intent','turn','quote','target','hint','use']}}
+  kind:{type:'string',enum:['word','phrase','sentence']},intent:{type:'string',enum:intents},turn:{type:'integer'},quote:{type:'string'},target:{type:'string'},hint:{type:'string'},meaning:{type:'string'},use:{type:'boolean'}
+ },required:['kind','intent','turn','quote','target','hint','meaning','use']}}
 }
-export const practiceInstructions=' Use zero-based transcript indices. In attempts score each distinct complete performance against the exercise rubric. Group all follow-up answers in one conversation. Split ONLY after a clear coach invitation to retry the same task, never for a new question or section. For each give first and last learner indices, exact short learner quote, 1–10 rating and one concrete adjustment. For subsequent attempts restart must quote the intervening coach retry instruction exactly. Empty restart for first. Use [] if no reliable boundary. In language return up to three useful transferable expressions. For each supply exact source learner turn and quote, a reusable word, phrase or complete sentence and a short generic meaning or situation cue (under twelve words) that uniquely suggests the expression without containing it. Never include source names, company, role, identifiable details or facts. Use a new context. Set use true ONLY for accurate, natural, independently spoken expressions contained in that quote. Otherwise suggest a more precise equivalent preserving facts, marked use false. Vary kinds where natural. Exclude personal details, names, numbers, confidential facts, canned repetition and fixed reading text. Never invent errors. Return [] if unsuitable. '
+export const practiceInstructions=' Use zero-based transcript indices. In attempts score each distinct complete performance against the exercise rubric. Group all follow-up answers in one conversation. Split ONLY after a clear coach invitation to retry the same task, never for a new question or section. For each give first and last learner indices, exact short learner quote, 1–10 rating and one concrete adjustment. For subsequent attempts restart must quote the intervening coach retry instruction exactly. Empty restart for first. Use [] if no reliable boundary. In language return up to three useful transferable expressions. For each supply exact source learner turn and quote, a reusable word, phrase or complete sentence an optional plain definition (empty if unsure), and a short generic meaning or situation cue (under twelve words) that uniquely suggests the expression without containing it. Never include source names, company, role, identifiable details or facts. Use a new context. Set use true ONLY for accurate, natural, independently spoken expressions contained in that quote. Otherwise suggest a more precise equivalent preserving facts, marked use false. Vary kinds where natural. Exclude personal details, names, numbers, confidential facts, canned repetition and fixed reading text. Never invent errors. Return [] if unsuitable. '
 export function performanceEvidence(raw:Record<string,any>,turns:Record<string,any>[],reliable:(q:string)=>boolean){
  const attempts:{first:number;last:number;value:number;note:string;quote:string}[]=[]
- const language:{turn:number;kind:string;intent:string;target:string;quote:string;hint:string;use:boolean}[]=[]
+ const language:{turn:number;kind:string;intent:string;target:string;quote:string;hint:string;meaning?:string;use:boolean}[]=[]
  const valid=(i:number,q:string)=>Number.isInteger(i)&&turns[i]?.speaker==='user'&&typeof q==='string'&&q.trim().length>=3&&q.length<=200&&turns[i].text.includes(q)&&reliable(q)
  const safe=(s:string,max:number)=>typeof s==='string'&&s.trim().length>1&&s.length<=max&&!/[\d@<>\r\n]|https?:|www\./i.test(s)
  const has=(s:string,t:string)=>(' '+clean(s)+' ').includes(' '+clean(t)+' ')
@@ -207,7 +207,7 @@ export function performanceEvidence(raw:Record<string,any>,turns:Record<string,a
    if(!(e.kind==='word'?n===1&&clean(e.target).length>=4:e.kind==='phrase'?n>=2&&n<=10:e.kind==='sentence'&&n>=3&&n<=22))continue
    if(has(e.hint,e.target)||has(e.quote,e.target)!==e.use||language.some(x=>clean(x.target)===clean(e.target)))continue
    if(e.use&&turns.slice(0,e.turn).some(t=>t.speaker==='coach'&&has(t.text,e.target)))continue
-   language.push({turn:e.turn,kind:e.kind,intent:e.intent,target:e.target.trim(),hint:e.hint,quote:e.quote,use:e.use})
+   language.push({turn:e.turn,kind:e.kind,intent:e.intent,target:e.target.trim(),hint:e.hint,quote:e.quote,use:e.use,...(e.kind!=='sentence'&&safe(e.meaning,160)&&!has(e.meaning,e.target)?{meaning:e.meaning.trim()}:{})})
  }
  return {attempts,language}
 }
