@@ -56,9 +56,9 @@ export default defineConfig(async env=>{
     swap('title,variation,prompt:[recordedPrompt,baseConstraint].filter(Boolean).join(" ")', `title:exact?.title??title,variation:exact?exact.prompts[1]||'':variation,prompt:exact?.context??[recordedPrompt,baseConstraint].filter(Boolean).join(" ")`)
     swap('const [scored,score]=useState', 'const replayBox=useRef<HTMLDivElement>(null);const [scored,score]=useState')
     swap('<div className="mt-4"><Clip row={latest}/>', '<div className="mt-4" ref={replayBox}><Clip row={latest}/>')
-    swap('<p>{scored.score.feedback}</p>', `<AttemptReview key={scored.id} row={scored} sessions={workspace.sessions}
+    swap('<p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p>', `<AttemptReview key={scored.id} row={scored} sessions={workspace.sessions}
       replay={latest.audio?(from,end)=>playMoment(replayBox.current?.querySelector('audio'),from,end):undefined}
-      repeat={disabled||busy||recording?undefined:config=>{replayBox.current?.querySelector('audio')?.pause();void start(config)}}/><p>{scored.score.feedback}</p>`)
+      repeat={disabled||busy||recording?undefined:config=>{replayBox.current?.querySelector('audio')?.pause();void start(config)}}/><p>{coachingCopy(scored.score.feedback,phoneFillerCount(scored))}</p>`)
    }
    if(file==='practice.tsx'){
     swap('result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry}/>', 'result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry} retryFrom={practice.retryFrom}/>')

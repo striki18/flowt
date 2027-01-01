@@ -1,3 +1,4 @@
+import {coachingCopy,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {get as readPreference} from "./library-store"
 import {isNarrator} from "./voice-files"
 import {speakLocal} from "./local-speech"
@@ -159,7 +160,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>
-      {scored?<div className="mt-3 text-sm"><p>{scored.score.feedback}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
+      {scored?<div className="mt-3 text-sm"><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
     </div>}
   </details>
 }
@@ -191,9 +192,9 @@ export function PracticeArchive({sessions}:{sessions:Result[]}){
   function report(){
     const sections=sessions.map(row=>[
       row.config.title+' · '+new Date(row.finishedAt).toLocaleString(),
-      row.score.overall==null?'No overall score':row.score.overall+' / 10',
+      ...(row.score.goals||[]).map(goal=>goal.label+' · '+goalVerdict(goal,confirmedFillerCount(row.score))),
       displayCopy(row.score.feedback),
-      ...row.score.skills.map(skill=>[skill.name+' · '+skill.value+' / 10',
+      ...row.score.skills.map(skill=>[skill.name,
         ...(skill.evidence||[]).map(q=>'“'+q+'”'),skill.issue,skill.correction].filter(Boolean).join('\n')),
       row.score.exercise
     ].filter(Boolean).join('\n\n'))

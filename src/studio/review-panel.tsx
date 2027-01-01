@@ -66,7 +66,7 @@ function Playbook({plan,sessions,now}:{plan:ReviewPlan;sessions:Result[];now:num
         </div>}
         <p className="text-xs">Self-review only. Record a response above to log recall.</p>
       </div>}
-      {plan.baseline.config.mode==="call"&&<p className="text-xs text-muted">For consistent practice, finish the scheduled checks and score 7+ in three new buyer situations at least a day apart, spanning 14 days. A lower first encounter resets this streak.</p>}
+      {plan.baseline.config.mode==="call"&&<p className="text-xs text-muted">For consistent practice, finish the scheduled checks and meet the review standard in three new buyer situations at least a day apart, spanning 14 days. A lower first encounter resets this streak.</p>}
       <dl className="divide-y divide-border">{evidence.stages.map(([name,label])=><div key={name} className="flex justify-between gap-2 py-2"><dt>{name}</dt><dd className="text-right text-xs text-muted">{label}</dd></div>)}</dl>
       <SoloPractice title="Respond under pressure" prompt={triggerFor(plan.skill.name)}/>
       <p className="font-medium">Real-world mission</p>
@@ -86,7 +86,6 @@ function ReviewCard({plan,now,sessions}:{plan:ReviewPlan;now:number;sessions:Res
   return <article className="rounded-xl border border-border bg-background p-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">{p.skill.name} · {p.baseline.config.track==='flow'?'Apply':'Practice'}</h3><span className="text-xs font-medium text-primary">{date}</span></div>
     <p className="mt-1 text-sm text-muted">{p.baseline.config.title} · {p.baseline.config.subtitle}</p>
-    <p className="mt-2 text-sm">Initial {p.baseline.score.skills.find(s=>s.name===p.skill.name)?.value.toFixed(1)} / 10 · Latest comparable {p.latestValue.toFixed(1)} / 10</p>
     <div className="mt-2 flex items-center gap-3"><div className="h-1.5 flex-1 rounded-full bg-secondary" role="progressbar" aria-label="Scheduled review passes" aria-valuemin={0} aria-valuemax={retentionIntervals.length} aria-valuenow={p.passes}><div className="h-full rounded-full bg-primary" style={{width:p.passes/retentionIntervals.length*100+'%'}}/></div><span className="text-xs text-muted">{p.passes}/{retentionIntervals.length} checks</span></div>
     {p.lastFailure&&<p className="mt-2 text-xs text-muted">The last repeat still needed practice. Review intervals reset to practise the correction again.</p>}
     {p.transfer&&<p className="mt-2 text-xs text-muted">Also observed in a different {p.baseline.config.track==='flow'?'buyer situation':'drill'}: {p.transfer.result.config.title}.</p>}
