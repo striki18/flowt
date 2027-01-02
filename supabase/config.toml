@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.flowt-worker-control]
 verify_jwt = false
+
+[functions.flowt-speech-relay]
+verify_jwt = false

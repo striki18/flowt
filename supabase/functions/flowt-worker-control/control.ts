@@ -69,6 +69,10 @@ export function workerControl(env: (name: string) => string, request = fetch) {
         return respond({ error: 'Worker health URL must use HTTPS.' }, 503)
       }
       const health = await request(healthUrl.href, {
+        ...(env('SUPABASE_URL') && healthUrl.origin === new URL(env('SUPABASE_URL')).origin &&
+          healthUrl.pathname === '/functions/v1/flowt-speech-relay/healthz' && env('FLOWT_RELAY_BACKEND_TOKEN') ? {
+          headers: { Authorization: 'Bearer ' + env('FLOWT_RELAY_BACKEND_TOKEN') },
+        } : {}),
         signal: AbortSignal.timeout(5000),
         redirect: 'manual',
       }).catch(() => undefined)

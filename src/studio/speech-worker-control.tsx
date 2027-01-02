@@ -45,14 +45,17 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
   useEffect(() => {
     if (!endpoint || !open || !key || checking) return
     const controller = new AbortController()
+    const starting = state === 'starting'
+    const deadline = Date.now() + 120_000
     let nextCheck: ReturnType<typeof setTimeout> | undefined
     const check = async () => {
       try {
         const next = await control('status', key, AbortSignal.any([controller.signal, AbortSignal.timeout(18000)]))
         if (!controller.signal.aborted) {
-          setState(next)
+          const stillStarting = starting && next === 'unreachable' && Date.now() < deadline
+          setState(stillStarting ? 'starting' : next)
           setError('')
-          if (next === 'starting' || next === 'stopping') nextCheck = setTimeout(check, 8000)
+          if ((next === 'starting' || next === 'stopping' || stillStarting) && Date.now() < deadline) nextCheck = setTimeout(check, 5000)
         }
       } catch (cause) {
         if (!controller.signal.aborted) setError((cause as Error).message)

@@ -62,3 +62,22 @@ test('a stable HTTPS health address can replace the development port', async () 
   config.FLOWT_WORKER_HEALTH_URL = 'http://speech.example.test/healthz'
   assert.equal((await handle(req('status'))).status, 503)
 })
+
+test('the backend key goes only to the same-project relay health route', async () => {
+  const project = 'https://flowt.example.test'
+  const config = {
+    ...settings,
+    SUPABASE_URL: project,
+    FLOWT_WORKER_HEALTH_URL: project + '/functions/v1/flowt-speech-relay/healthz',
+    FLOWT_RELAY_BACKEND_TOKEN: 'synthetic-relay-key',
+  }
+  const handle = workerControl(name => config[name], async (url, options) => {
+    if (url.startsWith('https://api.github.com/')) return Response.json({ state: 'Available' })
+    assert.equal(options.headers?.Authorization,
+      url.startsWith(project) ? 'Bearer synthetic-relay-key' : undefined)
+    return new Response(null, { status: 200 })
+  })
+  assert.deepEqual(await (await handle(req('status'))).json(), { state: 'ready' })
+  config.FLOWT_WORKER_HEALTH_URL = 'https://unrelated.example.test/healthz'
+  assert.deepEqual(await (await handle(req('status'))).json(), { state: 'ready' })
+})
