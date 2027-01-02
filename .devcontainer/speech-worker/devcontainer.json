@@ -1,6 +1,9 @@
 {
   "name": "Flowt speech worker",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
   "forwardPorts": [8080],
   "portsAttributes": {
     "8080": { "label": "Flowt speech worker", "onAutoForward": "silent" }
