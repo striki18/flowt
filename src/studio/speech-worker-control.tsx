@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { button, Icon, secondary } from './layout'
 
 type WorkerState = 'stopped' | 'starting' | 'ready' | 'stopping' | 'unavailable' | 'unreachable'
 const statusLabel: Record<WorkerState, string> = {
@@ -37,7 +36,7 @@ async function control(action: 'status' | 'start' | 'stop', key: string, signal:
   return result.state as WorkerState
 }
 
-export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
+export function SpeechWorkerControl() {
   const [key, setKey] = useState(() => sessionStorage.getItem(storageKey) || '')
   const [input, setInput] = useState('')
   const [state, setState] = useState<WorkerState>()
@@ -47,7 +46,7 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    if (!endpoint || !open || !key || checking) return
+    if (!endpoint || !key || checking) return
     const controller = new AbortController()
     const starting = state === 'starting'
     const deadline = Date.now() + 120_000
@@ -60,6 +59,7 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
           setState(stillStarting ? 'starting' : next)
           setError('')
           if ((next === 'starting' || next === 'stopping' || stillStarting) && Date.now() < deadline) nextCheck = setTimeout(check, 5000)
+          else if (next === 'ready') nextCheck = setTimeout(check, 20000)
         }
       } catch (cause) {
         if (!controller.signal.aborted) setError((cause as Error).message)
@@ -67,14 +67,19 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
     }
     if (state === 'starting' || state === 'stopping') nextCheck = setTimeout(check, 3000)
     else void check()
+    const refreshOnFocus = () => {
+      if (!document.hidden) setRefresh(value => value + 1)
+    }
+    document.addEventListener('visibilitychange', refreshOnFocus)
     return () => {
       clearTimeout(nextCheck)
       controller.abort()
+      document.removeEventListener('visibilitychange', refreshOnFocus)
     }
   // The operation effect owns its follow-up polling until the next user action.
-  }, [checking, key, open, refresh])
+  }, [checking, key, refresh])
 
-  if (!endpoint || (!reveal && !key)) return null
+  if (!endpoint) return null
 
   async function change(action: 'start' | 'stop') {
     setChecking(true)
@@ -88,33 +93,45 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
     }
   }
 
-  return <details name="preferences" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary><Icon name="audio" size={19}/>Speech worker</summary>
-    <section className="space-y-3 py-2">
-      {key ? <>
-        <p className="text-sm" role="status">{checking ? 'Working…' : state ? statusLabel[state] : 'Checking…'}</p>
-        <div className="flex flex-wrap gap-2">
-          {state === 'stopped'
-            ? <button type="button" className={button} disabled={checking} onClick={() => void change('start')}>Start worker</button>
-            : <button type="button" className={secondary} disabled={checking || (state !== 'ready' && state !== 'starting' && state !== 'unreachable')} onClick={() => void change('stop')}>Stop worker</button>}
-          <button type="button" className={secondary} disabled={checking} onClick={() => setRefresh(value => value + 1)}>Check status</button>
-          <button type="button" className={secondary} onClick={() => {
-            sessionStorage.removeItem(storageKey)
-            setState(undefined)
-            setError('')
-            setKey('')
-          }}>Forget access key</button>
-        </div>
-      </> : <form className="flex flex-wrap gap-2" onSubmit={e => {
+  const action = state === 'stopped' ? 'start' : state === 'ready' || state === 'unreachable' ? 'stop' : null
+  const label = !key ? 'Worker setup' : checking ? 'Working…' : error ? 'Worker status' : state ? statusLabel[state] : 'Checking…'
+  const accessibleLabel = action === 'start' ? 'Start speech worker' :
+    action === 'stop' ? 'Stop speech worker' : !key || error ? 'Speech worker setup' : 'Check speech worker status'
+  const headerButton = 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium disabled:opacity-60'
+  const canRetry = state === 'starting' || state === 'stopping' || state === 'unavailable'
+
+  return <div className="relative ml-auto shrink-0 md:ml-0" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
+    <button className={headerButton + (state === 'ready' ? ' bg-primary text-primary-foreground' : ' bg-card text-foreground')}
+      type="button" aria-label={error ? 'Speech worker status and setup' : accessibleLabel}
+      aria-expanded={!key || error ? open : undefined} disabled={checking || (key && !state && !error) || undefined}
+      onClick={() => {
+        if (!key || error) setOpen(value => !value)
+        else if (action) void change(action)
+        else if (canRetry) setRefresh(value => value + 1)
+      }}>
+      <span aria-hidden="true" className="text-base leading-none">⏻</span>
+      <span role="status">{label}</span>
+    </button>
+    {open && <section aria-label="Speech worker setup" className="absolute right-0 top-full mt-2 w-60 max-w-[85vw] space-y-2 rounded-xl border border-border bg-card p-3 shadow-lg">
+      {!key ? <form className="flex flex-col gap-2" onSubmit={e => {
         e.preventDefault()
         sessionStorage.setItem(storageKey, input.trim())
         setKey(input.trim())
         setInput('')
+        setOpen(false)
       }}>
         <input className="min-h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3" type="password" autoComplete="off" aria-label="Worker access key" placeholder="Worker access key" value={input} onChange={e => setInput(e.target.value)}/>
-        <button className={button} disabled={input.trim().length < 32}>Connect</button>
-      </form>}
+        <button className={headerButton} disabled={input.trim().length < 32}>Connect</button>
+      </form> : <>
+        <button type="button" className={headerButton} onClick={() => setRefresh(value => value + 1)}>Check status</button>
+        <button type="button" className={headerButton} onClick={() => {
+          sessionStorage.removeItem(storageKey)
+          setState(undefined)
+          setError('')
+          setKey('')
+        }}>Forget key</button>
+      </>}
       {error && <p role="alert" className="text-sm">{error}</p>}
-    </section>
-  </details>
+    </section>}
+  </div>
 }
