@@ -114,7 +114,7 @@ export function acousticRate(row){
   const result=read(row)
   if(result?.active>0)return Math.round(result.acoustic.length*600000/result.active)/10
 }
-export function PhoneEvidence({row,recording}){
+export function PhoneEvidence({row,recording,compact=false}){
   const [m,set]=useState(()=>read(row))
   const [state,status]=useState('')
   const [,refresh]=useState(0)
@@ -138,6 +138,7 @@ export function PhoneEvidence({row,recording}){
   const summary=source?<p className="mt-2 text-sm">Key-point recall · {m?.recall?m.recall.covered+' / '+m.recall.total+' estimated':'Unverified'}</p>:null
   if(checking(row)&&!m?.micFillers)return <>{summary}<p role="status">Checking speech on device…</p></>
   const retry=row.recording&&!checking(row)?<button className="min-h-11 text-sm underline" disabled={state==='Checking…'} onClick={scan}>{state||(m?"Recheck recording":"Check recording on phone")}</button>:null
+  if(compact)return <>{summary}{retry}</>
   if(!m?.words&&!m?.micFillers)return <>{summary}{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
 
   return <>{summary}<details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check{m.ok?' · '+m.pauseCount+' pauses':''}{attemptMetrics(row,m).pace!=null?' · ≈ '+m.pace+' words/min':''}</summary>
@@ -154,6 +155,10 @@ export function PhoneEvidence({row,recording}){
 
 export function phoneFillerCount(row){
   return checking(row)?undefined:attemptMetrics(row,read(row)).fills
+}
+
+export function phoneDelivery(row){
+  return checking(row)?{}:attemptMetrics(row,read(row))
 }
 
 export function verifiedPhoneFillerCount(row){

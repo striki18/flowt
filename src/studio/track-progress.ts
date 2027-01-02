@@ -53,7 +53,11 @@ function attemptPair(row:Result,byId:Map<string,Result>){
    for(let id=row.score.coachedFrom;id&&!seen.has(id);){
      seen.add(id)
      const previous=byId.get(id)
-     if(!previous||!eligible(previous)||!sameRubric(previous,row)||previous.finishedAt>=row.finishedAt)break
+     if(!previous||!eligible(previous)||!sameRubric(previous,row)||previous.finishedAt>=row.finishedAt||
+       previous.config.itemId!==row.config.itemId||previous.config.track!==row.config.track||
+       previous.config.scenarioId!==row.config.scenarioId||previous.config.mode!==row.config.mode||
+       previous.config.level!==row.config.level||previous.config.context!==row.config.context||
+       JSON.stringify(previous.config.prompts)!==JSON.stringify(row.config.prompts))break
      start=previous
      id=previous.score.coachedFrom
    }
@@ -102,6 +106,9 @@ function retryFeedback(row:Result,byId:Map<string,Result>){
 export type NewWord={key:string;term:string;meaning:string;quote:string;at:number;source:string}
 export function sessionComparison(row:Result,sessions:Result[]){
  return paired(row,new Map(sessions.map(session=>[session.id,session])))
+}
+export function firstLinkedAttempt(row:Result,sessions:Result[]){
+ return attemptPair(row,new Map(sessions.map(session=>[session.id,session])))?.start
 }
 export function trackProgress(sessions:Result[],now=new Date()){
  const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime()

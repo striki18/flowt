@@ -1,8 +1,11 @@
+import {ReportLine,ReportSlides} from './report-charts'
+import {firstLinkedAttempt,sessionComparison} from './track-progress'
+import {androidRead,androidVoices,speakAndroid} from './android-read'
 import {AttemptProgress} from './attempt-progress'
 import {exhaustedRetries,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {repeatPracticePath} from './retention'
 import {ConversationEntry} from './conversation-entry'
-import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
+import {coachingCopy,confirmedFillerCount,fillerSummary} from './assessment-display'
 import {sessionReview} from './session-review'
 import {keepAudioRunning} from "./background-audio"
 import {onPhone} from "./phone-reminders"
@@ -34,7 +37,7 @@ import { defaultTrainDrill, TrainLibrary } from './train-library'
 import { prepareCapture, connectLive, type VoiceConnection } from './gemini'
 import { ActiveClock } from './active-clock'
 import { expireDraftAudio, readPending, putPending, removePending, type PendingSave } from './practice-drafts'
-import { excluded, toggleExcluded, learnable, comparableScores, nextDifficulty, previousComparable } from './comparison'
+import { excluded, toggleExcluded, learnable, nextDifficulty } from './comparison'
 import { button, eyebrow, h2, Icon, FlowOptionContent, FlowOptionLink, PageTitle, panel, secondary, useStudio } from './layout'
 import { cloud, type Result, type SessionConfig, type Skill, type Track, type Turn, type LiveSetup, type VoiceSnapshot, type VoiceActivity } from './services'
 
@@ -122,146 +125,204 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
     <button className="min-h-11 font-medium" disabled={state==='saving'} onClick={save}>{state==='failed'?'Couldn’t save · Retry':state==='saving'?'Saving…':'Save to Graph'}</button>}</div>
 }
 
-export function Scorecard({ result, previous, repeat, showBest }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void; showBest?:boolean }) {
-  const reviewSessions=useStudio().workspace.sessions
-  const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
-  const { drill, weakest } = recommend(result)
+function deliveryOnPhone(_row:Result):{pace?:number;pauses?:number}|undefined{return undefined}
+
+export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { result: Result; repeat?:(c:SessionConfig,previous?:Result)=>void; showBest?:boolean; retryDisabled?:boolean }) {
+  const {sessions,settings}=useStudio().workspace
+  const {score}=result
+  const {drill,weakest}=recommend(result)
   const [ignored,ignore]=useState(()=>excluded(result.id))
   const [ignoreError,setIgnoreError]=useState(false)
-  useEffect(()=>{ignore(excluded(result.id));setIgnoreError(false)},[result.id])
-  // Older reports stored every unused skill in the catalogue.
-  const missing=(score.notAssessed||[]).filter(name=>score.coverage||score.breakdown?.task.includes(name)||
-    (score.audioAnalyzed&&(score.analytics?.words||0)>=12&&['Articulation','Fluency','Pace','Pauses','Vocal variety','Clarity','Vocabulary'].includes(name)))
-  const sameCoverage = previous && comparableScores(previous,result)
+  const [selfChoice,setSelfChoice]=useState('')
+  const [playing,setPlaying]=useState(false)
+  const [speechError,setSpeechError]=useState('')
+  const speech=useRef<(()=>void)|null>(null)
+  useEffect(()=>()=>{speech.current?.();speech.current=null},[])
   const selfReview=result.config.itemId==='pause-practice'&&result.recording
-  const [selfChoice,setSelfChoice]=useState<{id:string;choice:string}>()
-  const coachVisible=!selfReview||selfChoice?.id===result.id
-  const opening=result.transcript.find(turn=>turn.speaker==='user'&&plausibleTime(turn))
-  const hear=(at:number,end:number,stay=false)=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:at,end,stay}}))
-  const verifiedFillers=confirmedFillerCount(result.score)
-  const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
-  const fillerCues=score.coverage?.events||[]
-  const feedback=coachingCopy(score.feedback,verifiedFillers)
-  const coached=score.coaching&&coachingCopy(score.coaching.suggestion+' '+(score.coaching.why??'')+' '+score.coaching.example,verifiedFillers)?score.coaching:undefined
-  const applied=coached?.response&&coachingCopy(coached.response.suggestion+' '+coached.response.note,verifiedFillers)?coached.response:undefined
-  const interviewDebrief=result.config.itemId==='interview'&&result.transcript.slice().reverse().find(turn=>turn.speaker==='coach'&&/^coach feedback\b/i.test(turn.text.trim()))?.text.replace(/^\s*coach feedback\s*[:.\-–]?\s*/i,'')
-  const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
-  const ordered=[...score.skills].filter(skill=>[skill.issue,skill.correction,skill.impact].every(copy=>!copy||coachingCopy(copy,verifiedFillers))).sort((a,b)=>a.value-b.value)
-  return <section className="result-card min-w-0 rounded-3xl border border-border bg-card p-4 shadow-xs sm:p-6">
-    <h2 className="sr-only">Session scorecard</h2>
-    <div className="result-hero rounded-t-3xl bg-primary p-5 text-white sm:p-6">
-      <div className="flex items-center justify-between gap-3 text-xs font-medium">
-        <span className="uppercase tracking-widest">{result.config.benchmark?'Speaking check':score.status==='scored'?'Session review':partial?'Partial feedback':score.status==='insufficient_evidence'?'Insufficient evidence':'Assessment unavailable'}</span>
-        <span>{time(result.duration)}</span>
-      </div>
-      <h3 className="mt-3 font-display text-2xl font-semibold leading-tight">{displayCopy(result.config.title)}</h3>
-      <p className="mt-2 text-sm text-white/90">{!coachVisible?'':score.status==='scored'?(score.audioAnalyzed?'Audio and transcript assessed':'Transcript only · Voice quality unscored'):partial&&result.config.itemId==='no-fillers'?'Goals reviewed · Filler count unverified':feedback}</p>
-    </div>
-    {selfReview&&<section className="mt-4 space-y-2" aria-label="Self-review">
-      {opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5),true)}>Hear a short clip</button>}
+  const coachVisible=!selfReview||!!selfChoice
+  const verifiedFillers=confirmedFillerCount(score)
+  const measure=(row:Result)=>confirmedFillerCount(row.score)
+  const audioVerified=score.audioAnalyzed===true&&score.coverage?.eligible===true&&!score.coverage.uncertain&&!score.coverage.reviewTimes?.length
+  const phoneMetrics=deliveryOnPhone(result)
+  const review=sessionReview(result,[],measure)
+  const first=firstLinkedAttempt(result,sessions)
+  const before=first&&sessionReview(first,[],measure)
+  const common=review.rows.filter(row=>row.verdict!=='Unverified'&&before?.rows.some(prior=>prior.verdict!=='Unverified'&&prior.goal.label===row.goal.label))
+  const firstMet=common.filter(row=>before?.rows.find(prior=>prior.goal.label===row.goal.label)?.verdict==='Met').length
+  const finalMet=common.filter(row=>row.verdict==='Met').length
+  const pair:{skill:string;first:number;final:number;scale:number}[]=sessionComparison(result,sessions)
+    .filter(row=>row.skill!=='Speaking rate'&&row.skill!=='Pauses per minute').map(row=>({...row,scale:10}))
+  if(first){
+    const hasQuote=(row:Result,quote?:string)=>!!quote&&quote.trim().length>=3&&row.transcript.some(turn=>
+      turn.speaker==='user'&&turn.text.toLowerCase().includes(quote.trim().toLowerCase()))
+    const clarity=(row:Result)=>row.score.skills.find(skill=>skill.name==='Clarity'&&skill.value>=1&&skill.value<=10&&
+      skill.evidence?.some(quote=>hasQuote(row,quote)))
+    const composure=(row:Result)=>row.score.behaviours?.find(item=>item.id==='composure'&&item.status!=='unobserved'&&hasQuote(row,item.quote))
+    const firstClarity=clarity(first),finalClarity=clarity(result)
+    const firstComposure=composure(first),finalComposure=composure(result)
+    if(firstClarity&&finalClarity)pair.push({skill:'Clarity',first:firstClarity.value,final:finalClarity.value,scale:10})
+    if(firstComposure&&finalComposure)pair.push({skill:'Composure',first:Number(firstComposure.status==='achieved'),
+      final:Number(finalComposure.status==='achieved'),scale:1})
+  }
+  const text=(value?:string)=>displayCopy(coachingCopy(value,verifiedFillers))
+  const anchor=(quote?:string)=>quote&&quote.trim().length>=3?result.transcript.find(turn=>turn.speaker==='user'&&
+    turn.text.toLowerCase().includes(quote.trim().toLowerCase())):undefined
+  const skills=score.skills.filter(skill=>skill.evidence?.some(quote=>anchor(quote)))
+  const coaching=score.coaching&&anchor(score.coaching.quote)?score.coaching:undefined
+  const concerns=skills.filter(skill=>text(skill.issue)&&!/^none[.!]?$/i.test(skill.issue?.trim()||'')&&text(skill.correction))
+    .sort((a,b)=>a.value-b.value)
+  const teachingSkill=concerns[0]
+  const developing=review.rows.filter(row=>row.verdict==='Not yet')
+  const strengths=review.rows.filter(row=>row.verdict==='Met')
+  const applied=coaching?.response&&anchor(coaching.response.quote)?text(coaching.response.note):''
+  const taskGoal=teachingSkill?.name==='Discovery'?/discover|priority|needs|pain/i:
+    teachingSkill?.name==='Close'?/next step|clos/i:teachingSkill?.name==='Opener'?/open|reason for calling/i:undefined
+  const cue=developing[0]?.goal.label||review.rows.find(row=>taskGoal?.test(row.goal.label))?.goal.label||
+    (result.config.track==='train'?result.config.prompts[0]:review.rows.map(row=>row.goal.label).join(' · '))
+  const goal=text(cue)||displayCopy(result.config.title)
+  const did=text(teachingSkill?.issue)||text(developing[0]?.goal.note)||text(strengths[0]?.goal.note)||text(score.feedback)
+  const suggestion=text(coaching?.suggestion)||text(teachingSkill?.correction)||text(score.exercise)
+  const why=text(coaching?.why)||text(teachingSkill?.impact)
+  const example=text(coaching?.example)
+  const toSay=[goal&&'The goal was: '+goal,did,suggestion,why,example&&'For example: '+example].filter(Boolean).join('. ')
+  const currentDrill=drills.find(entry=>entry.id===result.config.itemId)
+  const sibling=currentDrill&&drills.find(entry=>entry.category===currentDrill.category&&entry.id!==currentDrill.id&&entry.id!=='benchmark-speaking')
+  const next=!ignored&&weakest&&learnable(result)&&drill.id!==result.config.itemId?drill:sibling
+  const nextDrill=next?'/studio/train?drill='+encodeURIComponent(next.id):'/studio/train'
+  const recorded=audioVerified&&score.analytics?.source==='recording-estimate'?score.analytics:undefined
+  const pace=phoneMetrics?phoneMetrics.pace:recorded?.elapsedPace
+  const pauses=phoneMetrics?phoneMetrics.pauses:recorded?.pauses?.count
+  const unverified=[verifiedFillers===undefined&&'Fillers',pace===undefined&&'Speaking pace',pauses===undefined&&'Pauses'].filter(Boolean)
+  function speak(){
+    if(!toSay)return
+    if(speech.current){speech.current();speech.current=null;setPlaying(false);return}
+    setSpeechError('')
+    const lang={uk:'en-GB',au:'en-AU',us:'en-US'}[settings.accent]
+    if(androidRead){
+      let cancelled=false
+      let stopNative:(()=>void)|undefined
+      const cancel=()=>{cancelled=true;stopNative?.()}
+      speech.current=cancel
+      setPlaying(true)
+      const done=(error?:Error)=>{
+        if(speech.current!==cancel)return
+        speech.current=null;setPlaying(false)
+        if(error)setSpeechError('No Android voice could play this feedback.')
+      }
+      void androidVoices().then(voices=>{
+        if(cancelled)return
+        const voice=voices.find(v=>v.lang===lang)||voices.find(v=>v.lang.startsWith('en'))||voices.find(v=>v.default)
+        if(!voice)throw Error('No installed voice')
+        stopNative=speakAndroid(voice.voiceURI,[toSay],0,0,.97,1,()=>{},()=>{},done)
+      }).catch(done)
+      return
+    }
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
+    window.speechSynthesis.cancel()
+    const utterance=new SpeechSynthesisUtterance(toSay)
+    utterance.rate=.97
+    utterance.lang=lang
+    const cancel=()=>window.speechSynthesis.cancel()
+    speech.current=cancel
+    const done=()=>{if(speech.current===cancel){speech.current=null;setPlaying(false)}}
+    utterance.onend=done;utterance.onerror=done
+    setPlaying(true)
+    window.speechSynthesis.speak(utterance)
+  }
+  const observation=(label:string,note?:string,quote?:string)=>{
+    const turn=anchor(quote)
+    const at=turn&&plausibleTime(turn)&&turn.startMs!==undefined?time(Math.floor(turn.startMs/1000)):undefined
+    return <li key={label} className="border-t border-border py-2">
+      <strong>{displayCopy(label)}</strong>{at&&<small className="ml-2 text-muted">{at}</small>}
+      {(text(note)||text(quote))&&<p className="text-muted">{text(note)||'“'+text(quote)+'”'}</p>}
+    </li>
+  }
+  const improvement=concerns
+  return <section className="result-card report-stack rounded-2xl border border-border bg-card p-4" aria-label="Session scorecard">
+    <ReportSlides label="Scorecard slides" slides={[
+      {label:'Summary',content:<div className="score-summary">
+        <small>{result.config.benchmark?'Speaking check':'Session review'}</small>
+        <h3 className="mb-2">{displayCopy(result.config.title)}</h3>
+        {coachVisible&&<p className="text-sm">{strengths.length?strengths.map(row=>displayCopy(row.goal.label)).join(' · '):score.status==='failed'?'Assessment unavailable.':'No goals confirmed for this take.'}</p>}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          {next&&<span className="text-xs">{next.name}</span>}
+          {!retryDisabled&&<Link className="inline-flex min-h-11 items-center rounded-lg bg-card px-3 py-2 text-sm font-semibold text-foreground" to={nextDrill}>Next drill</Link>}
+        </div>
+      </div>},
+      {label:'Drill',content:<><h3>{result.config.track==='flow'?'Scenario goals':'Drill goals'}</h3>
+        {coachVisible&&first&&common.length&&!ignored?<><p className="text-sm">{firstMet} → {finalMet} of {common.length} comparable goals</p>
+          <ReportLine label="Matched goals met" maximum={common.length} points={[{label:'First take',value:firstMet},{label:'Final take',value:finalMet}]}/></>:
+          <p className="mt-2 text-sm text-muted">{pair.length?'These takes have communication feedback. The drill goals were reviewed once for the session.':'A comparable retry is needed to chart the same drill goals.'}</p>}</>},
+      {label:'Communication',content:<><h3>Communication</h3>
+        {coachVisible&&pair.length&&!ignored?<><p className="mt-1 text-xs text-muted">First (light) and final (dark) · matched coaching evidence</p>
+          <ul className="report-pair">{pair.map(row=><li key={row.skill}><strong className="text-xs">{row.skill==='Sentence flow'?'Flow':row.skill}</strong>
+            <span className="report-bar first" role="img" aria-label={'First take: '+(row.scale===1?(row.first?'Met':'Not yet'):row.first+' out of 10')}><i style={{width:100*row.first/row.scale+'%'}}/></span>
+            <span className="report-bar" role="img" aria-label={'Final take: '+(row.scale===1?(row.final?'Met':'Not yet'):row.final+' out of 10')}><i style={{width:100*row.final/row.scale+'%'}}/></span></li>)}</ul></>:
+          <p className="mt-2 text-sm text-muted">No comparable communication ratings yet.</p>}</>}
+    ]}/>
+    {selfReview&&<section className="report-sheet" aria-label="Self-review">
       <RecordingPlayer key={result.id} id={result.id}/>
-      <p className="font-medium">What would you change?</p>
+      <p className="mt-2 font-medium">What would you change?</p>
       <div className="flex flex-wrap gap-2">{['Speed','Volume','Pitch','Tone','Pauses','Nothing'].map(choice=><button key={choice}
-        className={secondary} aria-pressed={selfChoice?.id===result.id&&selfChoice.choice===choice} onClick={()=>setSelfChoice({id:result.id,choice})}>{choice}</button>)}</div>
+        className={secondary} aria-pressed={selfChoice===choice} onClick={()=>setSelfChoice(choice)}>{choice}</button>)}</div>
     </section>}
-    <div hidden={!coachVisible}>
-    <section className="my-4" aria-label="Attempt score">
-      {review.total>0?<div className="flex flex-wrap gap-x-8 gap-y-2 border-b border-border pb-3">
-        {review.firstMet!=null&&review.first&&<Link className="block" to={'/studio/track?section=history&session='+encodeURIComponent(review.first.id)}>
-          <span className="block text-xs text-muted">Baseline</span><strong>{review.firstMet}/{review.total} goals met</strong>
-        </Link>}
-        <div><span className="block text-xs text-muted">{review.first?'This attempt':'Baseline for this exercise'}</span>
-          <strong>{review.currentMet}/{review.total} goals met</strong></div>
-      </div>:<p className="mb-2 text-sm text-muted">Score unverified</p>}
-      {review.rows.map(({goal,verdict,before})=><details key={goal.label} className="border-b border-border text-sm">
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2">
-          <span>{displayCopy(goal.label)}</span>
-          <strong className="shrink-0 text-xs">{before&&before!==verdict&&before!=='Unverified'&&verdict!=='Unverified'?before+' → ':''}{verdict}</strong>
-        </summary>
-        {verdict==='Unverified'?<p className="pb-2 text-muted">More evidence is needed.</p>:<>
-          {goal.quote&&<blockquote className="text-muted">“{displayCopy(goal.quote)}”</blockquote>}
-          {goal.note&&<p className="pb-2">{displayCopy(goal.note)}</p>}
-        </>}
-      </details>)}
-    </section>
-    <AttemptProgress result={result} sessions={reviewSessions} fillers={verifiedFillers} showBest={showBest}/>
-    {coached&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
-      <h4 className="font-semibold">Coach’s correction</h4>
-      {applied&&!score.coachingTakes?.some(take=>take.verdict)&&<p><strong>{applied.verdict==='applied'?'Applied on retry':'Still needs practice'}</strong> · {applied.suggestion} {applied.note} “{applied.quote}”</p>}
-      <p>{coached.suggestion}</p>{coached.why&&<p className="text-muted">{coached.why}</p>}<p>“{coached.example}”</p>
-    </section>}
-    {interviewDebrief&&<section className="my-3 text-sm" aria-label="Spoken interview feedback"><h4 className="font-semibold">Interviewer debrief</h4><p>{interviewDebrief}</p></section>}
-    {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
-    <details className="mt-3 rounded-xl border border-border px-4">
-    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Assessment details</summary>
-    <SectionReview result={result} repeat={repeat}/>
-    {!ignored&&learnable(result)&&(weakest||score.goals?.some(g=>g.status==='developing'))&&<Replay key={result.id} result={result}/>}
-
-    {ordered.map((skill)=>{
-      const quote=skill.evidence?.[0]
-      const moment=quote?result.transcript.find(t=>t.speaker==='user'&&plausibleTime(t)&&t.text.toLowerCase().includes(quote.toLowerCase()))?.startMs:undefined
-      return <details open={score.breakdown?undefined:true} key={skill.name} className="skill-feedback border-b border-border py-4 text-sm leading-relaxed">
-        <summary className="flex cursor-pointer items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{skill.name}</h3></summary>
-        {skill.correction&&<div className="mt-3 rounded-2xl bg-accent p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Try this</p>
-          <p className="mt-1 text-base leading-snug">{skill.correction}</p>
-        </div>}
-        {skill.issue&&<p className="mt-3">{skill.issue}</p>}
-        {(quote||skill.impact)&&<details className="mt-1"><summary className="cursor-pointer py-3 font-medium text-primary">Evidence{moment!=null?' · '+time(Math.floor(moment/1000)):''}</summary>
-          {quote&&<blockquote className="border-l-2 border-primary pl-3">“{quote}”</blockquote>}
-          {skill.impact&&<p className="mt-2 text-muted">{skill.impact}</p>}
-        </details>}
-        {!ignored&&learnable(result)&&(skill.issue||skill.correction)&&<SaveInsight key={result.id} result={result} skill={skill}/>}
-        {!ignored&&learnable(result)&&skill.value<7&&skill.nextDrill&&drills.some(d=>d.id===skill.nextDrill)&&<Link className={secondary+' w-full sm:w-auto'} to={'/studio/train?drill='+encodeURIComponent(skill.nextDrill)}>Practise {drills.find(d=>d.id===skill.nextDrill)?.name}</Link>}
+    {coachVisible&&<>
+      <section className="report-sheet report-coach">
+        <h3>AI feedback</h3>
+        <dl>
+          <dt>Goal</dt><dd>{goal}</dd>
+          <dt>What you did</dt><dd>{did||'No supported observation for this take.'}</dd>
+          {suggestion&&<><dt>Try next</dt><dd>{suggestion}{why&&<span className="mt-1 block text-muted">{why}</span>}</dd></>}
+          {example&&<><dt>Example</dt><dd>“{example}”</dd></>}
+          {applied&&<><dt>On retry</dt><dd>{applied}</dd></>}
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {(androidRead||typeof window!=='undefined'&&'speechSynthesis' in window)&&(did||suggestion)&&<button className={secondary} type="button" onClick={speak}>{playing?'Stop feedback':'Play feedback'}</button>}
+          {retryDisabled?<button disabled className="ml-auto min-h-11 px-2 text-muted opacity-60">Retry</button>:
+            repeat?<button className="ml-auto min-h-11 px-2 text-muted underline" onClick={()=>repeat(result.config,result)}>Retry</button>:
+            <Link className="ml-auto inline-flex min-h-11 items-center px-2 text-muted underline" state={{repeatId:result.id,reviewRetry:true,customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}} to={repeatPracticePath(result.config)}>Retry</Link>}
+        </div>
+        {speechError&&<p role="status" className="mt-2 text-sm">{speechError}</p>}
+      </section>
+      <section className="report-sheet"><h3>What worked</h3>
+        {strengths.length?<ul>{strengths.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}</ul>:<p className="mt-1 text-muted">No supported strengths in this take yet.</p>}
+      </section>
+      <section className="report-sheet"><h3>What needs improvement</h3>
+        {developing.length||improvement.length?<ul>{developing.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}
+          {improvement.filter(skill=>!developing.some(row=>row.goal.label===skill.name)).slice(0,Math.max(0,3-developing.length))
+            .map(skill=>observation(skill.name,[text(skill.issue),text(skill.correction)].filter(Boolean).join(' '),skill.evidence?.find(quote=>anchor(quote))))}</ul>:
+          <p className="mt-1 text-muted">No specific gap supported by the available evidence.</p>}
+      </section>
+      <details className="report-sheet"><summary className="cursor-pointer font-medium">Assessment details</summary>
+        <SectionReview result={result} repeat={repeat}/>
+        {!ignored&&learnable(result)&&(weakest||developing.length>0)&&<Replay key={result.id} result={result}/>}
+        <AttemptProgress result={result} sessions={sessions} fillers={verifiedFillers} showBest={showBest}/>
+        {skills.map(skill=><div key={skill.name} className="border-b border-border py-2"><strong>{displayCopy(skill.name)}</strong>
+          <p>{text(skill.issue)}</p>{text(skill.correction)&&<p>{text(skill.correction)}</p>}
+          {skill.evidence?.filter(quote=>anchor(quote)).slice(0,1).map(quote=><blockquote className="text-muted" key={quote}>“{text(quote)}”</blockquote>)}
+          {!ignored&&learnable(result)&&(skill.issue||skill.correction)&&<SaveInsight result={result} skill={skill}/>}
+        </div>)}
+        {score.behaviours?.filter(item=>item.status!=='unobserved'&&anchor(item.quote)).map(item=><p key={item.id} className="py-1"><strong className="capitalize">{item.id}</strong> · {text(item.note)}</p>)}
+        {score.criteria&&<p className="mt-2 text-muted">{displayCopy(score.criteria)}</p>}
+        {score.notAssessed?.length? <p className="mt-2 text-muted">Not assessed · {score.notAssessed.map(displayCopy).join(', ')}</p>:null}
+        {audioVerified?<button type="button" className="mt-2 min-h-11 underline" onClick={()=>{try{ignore(toggleExcluded(result.id));setIgnoreError(false)}catch{setIgnoreError(true)}}}>{ignored?'Include in practice on this device':'Exclude feedback on this device'}</button>:<p className="mt-2 text-muted">Limited evidence · excluded from adaptive practice.</p>}
+        {ignoreError&&<p role="alert">Could not save your review preference.</p>}
       </details>
-    })}
-    {!score.breakdown&&score.status==='scored'&&<p className="mt-4 text-sm leading-relaxed">{feedback}</p>}
-    <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-3 font-medium">How this was assessed</summary>
-      {score.criteria&&<p>{score.criteria}</p>}
-      <p className="mt-1 text-xs">{score.rubricVersion||'Earlier rubric'}</p>
-    </details>
-    {previous&&sameCoverage&&<details className="mt-3 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Compare with previous attempt</summary><div className="grid grid-cols-2 gap-3 pb-3 text-sm"><div><p className="font-semibold">Previous · {new Date(previous.finishedAt).toLocaleDateString()}</p><p>Confirmed fillers · {fillerSummary(confirmedFillerCount(previous.score))}</p><p>{previous.score.analytics?.source===score.analytics?.source?previous.score.analytics?.elapsedPace??'—':'—'} words/min with pauses</p></div><div><p className="font-semibold">This attempt</p><p>Confirmed fillers · {fillerSummary(verifiedFillers)}</p><p>{previous.score.analytics?.source===score.analytics?.source?score.analytics?.elapsedPace??'—':'—'} words/min with pauses</p></div></div></details>}
-    {score.coverage?.eligible===false&&<p className="mt-2 text-sm text-muted">{result.config.benchmark&&score.coverage.baseline===false?(score.coverage.assisted?'Coached attempt · repeat without help for a baseline':'Baseline unverified · try again in a quiet place'):'Limited evidence · excluded from adaptive practice'}.</p>}
-    {score.coverage?.eligible===true&&<button type="button" className="min-h-11 text-sm underline" onClick={()=>{try{ignore(toggleExcluded(result.id));setIgnoreError(false)}catch{setIgnoreError(true)}}}>{ignored?'Include in practice on this device':'Exclude feedback on this device'}</button>}
-    {ignoreError&&<p role="alert">Could not save your review preference.</p>}
-    {!!score.coverage?.repaired&&<p className="mt-2 text-sm text-muted">Captions adjusted from your recording. Check the transcript for accuracy.</p>}
-    {!!missing.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Unscored skills</summary>{missing.map(name=><p key={name} className="mt-1">{name} · {score.coverage?.needsRecording.includes(name)?"Needs a usable recording":"Not enough verified evidence"}</p>)}</details>}
-    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='recording-estimate'?'Estimates from the saved recording and learner captions.':score.analytics.source==='mic-estimate'?'Live microphone estimates; timing can differ from the saved recording.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Confirmed fillers</dt><dd className="font-semibold">{fillerSummary(verifiedFillers)}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{(score.analytics.repeatedWords||[]).reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.elapsedPace!=null&&<div><dt>Pace with pauses</dt><dd className="font-semibold">{score.analytics.elapsedPace} words/min</dd></div>}{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥{score.analytics.source==='recording-estimate'?'0.36':'0.35'}s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking time</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
-    {verifiedFillers!==undefined&&!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
-    </details>
-    {result.recording && !selfReview && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={ordered} /></>}
-    {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
-      {score.quote && !ordered.some(s=>s.evidence?.includes(score.quote!)) && <p><strong>From your transcript:</strong> “{score.quote}”</p>}
-      <p><strong>Repeated words:</strong> {score.repeated?.join(', ') || 'None identified.'}</p>
-      {score.alternatives?.length ? <p><strong>Alternatives:</strong> {score.alternatives.join('; ')}</p> : null}
-      {score.behaviours?.filter(b=>b.status!=='unobserved').map(b=><p key={b.id}><strong className="capitalize">{b.id}</strong> · {b.status==='achieved'?'Achieved':'Practise'} · “{b.quote}” {b.note}</p>)}
-        <p><strong>Practise this:</strong> {coachingCopy(score.exercise,verifiedFillers)||'Review a verified goal before retrying.'}</p>
-    </div></details>}
-    {result.transcript.length > 0 && <details className="mt-4 rounded-xl border border-border px-4">
-      <summary className="flex min-h-11 cursor-pointer items-center font-medium">Full transcript</summary>
-      <div className="max-h-80 space-y-3 overflow-auto break-words pb-4 text-sm">
-        {fillerCues.length>0&&<p className="text-xs text-muted">Live captions can miss filler words. Tap a marked sound to hear it.</p>}
-        {result.transcript.map((turn,i)=>{
-          const cues=result.recording&&turn.speaker==='user'&&turn.startMs!=null&&turn.endMs!=null
-            ?fillerCues.filter(cue=>Number.isFinite(cue.second)&&cue.second>=turn.startMs!/1000&&cue.second<turn.endMs!/1000).slice(0,8):[]
-          return <div key={i}>
-            <p>{turn.startMs!=null&&plausibleTime(turn)&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker==='user'?'You':result.config.other}:</strong> {turn.text}</p>
-            {cues.length>0&&<div className="flex flex-wrap gap-x-4">
-              {cues.map(cue=><button key={cue.second} className="min-h-11 text-xs font-medium text-primary underline" onClick={()=>hear(Math.max(turn.startMs!/1000,cue.second-.6),Math.min(turn.endMs!/1000,cue.second+1),true)}>
-                {verifiedFillers===undefined?'Possible ':''}{cue.word} · {time(Math.floor(cue.second))}
-              </button>)}
-            </div>}
-          </div>
-        })}
-      </div>
-    </details>}
-    <div className="mt-4" data-web-retry>
-      {result.recording&&!selfReview&&opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5))}>Hear your opening</button>}
-      {repeat?<button className={secondary} onClick={()=>repeat(result.config)}>Retry this exercise</button>:
-        <Link className={secondary} state={{repeatId:result.id,reviewRetry:true,customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}} to={repeatPracticePath(result.config)}>Retry this exercise</Link>}
-    </div>
-    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">{!ignored&&weakest&&learnable(result)&&<Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link>}<Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
-    </div>
+      {(result.recording||result.transcript.length>0)&&<details className="report-sheet"><summary className="cursor-pointer font-medium">Recording and transcript</summary>
+        {result.recording&&!selfReview&&<RecordingPlayer key={result.id} id={result.id} transcript={result.transcript}/>}
+        <div className="my-2 max-h-80 space-y-2 overflow-auto break-words">{result.transcript.map((turn,i)=><p key={i}>
+          {turn.startMs!==undefined&&plausibleTime(turn)&&<small className="mr-2 text-muted">{time(Math.floor(turn.startMs/1000))}</small>}
+          <strong>{turn.speaker==='user'?'You':result.config.other}:</strong> {turn.text}</p>)}</div>
+      </details>}
+      <section className="report-sheet"><h3>Delivery check</h3>
+        <dl>
+          {verifiedFillers!==undefined&&<><dt>Confirmed fillers</dt><dd>{fillerSummary(verifiedFillers)}</dd></>}
+          {pace!==undefined&&<><dt>Speaking pace</dt><dd>{Math.round(pace)} words/min</dd></>}
+          {pauses!==undefined&&<><dt>{phoneMetrics?.pauses!==undefined?'Long pauses':'Pauses'}</dt><dd>{pauses}{phoneMetrics?.pauses!==undefined?' at least 1.8 seconds':''}</dd></>}
+          {unverified.length>0&&<><dt>Couldn’t verify</dt><dd>{unverified.join(' · ')}</dd></>}
+        </dl>
+      </section>
+    </>}
   </section>
 }
 
@@ -917,7 +978,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       <Link className="return-link" to={fromApply?"/studio/flow":"/studio/train"}>‹ Flow</Link>
       {result&&<div ref={practice.scorePanel} tabIndex={-1} className="space-y-4">
         {accepted?<Report sessions={workspace.sessions}/>:<p role="alert">This attempt couldn’t establish a reliable benchmark. Try again with a clear recording.</p>}
-        <Scorecard result={result} previous={previousComparable(workspace.sessions,result)} repeat={practice.retry}/>
+        <Scorecard result={result} repeat={practice.retry}/>
       </div>}
       {!accepted&&<>
         <h1 className="font-display text-3xl">Speaking check</h1>
@@ -936,7 +997,6 @@ export function PracticePage({ track:route }: { track: Track }) {
   const sampleOffer=buyer.id==='founder'
     ? 'QueuePilot routes support tickets and flags potential SLA breaches in an existing help desk. An optional pilot covers one queue.'
     : 'Relay is a shared task and handoff tool. It assigns owners, tracks due dates and surfaces overdue work. An optional pilot covers one workflow.'
-  const previous = practice.result ? previousComparable(workspace.sessions,practice.result) : undefined
   const applyHome=isFlow&&!sales&&!interview&&!studio&&!practice.result
   return <div className={applyHome?'flow-index':!active && (isFlow||presentation) ? 'flow-detail' : ''}>
     {!active && <>{isFlow ? applyHome?<><FlowTabs apply/>{homeActions}</>:studio||interview||sales?null:<>
@@ -966,7 +1026,7 @@ export function PracticePage({ track:route }: { track: Track }) {
       {!active&&!isFlow&&!negotiation&&!workplace&&!presentation&&!takeaway&&shortcut<0&&<MemoryPractice onRecording={setSoloBusy}/>}
       <LivePanel practice={practice} onReturn={pauseToHome} />
       {reviewRetry&&!active&&!practice.result&&<button className={button+' w-full'} disabled={!geminiConfigured||practice.recovering} onClick={()=>void practice.retry(reviewRetry,repeatResult)}>Start same prompt</button>}
-      {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} previous={previous} repeat={practice.retry} /></div>}
+      {practice.result && <div className="score-anchor" tabIndex={-1} ref={practice.scorePanel}>{practice.message && <p role="status" className="mb-3 text-sm text-muted">{practice.message}</p>}<Scorecard result={practice.result} repeat={practice.retry} /></div>}
       {interview&&<div hidden={active}><Interview key={pack??"general"} disabled={practice.recovering} start={practice.start} starPack={pack==="star"}/></div>}
       {!active&&applyHome&&shortcut<0&&applyList}
       {!active&&presentation&&<PresentationSetup key={pack??"general"} sessions={workspace.sessions} repeatId={repeatId} cue={application} pitchPack={pack==="pitch"} disabled={practice.recovering||!geminiConfigured} start={practice.start}/>}

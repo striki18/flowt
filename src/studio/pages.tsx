@@ -120,7 +120,7 @@ export function TrackPage() {
   })[0]
   if(session)return <>
     <Link className="return-link" to="/studio/track?section=history">‹ Session history</Link>
-    <Scorecard showBest key={session.id} result={session} previous={previousComparable(sessions,session)} />
+    <Scorecard showBest key={session.id} result={session} />
   </>
   if(groups.some(group=>group.some(([id])=>id===section)))return <>
     <Link className="return-link" to="/studio/track">‹ Track</Link>

@@ -1,5 +1,5 @@
-import {AttemptProgress} from './attempt-progress'
-import {coachingCopy,confirmedFillerCount,goalVerdict} from './assessment-display'
+import {Scorecard} from './practice'
+import {confirmedFillerCount,goalVerdict} from './assessment-display'
 import {get as readPreference} from "./library-store"
 import {isNarrator} from "./voice-files"
 import {speakLocal} from "./local-speech"
@@ -55,7 +55,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     ?level==='intermediate'?'Use a change of pace to highlight what matters to your listener.':'Keep the same meaning even when the listener disagrees.'
     :level==='intermediate'?'Connect your details and slow down on the main point.':'Use deliberate emphasis and finish with a memorable takeaway.'
 
-  const variation=review||title.startsWith('Replay · ')?'':recordingVariation(workspace.sessions,kind,title,level)
+  const variation=review?review.prompts[1]||'':title.startsWith('Replay · ')?'':recordingVariation(workspace.sessions,kind,title,level)
   const constraint=[baseConstraint,variation].filter(Boolean).join(' ')
   const [scored,score]=useState<Result|undefined>(initialScore)
   const coachedAttempt=useRef(previousResult??initialScore)
@@ -100,7 +100,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     const id=setTimeout(()=>setLatest(undefined),Math.max(0,latest.createdAt+expiry-Date.now()))
     return ()=>clearTimeout(id)
   },[latest])
-  async function start(){
+  async function start(exact?:SessionConfig){
     if(busy||recording||disabled)return
     if(activeCapture){setError('Finish your current recording first.');return}
     activeCapture=true
@@ -110,8 +110,8 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
       stream=await navigator.mediaDevices.getUserMedia({audio:true})
       if(!alive.current){activeCapture=false;stream.getTracks().forEach(t=>t.stop());return}
       const mic=stream, rec=new MediaRecorder(mic,{audioBitsPerSecond:48000})
-      const fresh=impromptu?topic(subject):subject
-      if(impromptu)setSubject(fresh)
+      const fresh=impromptu&&!exact?topic(subject):subject
+      if(impromptu&&!exact)setSubject(fresh)
       const recordedPrompt=impromptu?fresh+'. '+task:prompt
       const parts:Blob[]=[]
       recorder.current=rec
@@ -128,7 +128,7 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
         const audio=new Blob(parts,{type:rec.mimeType})
         if(!audio.size){setError('No audio captured. Check your microphone.');return}
         if(kind==="remix"&&Date.now()-createdAt<2000){setError("Record at least two seconds before continuing.");return}
-        const row={id:crypto.randomUUID(),title,variation,prompt:[recordedPrompt,baseConstraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
+        const row={id:crypto.randomUUID(),title:exact?.title??title,variation:exact?exact.prompts[1]||'':variation,prompt:exact?.context??[recordedPrompt,baseConstraint].filter(Boolean).join(" "),createdAt,duration:Date.now()-createdAt,audio}
         setBusy(true)
         try{
           await saveSolo(row)
@@ -162,7 +162,10 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>
-      {scored?<div className="mt-3 text-sm"><AttemptProgress result={scored} sessions={workspace.sessions}/><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
+      {scored?<Scorecard key={scored.id} result={scored} retryDisabled={busy||recording||disabled} repeat={config=>{
+        coachedAttempt.current=scored
+        void start(config)
+      }}/>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
     </div>}
   </details>
 }
