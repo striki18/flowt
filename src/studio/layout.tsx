@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import {useAccountSync} from './account'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { cloud, emptyWorkspace, getGeminiKey, type Workspace, type Settings } from './services'
+import { SpeechWorkerControl } from './speech-worker-control'
 
 export const panel = 'min-w-0 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6'
 export const button = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60'
@@ -147,6 +148,7 @@ export function StudioLayout() {
           <nav aria-label="Studio" className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 shadow-xs md:flex">
             {navigation.map(([id, label, icon]) => <NavLink key={id} to={id==='train'?flowTarget:`/studio/${id}`} className={({ isActive }) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 lg:px-3.5 text-sm font-medium ${isActive ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}>{id!=='notes'&&<Icon name={icon}/>} {label}</NavLink>)}
           </nav>
+          <SpeechWorkerControl />
         </div>
       </header>
       <main data-page={pathname.split("/").at(-1)} className="studio-main mx-auto w-full min-w-0 max-w-5xl flex-1 px-3.5 py-4 sm:px-5 sm:py-8">

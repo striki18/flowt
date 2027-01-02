@@ -1,14 +1,16 @@
 import { PAGE_ARTICLE_LIMIT, PAGE_DESCRIPTION_LIMIT, PAGE_TITLE_LIMIT, type PageSnapshot } from './nexus-store'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 
 const MAX_HTML_BYTES = 1024 * 1024
 const TIMEOUT_MS = 8000
 const BLOCKS = 'address, article, blockquote, div, h1, h2, h3, h4, h5, h6, li, p, pre, section, tr'
+const nativeArticle = registerPlugin<{ download(options: { url: string }): Promise<{ html: string }> }>('ReadArticle')
 
 function cleanText(text: string) {
   return text.replace(/[^\S\n]+/g, ' ').replace(/ *\n+ */g, '\n').trim()
 }
 
-function extractPage(html: string, full=false, preview?:URL): PageSnapshot & {image?:string} {
+function extractPage(html: string, full=false, preview?:URL, allowParagraphs=false): PageSnapshot & {image?:string} {
   // Template contents stay detached. Only extracted strings leave this function.
   const template = document.createElement('template')
   template.innerHTML = html
@@ -33,6 +35,13 @@ function extractPage(html: string, full=false, preview?:URL): PageSnapshot & {im
       if (text.length > articleText.length) articleText = text
     }
     if (articleText.length >= 60) break
+  }
+  if (articleText.length < 60 && allowParagraphs && !hasPassword) {
+    articleText = Array.from(content.querySelectorAll('p, blockquote'))
+      .filter(element => !element.parentElement?.closest('blockquote'))
+      .map(element => cleanText(element.textContent ?? ''))
+      .filter(Boolean)
+      .join('\n\n')
   }
   if (articleText.length < 60) articleText = ''
   if (!articleText && hasPassword) throw new Error('This page requires access before its text can be saved.')
@@ -106,6 +115,24 @@ export async function fetchPageSnapshot(input: string, signal: AbortSignal, purp
     signal.removeEventListener('abort', cancel)
     request.abort()
   }
+}
+
+export async function fetchReadingArticle(input: string, signal: AbortSignal): Promise<PageSnapshot> {
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`)
+  } catch {
+    throw new Error('Enter a valid article link.')
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error('Use a public HTTPS article link.')
+  }
+  url.hash = ''
+  if (Capacitor.getPlatform() !== 'android') return fetchPageSnapshot(url.href, signal)
+  signal.throwIfAborted()
+  const { html } = await nativeArticle.download({ url: url.href })
+  signal.throwIfAborted()
+  return extractPage(html, false, undefined, true)
 }
 
 export function canPreview(url:URL){

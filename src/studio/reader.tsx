@@ -11,7 +11,7 @@ import { installedVoices, voiceId, tappedOffset, sentenceAt, sentenceStarts } fr
 import { paginate, type Section, type Highlight } from "./pagination";
 import { displayCopy } from "./display-copy";
 import { PassageActions } from "./passage-actions";
-import { fetchPageSnapshot } from "./nexus-link-extraction";
+import { fetchReadingArticle } from "./nexus-link-extraction";
 import { memo, useMemo, useLayoutEffect, useEffect, useState, useRef } from "react";
 import { get, set, setMany, delMany, update, keys } from "./library-store";
 import { Link, useSearchParams } from "react-router";
@@ -358,10 +358,10 @@ export function Reader() {
       } else if (input === "URL") {
         const req = new AbortController();
         controller.current = req;
-        const snapshot = await fetchPageSnapshot(url.trim(), req.signal);
+        const snapshot = await fetchReadingArticle(url.trim(), req.signal);
         source = snapshot.articleText;
         if (!source) throw Error("Article text unavailable.");
-        title = snapshot.title || new URL(url.trim()).hostname;
+        title = snapshot.title || "Web article";
       } else {
         source = paste.trim();
         title = source.split("\n")[0].slice(0, 64);
@@ -392,9 +392,7 @@ export function Reader() {
       open(b);
     } catch (e) {
       if (!file && input === "URL")
-        warn(
-          "Could not import the article. Use a public HTTPS article that permits browser access, or paste its text.",
-        );
+        warn(e instanceof Error && e.message ? e.message : "Could not import the article. Try pasting the text.");
       else fail(e);
     } finally {
       lock(false);
@@ -896,7 +894,7 @@ export function Reader() {
             <>
               <input
                 required
-                type="url"
+                inputMode="url"
                 aria-label="Article URL"
                 placeholder="https://…"
                 className={field + " w-full"}
@@ -904,7 +902,7 @@ export function Reader() {
                 onChange={(e) => link(e.target.value)}
               />
               <p className="text-xs text-muted">
-                Public HTTPS articles · first 30,000 characters. If a site blocks access, paste the
+                Public HTTPS articles · first 30,000 characters. If a site requires access, paste the
                 text instead.
               </p>
             </>
