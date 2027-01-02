@@ -5,9 +5,5 @@
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  "forwardPorts": [8080],
-  "portsAttributes": {
-    "8080": { "label": "Flowt speech worker", "onAutoForward": "silent" }
-  },
   "postCreateCommand": "bash scripts/speech-evidence/codespace.sh install && bash scripts/speech-evidence/codespace.sh start"
 }

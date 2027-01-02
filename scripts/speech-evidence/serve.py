@@ -94,10 +94,7 @@ def analyse(data, cli, model, detector):
             "clipped": float(np.mean(np.abs(samples.astype(np.int32)) >= 32740))}
 
 
-def main():
-    token = os.environ["FLOWT_SPEECH_TOKEN"]
-    if len(token) < 24:
-        raise SystemExit("FLOWT_SPEECH_TOKEN must contain at least 24 characters")
+def load_models():
     assets = Path(__file__).resolve().parent / "assets"
     cli, model, acoustic = [
         str(Path(os.environ.get(key, assets / name)).resolve(strict=True))
@@ -111,6 +108,14 @@ def main():
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
     detector = ort.InferenceSession(acoustic, sess_options=options, providers=["CPUExecutionProvider"])
+    return cli, model, detector
+
+
+def main():
+    token = os.environ["FLOWT_SPEECH_TOKEN"]
+    if len(token) < 24:
+        raise SystemExit("FLOWT_SPEECH_TOKEN must contain at least 24 characters")
+    cli, model, detector = load_models()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
