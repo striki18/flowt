@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ "${1:-}" == install ]]; then
-    python -m venv .venv
+    python -m venv --clear .venv
     .venv/bin/pip install --no-cache-dir -r requirements.txt
     sh install-models.sh
     exit
@@ -11,6 +11,9 @@ fi
 
 [[ "${1:-}" == start ]]
 [[ -x .venv/bin/python && -s assets/filler.onnx ]] || exit 0
+if [[ -z "${FLOWT_SPEECH_TOKEN:-}" && -r "$HOME/.config/flowt-speech/token" ]]; then
+    export FLOWT_SPEECH_TOKEN="$(<"$HOME/.config/flowt-speech/token")"
+fi
 [[ -n "${FLOWT_SPEECH_TOKEN:-}" ]] || exit 0
 if curl --silent --fail --max-time 2 http://127.0.0.1:8080/healthz >/dev/null; then
     exit
