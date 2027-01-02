@@ -10,7 +10,11 @@ const statusLabel: Record<WorkerState, string> = {
   unavailable: 'Unavailable',
   unreachable: 'Codespace running. Worker unreachable.',
 }
-const endpoint = import.meta.env.VITE_FLOWT_WORKER_CONTROL_URL
+const previewHost = 'staging-codespace-speech-worker-flowt.vasnt1808.workers.dev'
+const endpoint = import.meta.env.VITE_FLOWT_WORKER_CONTROL_URL ||
+  (window.location.hostname === previewHost
+    ? 'https://fupjihyuizrovtuipkro.supabase.co/functions/v1/flowt-worker-control'
+    : '')
 const storageKey = 'flowt.private-speech-worker'
 
 async function control(action: 'status' | 'start' | 'stop', key: string, signal: AbortSignal) {
