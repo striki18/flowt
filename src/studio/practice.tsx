@@ -1,5 +1,5 @@
-import {ReportLine,ReportSlides} from './report-charts'
-import {firstLinkedAttempt,sessionComparison} from './track-progress'
+import {CommunicationComparison,DrillComparison,ReportSlides} from './report-charts'
+import {retryComparison} from './track-progress'
 import {androidRead,androidVoices,speakAndroid} from './android-read'
 import {AttemptProgress} from './attempt-progress'
 import {exhaustedRetries,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
@@ -145,25 +145,7 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
   const audioVerified=score.audioAnalyzed===true&&score.coverage?.eligible===true&&!score.coverage.uncertain&&!score.coverage.reviewTimes?.length
   const phoneMetrics=deliveryOnPhone(result)
   const review=sessionReview(result,[],measure)
-  const first=firstLinkedAttempt(result,sessions)
-  const before=first&&sessionReview(first,[],measure)
-  const common=review.rows.filter(row=>row.verdict!=='Unverified'&&before?.rows.some(prior=>prior.verdict!=='Unverified'&&prior.goal.label===row.goal.label))
-  const firstMet=common.filter(row=>before?.rows.find(prior=>prior.goal.label===row.goal.label)?.verdict==='Met').length
-  const finalMet=common.filter(row=>row.verdict==='Met').length
-  const pair:{skill:string;first:number;final:number;scale:number}[]=sessionComparison(result,sessions)
-    .filter(row=>row.skill!=='Speaking rate'&&row.skill!=='Pauses per minute').map(row=>({...row,scale:10}))
-  if(first){
-    const hasQuote=(row:Result,quote?:string)=>!!quote&&quote.trim().length>=3&&row.transcript.some(turn=>
-      turn.speaker==='user'&&turn.text.toLowerCase().includes(quote.trim().toLowerCase()))
-    const clarity=(row:Result)=>row.score.skills.find(skill=>skill.name==='Clarity'&&skill.value>=1&&skill.value<=10&&
-      skill.evidence?.some(quote=>hasQuote(row,quote)))
-    const composure=(row:Result)=>row.score.behaviours?.find(item=>item.id==='composure'&&item.status!=='unobserved'&&hasQuote(row,item.quote))
-    const firstClarity=clarity(first),finalClarity=clarity(result)
-    const firstComposure=composure(first),finalComposure=composure(result)
-    if(firstClarity&&finalClarity)pair.push({skill:'Clarity',first:firstClarity.value,final:finalClarity.value,scale:10})
-    if(firstComposure&&finalComposure)pair.push({skill:'Composure',first:Number(firstComposure.status==='achieved'),
-      final:Number(finalComposure.status==='achieved'),scale:1})
-  }
+  const comparison=retryComparison(result,sessions,measure)
   const text=(value?:string)=>displayCopy(coachingCopy(value,verifiedFillers))
   const anchor=(quote?:string)=>quote&&quote.trim().length>=3?result.transcript.find(turn=>turn.speaker==='user'&&
     turn.text.toLowerCase().includes(quote.trim().toLowerCase())):undefined
@@ -174,6 +156,7 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
   const teachingSkill=concerns[0]
   const developing=review.rows.filter(row=>row.verdict==='Not yet')
   const strengths=review.rows.filter(row=>row.verdict==='Met')
+  const workedBehaviours=(score.behaviours??[]).filter(item=>item.status==='achieved'&&anchor(item.quote)&&text(item.note))
   const applied=coaching?.response&&anchor(coaching.response.quote)?text(coaching.response.note):''
   const taskGoal=teachingSkill?.name==='Discovery'?/discover|priority|needs|pain/i:
     teachingSkill?.name==='Close'?/next step|clos/i:teachingSkill?.name==='Opener'?/open|reason for calling/i:undefined
@@ -247,7 +230,7 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
     </header>
     <ReportSlides label="Scorecard slides" slides={[
       {label:'Summary',content:<div className="score-summary">
-        <div className="report-summary-top"><strong>{strengths.length&&coachVisible?'Goals reviewed':'Session outcome'}</strong><span>{first||pair.length?'Retry':'First take'}</span></div>
+        <div className="report-summary-top"><strong>{strengths.length&&coachVisible?'Goals reviewed':'Session outcome'}</strong><span>{comparison.pair?'Retry':'First take'}</span></div>
         {coachVisible&&<><h3>{strengths.length?displayCopy(strengths[0].goal.label):score.status==='failed'?'Assessment unavailable':'No goals confirmed for this take'}</h3>
           {strengths[0]?.goal.note&&<p>{text(strengths[0].goal.note)}</p>}
           {strengths.length>1&&<ul>{strengths.slice(1,3).map(({goal})=><li key={goal.label}>✓ {displayCopy(goal.label)}</li>)}</ul>}</>}
@@ -256,16 +239,12 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
           {!retryDisabled&&<Link className="inline-flex min-h-11 items-center rounded-lg bg-card px-3 py-2 text-sm font-semibold text-foreground" to={nextDrill}>Next drill</Link>}
         </div>
       </div>},
-      {label:'Drill',content:<><h3>{result.config.track==='flow'?'Scenario goals':'Drill goals'}</h3>
-        {coachVisible&&first&&common.length&&!ignored?<><p className="text-sm">{firstMet} → {finalMet} of {common.length} comparable goals</p>
-          <ReportLine label="Matched goals met" maximum={common.length} points={[{label:'First take',value:firstMet},{label:'Final take',value:finalMet}]}/></>:
-          <p className="mt-2 text-sm text-muted">{pair.length?'These takes have communication feedback. The drill goals were reviewed once for the session.':'A comparable retry is needed to chart the same drill goals.'}</p>}</>},
+      {label:result.config.track==='flow'&&result.config.mode&&result.config.itemId!=='interview'?'Sales call':'Drill',content:<><h3>{result.config.track==='flow'?'Scenario goals':'Drill comparison'}</h3>
+        {coachVisible&&comparison.drill&&!ignored?<DrillComparison data={comparison.drill}/>:
+          <p className="report-chart-subtitle">{comparison.pair?'The saved takes do not share an assessed drill criterion.':'Repeat this exercise to compare the same drill goals.'}</p>}</>},
       {label:'Communication',content:<><h3>Communication</h3>
-        {coachVisible&&pair.length&&!ignored?<><p className="mt-1 text-xs text-muted">First (light) and final (dark) · matched coaching evidence</p>
-          <ul className="report-pair">{pair.map(row=><li key={row.skill}><strong className="text-xs">{row.skill==='Sentence flow'?'Flow':row.skill}</strong>
-            <span className="report-bar first" role="img" aria-label={'First take: '+(row.scale===1?(row.first?'Met':'Not yet'):row.first+' out of 10')}><i style={{width:100*row.first/row.scale+'%'}}/></span>
-            <span className="report-bar" role="img" aria-label={'Final take: '+(row.scale===1?(row.final?'Met':'Not yet'):row.final+' out of 10')}><i style={{width:100*row.final/row.scale+'%'}}/></span></li>)}</ul></>:
-          <p className="mt-2 text-sm text-muted">No comparable communication ratings yet.</p>}</>}
+        {coachVisible&&comparison.communication.length&&!ignored?<CommunicationComparison data={comparison.communication}/>:
+          <p className="report-chart-subtitle">No shared communication assessments yet.</p>}</>}
     ]}/>
     {selfReview&&<section className="report-sheet" aria-label="Self-review">
       <RecordingPlayer key={result.id} id={result.id}/>
@@ -291,7 +270,7 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
         {speechError&&<p role="status" className="mt-2 text-sm">{speechError}</p>}
       </section>
       <section className="report-findings"><h3><span aria-hidden="true">✓</span> What worked</h3>
-        {strengths.length?<ul>{strengths.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}</ul>:<p className="mt-1 text-muted">No supported strengths in this take yet.</p>}
+        {strengths.length||workedBehaviours.length?<ul>{workedBehaviours.slice(0,2).map(item=>observation(item.id[0].toUpperCase()+item.id.slice(1),item.note,item.quote))}{strengths.slice(0,3-Math.min(2,workedBehaviours.length)).map(({goal})=>observation(goal.label,goal.note,goal.quote))}</ul>:<p className="mt-1 text-muted">No supported strengths in this take yet.</p>}
       </section>
       <section className="report-findings"><h3><span aria-hidden="true">◇</span> What needs improvement</h3>
         {developing.length||improvement.length?<ul>{developing.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}
@@ -801,7 +780,7 @@ export function PracticePage({ track:route }: { track: Track }) {
   const repeatId=useLocation().state?.repeatId
   const repeatResult=workspace.sessions.find(s=>s.id===repeatId)
   const repeatConfig=repeatResult?.config
-  const reviewRetry=useLocation().state?.reviewRetry&&repeatConfig&&!["interview","solo","remix"].includes(repeatConfig.itemId)?repeatConfig:undefined
+  const reviewRetry=useLocation().state?.reviewRetry&&repeatConfig&&!["solo","remix"].includes(repeatConfig.itemId)?repeatConfig:undefined
   const custom=useLocation().state?.customConfig as SessionConfig|undefined
   const studio=isFlow&&!interview&&!sales&&(!!custom||['experiment','custom','remix','solo'].some(k=>search.has(k)))
   const [shortcut,setShortcut]=useState(custom||search.has('custom')?0:search.has('remix')?1:search.has('solo')?2:-1)

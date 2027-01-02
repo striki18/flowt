@@ -1,4 +1,4 @@
-import {ReportLine,ReportSlides} from './report-charts'
+import {CommunicationComparison,DrillComparison,ReportLine,ReportSlides} from './report-charts'
 import {sessionReview} from './session-review'
 import {excluded,learnable} from './comparison'
 import {assessmentLabel,confirmedFillerCount,goalVerdict} from './assessment-display'
@@ -6,8 +6,8 @@ import {useEffect,useMemo,useState} from 'react'
 import {Link} from 'react-router'
 import {Icon,button,panel,dateKey} from './layout'
 import {benchmarkState,benchmarkUrl} from './benchmark'
-import {trackProgress} from './track-progress'
-import {ComparisonGraph,NewWords} from './track-graphs'
+import {retryComparison,trackProgress} from './track-progress'
+import {NewWords} from './track-graphs'
 import type {Result} from './services'
 import {recommend} from './recommend'
 import './growth.css'
@@ -25,6 +25,10 @@ function GoalsTable({latest,columns}:{latest:Result;columns:{label:string,row?:R
  </table>
 }
 const verifiedFillersForTrack=(row:Result)=>confirmedFillerCount(row.score)
+const periods = [
+ {id:'1d',label:'Today'},{id:'7d',label:'Last 7 days'},{id:'30d',label:'Last 30 days'},
+ {id:'month',label:'This month'},{id:'year',label:'This year'},
+] as const
 const formatDuration=(seconds:number)=>{
  const minutes=Math.round(seconds/60)
  return minutes>=60?`${Math.floor(minutes/60)}h ${minutes%60}m`:minutes?`${minutes}m`:`${Math.round(seconds)}s`
@@ -32,29 +36,38 @@ const formatDuration=(seconds:number)=>{
 export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
  const {label}=benchmarkState(sessions)
  const [day,setDay]=useState(()=>new Date().toDateString())
+ const [period,setPeriod]=useState<typeof periods[number]['id']>('30d')
  useEffect(()=>{
    const refresh=()=>setDay(new Date().toDateString())
    const timer=window.setInterval(refresh,60_000)
    window.addEventListener('focus',refresh)
    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}
  },[])
- const {latest,latestPair,daily,today:todayCount,words}=useMemo(()=>trackProgress(spoken,new Date()),[spoken,day])
+ const {words}=useMemo(()=>trackProgress(spoken,new Date()),[spoken,day])
  const today=new Date()
- const start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-29)
+ const start=period==='year'?new Date(today.getFullYear(),0,1):
+   period==='month'?new Date(today.getFullYear(),today.getMonth(),1):
+     new Date(today.getFullYear(),today.getMonth(),today.getDate()-({'1d':0,'7d':6,'30d':29}[period]))
  const recent=spoken.filter(row=>row.finishedAt>=+start&&row.finishedAt<=+today&&!row.config.benchmark&&!excluded(row.id))
+ const latestRetry=useMemo(()=>[...spoken].filter(row=>row.finishedAt>=+start&&row.finishedAt<=+today)
+   .sort((a,b)=>b.finishedAt-a.finishedAt).map(row=>({row,...retryComparison(row,sessions,verifiedFillersForTrack)}))
+   .find(item=>item.drill||item.communication.length),[spoken,sessions,+start,day])
  const verified=recent.filter(learnable)
  const outcomes=recent.map(row=>({row,goals:sessionReview(row,[],verifiedFillersForTrack).rows}))
- const groups=new Map<string,{title:string;met:number;total:number}>()
+ const groups=new Map<string,{title:string;met:number;total:number;latest:Result}>()
  const observations=new Map<string,{name:string;met:number;gap:number;metExample?:Result;gapExample?:Result}>()
  for(const {row,goals} of outcomes){
    const reviewed=goals.filter(goal=>goal.verdict!=='Unverified')
-   if(!reviewed.length)continue
    const id=row.config.itemId
-   const title=row.config.mode&&row.config.track==='flow'?'Sales calls':row.config.title
-   const family=row.config.mode&&row.config.track==='flow'?'sales-calls':id
-   const group=groups.get(family)??{title,met:0,total:0}
-   group.total++
-   if(reviewed.length===goals.length&&reviewed.every(goal=>goal.verdict==='Met'))group.met++
+   const sales=row.config.mode&&row.config.track==='flow'&&id!=='interview'
+   const title=sales?row.config.callKind==='cold'?'Cold calls':'Sales calls':row.config.title
+   const family=sales?title+':'+row.config.mode:id
+   const group=groups.get(family)??{title:sales?title+' · '+row.config.mode: title,met:0,total:0,latest:row}
+   if(row.finishedAt>group.latest.finishedAt)group.latest=row
+   if(reviewed.length){
+     group.total++
+     if(reviewed.length===goals.length&&reviewed.every(goal=>goal.verdict==='Met'))group.met++
+   }
    groups.set(family,group)
    for(const {goal,verdict} of reviewed){
      const key=goal.label.trim().toLowerCase()
@@ -64,7 +77,7 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
      observations.set(key,entry)
    }
  }
- const drillRows=[...groups.values()].sort((a,b)=>b.total-a.total).slice(0,5)
+ const drillRows=[...groups.entries()].sort(([,a],[,b])=>b.latest.finishedAt-a.latest.finishedAt).slice(0,5)
  const byFrequency=(field:'met'|'gap')=>[...observations.values()].filter(item=>item[field]>1)
    .sort((a,b)=>b[field]-a[field]).slice(0,2)
  const strengths=byFrequency('met')
@@ -87,10 +100,11 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
  const points=cohort?.points.sort((a,b)=>a.at-b.at).slice(-6)??[]
  const next=verified.slice().sort((a,b)=>b.finishedAt-a.finishedAt).map(recommend).find(entry=>entry.weakest)
  const total=recent.reduce((sum,row)=>sum+row.duration,0)
- const groupsByWeek=Array.from({length:4},()=>0)
+ const slots=4, groupsByWeek=Array.from({length:slots},()=>0)
+ const periodLength=Math.max(1,+today-+start+1)
  for(const row of recent){
-   const age=Math.floor((+today-row.finishedAt)/86400000)
-   groupsByWeek[3-Math.min(3,Math.max(0,Math.floor(age/7)))]+=row.duration
+   const index=Math.min(slots-1,Math.floor(slots*(row.finishedAt-+start)/periodLength))
+   groupsByWeek[index]+=row.duration
  }
  const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7))
  const counts=new Map<string,number>()
@@ -105,18 +119,24 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
  })
  const sessionLink=(row:Result)=>url+'history&session='+encodeURIComponent(row.id)
  return <div className="report-stack track-dashboard">
-   <div className="track-title"><div><h1>Track</h1><p>Communication progress</p></div><span className="track-period">Last 30 days</span></div>
+   <div className="track-title"><div><h1>Track</h1><p>Communication progress</p></div>
+     <select className="track-period" aria-label="Track date range" value={period} onChange={event=>setPeriod(event.target.value as typeof period)}>
+       {periods.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
+     </select>
+   </div>
    <ReportSlides label="Track charts" slides={[
      {label:'Speaking trends',content:<><h3>Verified fillers</h3><p className="text-xs text-muted">Per 100 learner words · comparable first takes</p>
        {cohort?<><p className="mt-2 text-sm font-semibold">{points[0].value} → {points.at(-1)?.value}</p><ReportLine points={points.map(({value},i)=>({label:'Take '+(i+1),value}))} label="Verified filler rate"/>
          <p className="mt-2 text-xs text-muted">{cohort.label} · {points.length} included · {cohort.points.length} comparable sessions</p></>:
          <p className="mt-3 text-sm text-muted">A trend appears once two comparable first takes have verified filler and word counts.</p>}</>},
-     {label:'By drill',content:<><h3>By drill</h3><p className="text-xs text-muted">Sessions that met the exercise’s own goals</p>
-       {drillRows.length?<ul className="report-stat-list">{drillRows.map(row=><li key={row.title}><strong>{row.title}</strong><span>{row.met} / {row.total}</span>
-         <span className="report-bar" role="img" aria-label={row.met+' of '+row.total+' sessions met all goals'}><i style={{width:100*row.met/row.total+'%'}}/></span>
-       </li>)}</ul>:<p className="mt-3 text-sm text-muted">Reviewed sessions appear here.</p>}</>},
+     {label:'By drill',content:<><h3>Recent drills</h3><p className="report-chart-subtitle">Sessions that met the exercise’s own goals</p>
+       {drillRows.length?<ul className="report-stat-list report-recent">{drillRows.map(([key,row])=><li key={key}>
+         <Link to={sessionLink(row.latest)}>{row.title}</Link>
+         {row.total?<><span className="report-bar" role="img" aria-label={row.met+' of '+row.total+' sessions met all goals'}><i style={{width:100*row.met/row.total+'%'}}/></span>
+           <span>{row.met} / {row.total}</span></>:<span className="report-unreviewed">Awaiting review</span>}
+       </li>)}</ul>:<p className="mt-3 text-sm text-muted">No drills in this period.</p>}</>},
      {label:'Activity',content:<><h3>Practice time</h3><p className="mt-1 font-semibold">{formatDuration(total)} total</p>
-       {total>0&&<div className="report-week-bars" aria-label="Practice time by week">{groupsByWeek.map((seconds,index)=><span key={index}>
+       {total>0&&<div className="report-week-bars" aria-label="Practice time across the selected period">{groupsByWeek.map((seconds,index)=><span key={index}>
          <i style={{height:Math.round(52*seconds/Math.max(1,...groupsByWeek))+'px'}}/>{formatDuration(seconds)}</span>)}</div>}
        <div className="report-activity"><div><strong>{recent.length}</strong>Sessions</div><div><strong>{verified.length}</strong>With verified data</div><div><strong>{new Set(recent.map(row=>row.config.itemId)).size}</strong>Drills used</div></div>
        <details className="mt-3"><summary className="cursor-pointer text-sm">Activity by day</summary>
@@ -136,10 +156,14 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
      <Link to={url+'retention'}><Icon name="book"/>Review</Link>
      <Link to={url+'vocabulary'}><Icon name="book"/>Vocabulary</Link>
    </nav>
-   {(latestPair.length>0||daily.length>0)&&<details className="report-sheet"><summary className="cursor-pointer font-medium">Attempt progress</summary>
-     {latest&&latestPair.length>0&&<section className="mt-2"><Link to={sessionLink(latest)} className="font-semibold underline">{latest.config.title}</Link><ComparisonGraph rows={latestPair}/></section>}
-     {daily.length>0&&<section className="mt-2"><h3>Today so far · {todayCount}</h3><ComparisonGraph rows={daily} daily/></section>}
-   </details>}
+   {latestRetry&&<section className="report-sheet track-retry" aria-label="First vs final">
+     <div className="flex justify-between gap-2"><h3>First vs final</h3><Link className="text-primary underline text-xs" to={sessionLink(latestRetry.row)}>Session review</Link></div>
+     <p className="report-chart-subtitle mb-2">{latestRetry.row.config.title}</p>
+     <ReportSlides label="Retry comparisons" slides={[
+       ...(latestRetry.drill?[{label:'Drill',content:<DrillComparison data={latestRetry.drill}/>}]:[]),
+       ...(latestRetry.communication.length?[{label:'Communication',content:<CommunicationComparison data={latestRetry.communication}/>}]:[]),
+     ]}/>
+   </section>}
    <NewWords words={words}/>
  </div>
 }

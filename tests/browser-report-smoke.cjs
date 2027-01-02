@@ -34,6 +34,15 @@ const partial={
 }
 const changedPrompt={...final,id:'fixture-changed-prompt',finishedAt:now-4000,
   config:{...config,title:'Fixture changed prompt',context:'A different buyer objection'}}
+const internal={...final,id:'fixture-internal',finishedAt:now-4500,
+  config:{...config,track:'train',itemId:'state-point-first',mode:undefined,title:'Fixture in-session retries'},
+  transcript:[{speaker:'user',text:quote},{speaker:'coach',text:'Try again.'},{speaker:'user',text:quote}],
+  score:{...final.score,coachedFrom:undefined,breakdown:{task:['Clarity','Structure']},
+    coachingTakes:[
+      {first:0,last:0,prompt:0,ratings:[{skill:'Sentence flow',value:5,quote}]},
+      {first:2,last:2,prompt:0,ratings:[{skill:'Sentence flow',value:8,quote}]},
+    ]},
+}
 
 async function serve(directory){
   const root=resolve(directory)
@@ -73,11 +82,14 @@ async function check(browser,name,directory){
       }
     })
     await page.route('**/functions/v1/flowt-api',route=>route.fulfill({
-      json:{workspace:{sessions:[final,first,partial,changedPrompt],used:{},settings:{accent:'uk',record:true,readAloud:true}},geminiConfigured:true},
+      json:{workspace:{sessions:[final,first,partial,changedPrompt,internal],used:{},settings:{accent:'uk',record:true,readAloud:true}},geminiConfigured:true},
     }))
     const origin='http://127.0.0.1:'+server.address().port
     await page.goto(origin+'/studio/track')
+    await page.getByLabel('Track date range').selectOption('7d')
     await page.getByRole('button',{name:'By drill',exact:true}).click()
+    await page.getByRole('heading',{name:'Recent drills',exact:true}).waitFor()
+    await page.getByRole('region',{name:'First vs final',exact:true}).getByRole('button',{name:'Communication',exact:true}).click()
     await page.getByRole('button',{name:'Activity',exact:true}).click()
     await page.getByRole('link',{name:'Session history',exact:true}).click()
     await page.getByRole('button',{name:/Fixture sales call/}).first().click()
@@ -97,22 +109,27 @@ async function check(browser,name,directory){
     assert.ok(Math.abs(layout.width-layout.slideWidth)<=2)
     await card.getByRole('heading',{name:'What worked',exact:true}).waitFor()
     await card.getByRole('heading',{name:'What needs improvement',exact:true}).waitFor()
-    await card.getByRole('button',{name:'Drill',exact:true}).click()
-    await card.getByText('0 → 1 of 1 comparable goals').waitFor()
+    await card.getByRole('button',{name:'Sales call',exact:true}).click()
+    await card.getByRole('img',{name:/Matched goals met/}).waitFor()
     await card.getByRole('button',{name:'Communication',exact:true}).click()
     await card.getByRole('img',{name:'Final take: 8 out of 10'}).first().waitFor()
     assert.equal(await card.locator(':scope > :last-child h3').textContent(),'Delivery check')
     assert.equal(await card.getByText(/possible filler|filler clip/i).count(),0)
     await page.goto(origin+'/studio/track?section=history&session=fixture-missing')
     await card.getByText('Couldn’t verify',{exact:true}).waitFor()
-    await card.getByRole('button',{name:'Drill',exact:true}).click()
-    await card.getByText('A comparable retry is needed to chart the same drill goals.').waitFor()
+    await card.getByRole('button',{name:'Sales call',exact:true}).click()
+    await card.getByText('Repeat this exercise to compare the same drill goals.').waitFor()
     assert.equal(await card.locator('svg[aria-label^="Matched goals"]').count(),0)
     await page.goto(origin+'/studio/track?section=history&session=fixture-changed-prompt')
-    await card.getByRole('button',{name:'Drill',exact:true}).click()
-    await card.getByText('A comparable retry is needed to chart the same drill goals.').waitFor()
+    await card.getByRole('button',{name:'Sales call',exact:true}).click()
+    await card.getByText('Repeat this exercise to compare the same drill goals.').waitFor()
     await card.getByRole('button',{name:'Communication',exact:true}).click()
-    await card.getByText('No comparable communication ratings yet.').waitFor()
+    await card.getByText('No shared communication assessments yet.').waitFor()
+    await page.goto(origin+'/studio/track?section=history&session=fixture-internal')
+    await card.getByRole('button',{name:'Drill',exact:true}).click()
+    await card.getByRole('img',{name:/Flow: First take 5, Final take 8/}).waitFor()
+    await card.getByRole('button',{name:'Communication',exact:true}).click()
+    await card.getByRole('img',{name:'Final take: 8 out of 10'}).waitFor()
     assert.deepEqual(errors,[])
     console.log(name+': Track, paired scorecard, missing evidence and delivery order passed')
   }finally{

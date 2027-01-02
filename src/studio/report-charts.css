@@ -72,3 +72,32 @@
 .track-dashboard .track-insight details{padding-inline:.75rem}
 .track-dashboard .track-insight details+details{border-top:1px solid var(--color-border)!important}
 .track-dashboard .track-insight summary{min-height:2.65rem}
+
+.report-tabs{background:var(--color-secondary);border-radius:.76rem}
+.report-scorecard .report-tabs button{font-size:.77rem}
+.report-scorecard .report-tabs button:last-child{flex:1.3}
+.report-title{padding-top:0}
+.studio-main:has(.report-scorecard)>.return-link{margin-bottom:.35rem;min-height:2rem}
+.report-scorecard .report-slide{min-height:12rem}
+.report-slide h3{font-size:1.05rem;line-height:1.16;letter-spacing:-.015em}
+.report-chart-subtitle{font-size:.76rem;color:var(--color-muted);line-height:1.4;margin-top:.23rem}
+.report-chart-value{font-size:1.27rem;font-weight:700;margin-top:.38rem}
+.report-chart-value small{font-size:.7rem;font-weight:400;color:var(--color-muted)}
+.report-legend{display:flex;gap:.55rem;color:var(--color-muted);font-size:.69rem;margin-top:.63rem}
+.report-legend span::before{content:'';display:inline-block;width:.39rem;height:.39rem;margin-right:.21rem;border-radius:50%;background:#a9bfd8;vertical-align:.05rem}
+.report-legend span+span::before{background:#2b63ab}
+.report-pair{margin:.55rem 0 0;gap:.38rem}
+.report-pair li{display:grid;grid-template-columns:minmax(4.8rem,30%) minmax(0,1fr);gap:.4rem;align-items:center;font-size:.76rem}
+.report-bar-pair{display:grid;gap:.12rem}
+.report-bar-pair .report-bar{height:.32rem;background:color-mix(in srgb,var(--color-primary) 11%,var(--color-card))}
+.report-bar-pair .report-bar i{background:#2b63ab}
+.report-bar-pair .report-bar.first i{background:#a9bfd8;opacity:1}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .report-bar-pair .report-bar i,:root:is([data-theme=Black],[data-theme=Charcoal]) .report-legend span+span::before{background:#6499dc}
+:root:is([data-theme=Black],[data-theme=Charcoal]) .report-bar-pair .report-bar.first i{background:#91aac6}
+.report-chart-foot{border-top:1px solid var(--color-border);font-size:.7rem;color:var(--color-muted);padding-top:.43rem;margin-top:.65rem}
+.track-period{background:var(--color-card);cursor:pointer;min-height:2.4rem;padding-inline:.65rem}
+.report-recent li{grid-template-columns:minmax(6rem,36%) minmax(2rem,1fr) auto;gap:.42rem}
+.report-recent li a{line-height:1.17;overflow-wrap:anywhere}
+.report-recent li .report-bar{grid-column:auto}
+.report-unreviewed{grid-column:2/-1;text-align:right;color:var(--color-muted)}
+.track-retry .report-slide{padding:.65rem .7rem}

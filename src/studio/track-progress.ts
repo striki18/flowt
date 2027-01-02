@@ -2,6 +2,8 @@ import {trackSkills,audioTrackSkills,type TrackSkill} from '../../supabase/funct
 import {excluded,validScoredAttempt} from './comparison'
 import {coachingCopy,confirmedFillerCount} from './assessment-display'
 import type {Result} from './services'
+import {sameCoachingScenario} from '../../supabase/functions/flowt-api/coaching-rounds'
+import {sessionReview} from './session-review'
 
 type Metric = TrackSkill | 'Speaking rate' | 'Pauses per minute'
 export type Comparison = {skill:Metric;first:number;final:number;count:number}
@@ -54,10 +56,9 @@ function attemptPair(row:Result,byId:Map<string,Result>){
      seen.add(id)
      const previous=byId.get(id)
      if(!previous||!eligible(previous)||!sameRubric(previous,row)||previous.finishedAt>=row.finishedAt||
-       previous.config.itemId!==row.config.itemId||previous.config.track!==row.config.track||
-       previous.config.scenarioId!==row.config.scenarioId||previous.config.mode!==row.config.mode||
-       previous.config.level!==row.config.level||previous.config.context!==row.config.context||
-       JSON.stringify(previous.config.prompts)!==JSON.stringify(row.config.prompts))break
+       !sameCoachingScenario(previous.config,row.config)||previous.config.scenarioVersion!==row.config.scenarioVersion||
+       previous.config.variant!==row.config.variant||previous.config.recall!==row.config.recall||
+       previous.config.recallCue!==row.config.recallCue)break
      start=previous
      id=previous.score.coachedFrom
    }
@@ -70,7 +71,8 @@ function paired(row:Result,byId:Map<string,Result>):Comparison[]{
  if(!pair)return []
  const {start,firstTake,finalTake}=pair
  const startTake=start?.score.coachingTakes?.[0]
- const before=start?(startTake?takeRatings(start,startTake):[]):firstTake?takeRatings(row,firstTake):[]
+ const before=start?((start.score.coachingTakes?.length??0)>1&&startTake?takeRatings(start,startTake):finalRatings(start)):
+   firstTake?takeRatings(row,firstTake):[]
  const after=start?finalRatings(row):finalTake?takeRatings(row,finalTake):[]
  const result:Comparison[]=before.flatMap(({skill,value})=>{
    const match=after.find(r=>r.skill===skill)
@@ -107,8 +109,42 @@ export type NewWord={key:string;term:string;meaning:string;quote:string;at:numbe
 export function sessionComparison(row:Result,sessions:Result[]){
  return paired(row,new Map(sessions.map(session=>[session.id,session])))
 }
-export function firstLinkedAttempt(row:Result,sessions:Result[]){
- return attemptPair(row,new Map(sessions.map(session=>[session.id,session])))?.start
+export function retryComparison(row:Result,sessions:Result[],fillers=(result:Result)=>confirmedFillerCount(result.score)){
+ const byId=new Map(sessions.map(session=>[session.id,session]))
+ const pair=attemptPair(row,byId)
+ const communication:{skill:string;first:number;final:number;scale:number}[]=paired(row,byId)
+   .filter(item=>item.skill!=='Speaking rate'&&item.skill!=='Pauses per minute').map(item=>({...item,scale:10}))
+ const taskSkills=(row.score.breakdown?.task??[]).map(name=>skillNames[name]??name)
+ let drill:{label:string;first:number;final:number;scale:number;unit:string}|undefined
+ if(pair?.start){
+   const first=pair.start
+   const before=sessionReview(first,[],fillers).rows
+   const after=sessionReview(row,[],fillers).rows
+   const match=after.flatMap(item=>{
+     const prior=before.find(old=>old.goal.label===item.goal.label)
+     return prior&&prior.verdict!=='Unverified'&&item.verdict!=='Unverified'?[{first:prior.verdict,final:item.verdict}]:[]
+   })
+   if(match.length)drill={label:'Comparable goals met',first:match.filter(item=>item.first==='Met').length,
+     final:match.filter(item=>item.final==='Met').length,scale:match.length,unit:'goals'}
+   if((first.score.coachingTakes?.length??0)<=1&&(row.score.coachingTakes?.length??0)<=1&&validScoredAttempt(first)&&validScoredAttempt(row)){
+     const clarity=(result:Result)=>result.score.skills.find(skill=>skill.name==='Clarity'&&skill.value>=1&&skill.value<=10&&
+       skill.evidence?.some(quote=>anchored(result,quote)))
+     const composure=(result:Result)=>result.score.behaviours?.find(item=>item.id==='composure'&&item.status!=='unobserved'&&
+       item.quote&&anchored(result,item.quote))
+     const oldClarity=clarity(first),newClarity=clarity(row)
+     const oldComposure=composure(first),newComposure=composure(row)
+     if(oldClarity&&newClarity)communication.push({skill:'Clarity',first:oldClarity.value,final:newClarity.value,scale:10})
+     if(oldComposure&&newComposure)communication.push({skill:'Composure',first:Number(oldComposure.status==='achieved'),
+       final:Number(newComposure.status==='achieved'),scale:1})
+   }
+ }
+ // In-session goals were assessed once. Use the saved per-take coaching
+ // criterion for the drill line when both ends have evidence for it.
+ if(!drill&&pair){
+   const tracked=communication.find(item=>taskSkills.includes(item.skill)&&item.scale===10)
+   if(tracked)drill={...tracked,label:tracked.skill,unit:'rating'}
+ }
+ return {pair,drill,communication,feedback:retryFeedback(row,byId)}
 }
 export function trackProgress(sessions:Result[],now=new Date()){
  const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime()

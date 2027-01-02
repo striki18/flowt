@@ -1,4 +1,5 @@
 import {useId,useRef,useState,type ReactNode} from 'react'
+import type {retryComparison} from './track-progress'
 import './report-charts.css'
 
 export function ReportSlides({label,slides}:{label:string;slides:{label:string;content:ReactNode}[]}){
@@ -34,4 +35,31 @@ export function ReportLine({points,maximum,label}:{points:{label:string;value:nu
    </svg>
    <figcaption>{points.map(point=><span key={point.label}>{point.label}</span>)}</figcaption>
  </figure>
+}
+
+export function DrillComparison({data}:{data:NonNullable<ReturnType<typeof retryComparison>['drill']>}){
+ const label=data.unit==='goals'?'Goals met':data.label==='Sentence flow'?'Flow':data.label
+ return <>
+   <p className="report-chart-subtitle">{label} · {data.unit==='goals'?'matched goals':'coaching rating'}</p>
+   <p className="report-chart-value">{data.first} → {data.final} <small>of {data.scale}</small></p>
+   <ReportLine label={data.unit==='goals'?'Matched goals met':label} maximum={data.scale}
+     points={[{label:'First take',value:data.first},{label:'Final take',value:data.final}]}/>
+ </>
+}
+
+export function CommunicationComparison({data}:{data:ReturnType<typeof retryComparison>['communication']}){
+ return <>
+   <p className="report-chart-subtitle">First vs final · matched coaching evidence</p>
+   <div className="report-legend"><span>First</span><span>Final</span></div>
+   <ul className="report-pair">{data.map(row=><li key={row.skill}>
+     <span>{row.skill==='Sentence flow'?'Flow':row.skill}</span>
+     <div className="report-bar-pair">
+       {(['first','final'] as const).map(take=><span key={take} className={'report-bar '+take} role="img"
+         aria-label={(take==='first'?'First':'Final')+' take: '+(row.scale===1?(row[take]?'Met':'Not yet'):row[take]+' out of 10')}>
+         <i style={{width:100*row[take]/row.scale+'%'}}/>
+       </span>)}
+     </div>
+   </li>)}</ul>
+   <p className="report-chart-foot">Only skills reviewed on both takes are shown.</p>
+ </>
 }
