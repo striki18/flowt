@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { button, Icon, secondary } from './layout'
 
-type WorkerState = 'stopped' | 'starting' | 'ready' | 'stopping' | 'unavailable'
+type WorkerState = 'stopped' | 'starting' | 'ready' | 'stopping' | 'unavailable' | 'unreachable'
 const statusLabel: Record<WorkerState, string> = {
   stopped: 'Stopped',
   starting: 'Starting…',
   ready: 'Ready',
   stopping: 'Stopping…',
   unavailable: 'Unavailable',
+  unreachable: 'Codespace running. Worker unreachable.',
 }
 const endpoint = import.meta.env.VITE_FLOWT_WORKER_CONTROL_URL
 const storageKey = 'flowt.private-speech-worker'
@@ -88,7 +89,7 @@ export function SpeechWorkerControl({ reveal }: { reveal: boolean }) {
         <div className="flex flex-wrap gap-2">
           {state === 'stopped'
             ? <button type="button" className={button} disabled={checking} onClick={() => void change('start')}>Start worker</button>
-            : <button type="button" className={secondary} disabled={checking || (state !== 'ready' && state !== 'starting')} onClick={() => void change('stop')}>Stop worker</button>}
+            : <button type="button" className={secondary} disabled={checking || (state !== 'ready' && state !== 'starting' && state !== 'unreachable')} onClick={() => void change('stop')}>Stop worker</button>}
           <button type="button" className={secondary} disabled={checking} onClick={() => setRefresh(value => value + 1)}>Check status</button>
           <button type="button" className={secondary} onClick={() => {
             sessionStorage.removeItem(storageKey)

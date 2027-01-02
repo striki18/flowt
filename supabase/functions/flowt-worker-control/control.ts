@@ -1,4 +1,4 @@
-type WorkerState = 'stopped' | 'starting' | 'ready' | 'stopping' | 'unavailable'
+type WorkerState = 'stopped' | 'starting' | 'ready' | 'stopping' | 'unavailable' | 'unreachable'
 
 const controlHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -64,11 +64,12 @@ export function workerControl(env: (name: string) => string, request = fetch) {
       if (state === 'ShuttingDown') return respond({ state: 'stopping' })
       if (['Queued', 'Provisioning', 'Starting', 'Rebuilding', 'Updating'].includes(state)) return respond({ state: 'starting' })
       if (state !== 'Available') return respond({ state: 'unavailable' })
-      const ready = await request('https://' + name + '-8080.app.github.dev/healthz', {
+      const health = await request('https://' + name + '-8080.app.github.dev/healthz', {
         signal: AbortSignal.timeout(5000),
-        redirect: 'error',
-      }).then(async res => res.status === 200 && (await res.text()) === '').catch(() => false)
-      return respond({ state: ready ? 'ready' : 'starting' })
+        redirect: 'manual',
+      }).catch(() => undefined)
+      if (health && health.status === 200 && (await health.text()) === '') return respond({ state: 'ready' })
+      return respond({ state: 'unreachable' })
     } catch (error) {
       if (error instanceof SyntaxError) return respond({ error: 'Invalid request.' }, 400)
       return respond({ error: 'Could not reach the speech worker controls.' }, 502)

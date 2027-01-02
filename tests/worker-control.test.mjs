@@ -44,7 +44,7 @@ test('worker is ready only after its HTTPS health check, and can stop on request
     assert.equal(url, 'https://api.github.com/user/codespaces/flowt-test/stop')
     return new Response(null, { status: 200 })
   })
-  assert.deepEqual(await (await handle(req('status'))).json(), { state: 'starting' })
+  assert.deepEqual(await (await handle(req('status'))).json(), { state: 'unreachable' })
   health = new Response(null, { status: 200 })
   assert.deepEqual(await (await handle(req('status'))).json(), { state: 'ready' })
   assert.deepEqual(await (await handle(req('stop'))).json(), { state: 'stopping' })
