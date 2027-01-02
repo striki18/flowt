@@ -23,6 +23,7 @@ import { recommend, Scorecard, textField } from './practice'
 import { previousComparable, samePracticeConditions, validScoredAttempt } from './comparison'
 import { getGeminiKey, saveGeminiKey, type Accent, type Result, type Track } from './services'
 import {ProviderKeys} from './provider-keys'
+import {SpeechWorkerControl} from './speech-worker-control'
 
 const badge = 'inline-flex rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-primary'
 
@@ -217,6 +218,7 @@ export function SettingsPage() {
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Accent">{accents.map(item=><button key={item.id} className={settings.accent===item.id?button:secondary} aria-pressed={settings.accent===item.id} onClick={()=>patchSettings({accent:item.id})}>{item.name}</button>)}</div>
       </section></fieldset></details>
         <DeviceCheck/>
+        <SpeechWorkerControl reveal={params.get('worker') === '1'}/>
       </div>
       <h2>Read</h2><div className="settings-group"><VoiceSettings/></div>
       <h2>Drop</h2><div className="settings-group">

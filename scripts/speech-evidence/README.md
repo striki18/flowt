@@ -24,4 +24,12 @@ On managed Linux Python hosting that builds from source, run `pip install -r req
 
 Use the host's HTTPS endpoint with a path of `/analyse` for the deployed backend. Verify `/healthz` returns 200, an unauthenticated `POST /analyse` returns 401, and an authenticated synthetic recording is accepted by the deployed backend before turning on the production integration.
 
+## Private Codespaces testing
+
+Use the `.devcontainer/speech-worker/devcontainer.json` configuration with a two-core machine and a short idle timeout. Set a Codespaces spending limit that blocks paid usage before creating the machine. Set `FLOWT_SPEECH_TOKEN` as a Codespaces secret restricted to this repository. The first setup installs the models on the remote machine. The worker starts again with the Codespace, and no local Docker daemon is required.
+
+For requests from the Flowt backend, expose port 8080 through the Codespaces HTTPS proxy. The `/analyse` route requires the worker token on every request. Set `FLOWT_SPEECH_URL` to that HTTPS URL with the `/analyse` path. Test both authorised and unauthorised requests before sending any personal recording.
+
+For the settings controls, set `FLOWT_CODESPACE_NAME` to the one private Codespace managed by the backend. Configure `FLOWT_CODESPACE_TOKEN` with a separate fine-grained GitHub token limited to the Flowt repository and the permissions needed to read and start or stop a Codespace. Set `FLOWT_WORKER_CONTROL_KEY` to a separate randomly generated key on the backend. Build the private client with `VITE_FLOWT_WORKER_CONTROL_URL` pointing to the `flowt-worker-control` Edge Function. The panel is opened at `/studio/settings?worker=1`. It stores the entered control key for the browser session. The GitHub token stays on the backend.
+
 If verification fails, dialogue with readable learner captions can still receive content feedback. Unverified filler and pause claims cannot affect grades or build retention targets. Recorded-only sessions can retry when the worker is available. Existing saved attempts retain their original evidence.

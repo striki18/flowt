@@ -5,3 +5,6 @@ verify_jwt = false
 [functions.flowt-audio-expiry]
 # Validates a dedicated scheduler token against Vault.
 verify_jwt = false
+
+[functions.flowt-worker-control]
+verify_jwt = false
