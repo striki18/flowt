@@ -95,3 +95,74 @@ export function coachingTakes(turns:Turn[], timed=false, retries:number[]=[]){
   }
   return takes
 }
+
+export function applicationDebrief(c:Pick<PracticeConfig,'track'|'itemId'>){
+  return c.track==='flow'||['custom-conversation','presentation','remix','solo'].includes(c.itemId)
+}
+
+export function uninterruptedApplication(c:Pick<PracticeConfig,'track'|'itemId'|'context'>){
+  if(c.track==='flow'||c.itemId==='custom-conversation')return true
+  if(c.itemId==='presentation'){
+    try{return JSON.parse(c.context)?.style!=='Guided'}catch{return true}
+  }
+  return false
+}
+
+type DebriefScore={
+  status?:string
+  goals?:{label:string;status:string;quote?:string}[]
+  coaching?:{suggestion:string;why?:string;example:string;quote:string}
+}
+type DebriefTurn=Turn
+
+const prompts={
+  close:['Offer one concrete next step and ask the other person to confirm it.',
+    'A specific next step gives both of you something clear to agree to.',
+    'Would a 15-minute follow-up on Tuesday work, or is there a better time?'],
+  probe:['Ask one follow-up about the priority the buyer just mentioned.',
+    'A follow-up checks what the buyer actually needs before you pitch.',
+    'Where does that cause the most trouble in your current process?'],
+  open:['Put the reason for calling in your first sentence, then give the buyer room to respond.',
+    'The buyer can decide quickly whether the conversation is relevant.',
+    'I’m calling to see whether missed appointments are an issue for your team. Is that something you’re working on?'],
+  objection:['Acknowledge the concern, then ask one question that clarifies it.',
+    'That gives you a chance to address the real objection without guessing.',
+    'That makes sense. Is your main concern the time it would take to switch?'],
+  pitch:['Connect one benefit to the priority the buyer mentioned and check whether it matters.',
+    'A benefit tied to their priority is easier to evaluate than a list of features.',
+    'You mentioned losing time on manual follow-ups. Would reducing that work make a difference for your team?'],
+  route:['State who you are and why you’re calling, then ask for the appropriate next step.',
+    'A clear reason makes it easier for the person screening the call to route it.',
+    'I’m calling about how your team handles reminders. Who would be the right person to speak with?'],
+  interview:['Give your answer first, then name one action you personally took and its result.',
+    'The interviewer can follow your contribution and assess it against the role.',
+    'My role was to coordinate the handover. I wrote the checklist and confirmed who owned each step.'],
+  presentation:['State the main point early and close with what you want the audience to take away.',
+    'A clear beginning and ending make the presentation easier to follow and remember.',
+    'My recommendation is to run a short pilot. The next step is to agree on one success measure.'],
+  general:['Lead with the point you want the other person to understand, then give one reason.',
+    'The listener can follow the ask immediately and understand why it matters.',
+    'I’d like us to agree on one next step today, so we both know what happens after this.'],
+} as const
+
+export function debriefFor(c:Pick<PracticeConfig,'track'|'itemId'|'mode'>,score:DebriefScore,turns:DebriefTurn[]){
+  if(!applicationDebrief(c))return
+  const coaching=score.coaching
+  if(coaching?.suggestion?.trim()&&coaching.why?.trim()&&coaching.example?.trim()){
+    return {...coaching,why:coaching.why}
+  }
+  const learner=turns.filter(turn=>turn.speaker==='user'&&/[\p{L}\p{N}]/u.test(turn.text))
+  if(!learner.length)return
+  const goals=score.goals?.filter(goal=>goal.status==='developing')??[]
+  const patterns=[['close',/next step|follow.up|close|callback/i],['objection',/objection|pushback/i],
+    ['probe',/priorit|discover|question|listen/i],['open',/opener|reason for calling|opening/i]] as const
+  const matched=c.track==='flow'&&c.itemId!=='interview'?patterns.find(([,pattern])=>goals.some(goal=>pattern.test(goal.label))):undefined
+  const byMode:Partial<Record<string,keyof typeof prompts>>={opener:'open',permission:'open',objection:'objection',
+    probing:'probe',pitching:'pitch',closing:'close','follow-up':'close',gatekeeper:'route','ai-screener':'route',call:'close'}
+  const key=c.itemId==='interview'?'interview':c.itemId==='presentation'?'presentation':
+    matched?.[0]??(c.track==='flow'?byMode[c.mode??'']:'general')??'general'
+  const [suggestion,why,example]=prompts[key]
+  const goal=matched&&goals.find(g=>matched[1].test(g.label)&&g.quote&&learner.some(t=>t.text.includes(g.quote!)))
+  const quote=(goal&&goal.quote)||learner.at(-1)!.text.trim().split(/\s+/).slice(0,10).join(' ')
+  return {suggestion,why,example,quote}
+}

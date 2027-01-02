@@ -1,9 +1,10 @@
 import {AttemptProgress} from './attempt-progress'
-import {exhaustedRetries,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
+import {debriefFor,exhaustedRetries,scenarioSeconds,uninterruptedApplication} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {repeatPracticePath} from './retention'
 import {ConversationEntry} from './conversation-entry'
 import {coachingCopy,confirmedFillerCount,fillerSummary,goalVerdict} from './assessment-display'
 import {sessionReview} from './session-review'
+import {useDebriefVoice} from './debrief-voice'
 import {keepAudioRunning} from "./background-audio"
 import {onPhone} from "./phone-reminders"
 import {FlowTabs} from './flow-tabs'
@@ -26,7 +27,7 @@ import {DailyWorkout,Remix,Replay} from './workouts'
 import { MemoryPractice, SoloPractice } from './solo'
 import { saveSession } from './practice-local'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useSearchParams, useLocation } from 'react-router'
+import { Link, useBlocker, useSearchParams, useLocation, useNavigate } from 'react-router'
 import {sessionVariation,spokenTargets} from './retention'
 import { buyerContext, buyers, promptFor, categories, drills, modes, salesLevels, trainLevelChallenge, type TrainDifficulty } from './catalog'
 import { buildFlowConfig, followUpBrief, scenarioVersion } from './scenario-depth'
@@ -123,7 +124,8 @@ function SaveInsight({result,skill}:{result:Result;skill:Skill}){
 }
 
 export function Scorecard({ result, previous, repeat, showBest }: { result: Result; previous?: Result; repeat?:(c:SessionConfig)=>void; showBest?:boolean }) {
-  const reviewSessions=useStudio().workspace.sessions
+  const {workspace:{sessions:reviewSessions,settings}}=useStudio()
+  const navigate=useNavigate()
   const score = JSON.parse(JSON.stringify(result.score,(key,value)=>typeof value==="string"&&key!=="model"&&key!=="source"?displayCopy(value):value)) as Result["score"]
   const { drill, weakest } = recommend(result)
   const [ignored,ignore]=useState(()=>excluded(result.id))
@@ -141,12 +143,18 @@ export function Scorecard({ result, previous, repeat, showBest }: { result: Resu
   const verifiedFillers=confirmedFillerCount(result.score)
   const review=sessionReview(result,reviewSessions,row=>confirmedFillerCount(row.score))
   const fillerCues=score.coverage?.events||[]
+  const partialFillerCount=score.coverage?.fillersVerified===false&&verifiedFillers===undefined&&fillerCues.length
+    ?fillerCues.length:undefined
   const feedback=coachingCopy(score.feedback,verifiedFillers)
   const coached=score.coaching&&coachingCopy(score.coaching.suggestion+' '+(score.coaching.why??'')+' '+score.coaching.example,verifiedFillers)?score.coaching:undefined
+  const applyCorrection=debriefFor(result.config,{...score,coaching:coached},result.transcript)
+  const speech=applyCorrection?[applyCorrection.suggestion,applyCorrection.why,'For example: '+applyCorrection.example].join(' '):''
+  const debriefVoice=useDebriefVoice(speech,settings.accent,!!repeat&&settings.readAloud)
+  const beforeRetry=(start:()=>void)=>void debriefVoice.beforeRetry(start,settings.readAloud)
+  const visibleCorrection=applyCorrection??coached
   const applied=coached?.response&&coachingCopy(coached.response.suggestion+' '+coached.response.note,verifiedFillers)?coached.response:undefined
   const interviewDebrief=result.config.itemId==='interview'&&result.transcript.slice().reverse().find(turn=>turn.speaker==='coach'&&/^coach feedback\b/i.test(turn.text.trim()))?.text.replace(/^\s*coach feedback\s*[:.\-–]?\s*/i,'')
   const partial=score.status==='insufficient_evidence'&&score.goals?.some(goal=>goalVerdict(goal,verifiedFillers)!=='Unverified')
-  const replayTimes=[...new Set([...(score.coverage?.reviewTimes||[]),...(verifiedFillers===undefined?score.coverage?.events?.map(e=>e.second)||[]:[])])].filter(t=>Number.isFinite(t)&&t>=0&&t<result.duration).sort((a,b)=>a-b)
   const ordered=[...score.skills].filter(skill=>[skill.issue,skill.correction,skill.impact].every(copy=>!copy||coachingCopy(copy,verifiedFillers))).sort((a,b)=>a.value-b.value)
   return <section className="result-card min-w-0 rounded-3xl border border-border bg-card p-4 shadow-xs sm:p-6">
     <h2 className="sr-only">Session scorecard</h2>
@@ -186,10 +194,13 @@ export function Scorecard({ result, previous, repeat, showBest }: { result: Resu
       </details>)}
     </section>
     <AttemptProgress result={result} sessions={reviewSessions} fillers={verifiedFillers} showBest={showBest}/>
-    {coached&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
+    {visibleCorrection&&<section className="my-4 space-y-1 text-sm" aria-label="Coach’s correction">
       <h4 className="font-semibold">Coach’s correction</h4>
       {applied&&!score.coachingTakes?.some(take=>take.verdict)&&<p><strong>{applied.verdict==='applied'?'Applied on retry':'Still needs practice'}</strong> · {applied.suggestion} {applied.note} “{applied.quote}”</p>}
-      <p>{coached.suggestion}</p>{coached.why&&<p className="text-muted">{coached.why}</p>}<p>“{coached.example}”</p>
+      <p>{visibleCorrection.suggestion}</p>{visibleCorrection.why&&<p className="text-muted">{visibleCorrection.why}</p>}<p>“{visibleCorrection.example}”</p>
+      {applyCorrection&&<><button type="button" className={secondary} disabled={debriefVoice.playing} onClick={()=>void debriefVoice.play()}>
+        {debriefVoice.playing?'Playing feedback…':'Play feedback'}</button>
+        {debriefVoice.unavailable&&<p role="status" className="text-muted">Audio unavailable. You can read the feedback above.</p>}</>}
     </section>}
     {interviewDebrief&&<section className="my-3 text-sm" aria-label="Spoken interview feedback"><h4 className="font-semibold">Interviewer debrief</h4><p>{interviewDebrief}</p></section>}
     {score.breakdown&&<p className="my-3 text-sm">{feedback}</p>}
@@ -227,9 +238,8 @@ export function Scorecard({ result, previous, repeat, showBest }: { result: Resu
     {ignoreError&&<p role="alert">Could not save your review preference.</p>}
     {!!score.coverage?.repaired&&<p className="mt-2 text-sm text-muted">Captions adjusted from your recording. Check the transcript for accuracy.</p>}
     {!!missing.length&&<details className="mt-3 text-sm text-muted"><summary className="cursor-pointer">Unscored skills</summary>{missing.map(name=><p key={name} className="mt-1">{name} · {score.coverage?.needsRecording.includes(name)?"Needs a usable recording":"Not enough verified evidence"}</p>)}</details>}
-    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='recording-estimate'?'Estimates from the saved recording and learner captions.':score.analytics.source==='mic-estimate'?'Live microphone estimates; timing can differ from the saved recording.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Confirmed fillers</dt><dd className="font-semibold">{fillerSummary(verifiedFillers)}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{(score.analytics.repeatedWords||[]).reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.elapsedPace!=null&&<div><dt>Pace with pauses</dt><dd className="font-semibold">{score.analytics.elapsedPace} words/min</dd></div>}{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥{score.analytics.source==='recording-estimate'?'0.36':'0.35'}s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking time</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
-    {result.recording&&!!replayTimes.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Review possible hesitations</summary><p>These sounds may be ordinary speech. They weren’t counted.</p><div className="flex flex-wrap gap-2">{replayTimes.map(t=><button key={t} className={secondary} onClick={()=>window.dispatchEvent(new CustomEvent('flowt:seek',{detail:{id:result.id,time:Math.max(0,t-.8),end:t+1}}))}>{time(Math.floor(t))}.{Math.floor(t*10)%10}</button>)}</div></details>}
-    {verifiedFillers!==undefined&&!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
+    {score.analytics&&<div className="mt-4 rounded-xl border border-border bg-background p-3 text-sm"><h3 className="font-semibold">Measured speech</h3><p className="mt-1 text-xs text-muted">{score.analytics.source==='recording-verified'?'Timing checked against learner audio.':score.analytics.source==='recording-estimate'?'Estimates from the saved recording and learner captions.':score.analytics.source==='mic-estimate'?'Live microphone estimates; timing can differ from the saved recording.':'Transcript counts; no reliable audio timing available.'}</p><dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"><div><dt>Words</dt><dd className="font-semibold">{score.analytics.words}</dd></div><div><dt>Confirmed fillers</dt><dd className="font-semibold">{partialFillerCount?partialFillerCount+' confirmed · total unverified':fillerSummary(verifiedFillers)}</dd></div><div><dt>Adjacent repeats</dt><dd className="font-semibold">{(score.analytics.repeatedWords||[]).reduce((n,x)=>n+x.count,0)}</dd></div>{score.analytics.elapsedPace!=null&&<div><dt>Pace with pauses</dt><dd className="font-semibold">{score.analytics.elapsedPace} words/min</dd></div>}{score.analytics.wordsPerMinute!=null&&<div><dt>Active speech pace</dt><dd className="font-semibold">{score.analytics.wordsPerMinute} words/min</dd></div>}{score.analytics.pauses&&<div><dt>Pauses ≥{(score.analytics.source==='recording-estimate'||score.analytics.source==='recording-verified')?'0.36':'0.35'}s</dt><dd className="font-semibold">{score.analytics.pauses.count} ({score.analytics.pauses.perMinute}/min) · avg {score.analytics.pauses.averageSeconds}s</dd></div>}{score.analytics.speakingSeconds!=null&&<div><dt>Speaking time</dt><dd className="font-semibold">{score.analytics.speakingSeconds}s</dd></div>}{score.analytics.responseLatency&&<div><dt>Response delay (estimate)</dt><dd className="font-semibold">{(score.analytics.responseLatency.medianMs/1000).toFixed(1)}s · {score.analytics.responseLatency.samples} replies</dd></div>}{score.analytics.targetAccuracy&&<div><dt>Target words found</dt><dd className="font-semibold">{score.analytics.targetAccuracy.matched}/{score.analytics.targetAccuracy.total}</dd></div>}</dl></div>}
+    {(verifiedFillers!==undefined||partialFillerCount!==undefined)&&!!score.coverage?.events?.length&&<details className="mt-2 text-sm"><summary className="cursor-pointer">Filler examples · estimated times</summary><p className="mt-1">{score.coverage.events.map(e=>time(Math.floor(e.second))+' “'+e.word+'”').join(' · ')}</p></details>}
     </details>
     {result.recording && !selfReview && <><p className="mt-4 text-sm font-semibold">Your side of the session (auto-recorded)</p><RecordingPlayer key={result.id} id={result.id} transcript={result.transcript} skills={ordered} /></>}
     {score.status === 'scored' && <details className="mt-4 rounded-xl border border-border px-4"><summary className="flex min-h-11 cursor-pointer list-none items-center font-medium">Coaching detail <span className="ml-auto" aria-hidden="true">+</span></summary><div className="space-y-2 pb-4 text-sm text-muted">
@@ -250,7 +260,7 @@ export function Scorecard({ result, previous, repeat, showBest }: { result: Resu
             <p>{turn.startMs!=null&&plausibleTime(turn)&&<span className="mr-2 text-xs text-muted">{time(Math.floor(turn.startMs/1000))}</span>}<strong>{turn.speaker==='user'?'You':result.config.other}:</strong> {turn.text}</p>
             {cues.length>0&&<div className="flex flex-wrap gap-x-4">
               {cues.map(cue=><button key={cue.second} className="min-h-11 text-xs font-medium text-primary underline" onClick={()=>hear(Math.max(turn.startMs!/1000,cue.second-.6),Math.min(turn.endMs!/1000,cue.second+1),true)}>
-                {verifiedFillers===undefined?'Possible ':''}{cue.word} · {time(Math.floor(cue.second))}
+                {verifiedFillers===undefined&&partialFillerCount===undefined?'Possible ':''}{cue.word} · {time(Math.floor(cue.second))}
               </button>)}
             </div>}
           </div>
@@ -259,8 +269,10 @@ export function Scorecard({ result, previous, repeat, showBest }: { result: Resu
     </details>}
     <div className="mt-4" data-web-retry>
       {result.recording&&!selfReview&&opening?.startMs!=null&&<button className={secondary} onClick={()=>hear(opening.startMs!/1000,Math.min((opening.endMs??opening.startMs!+4500)/1000,opening.startMs!/1000+4.5))}>Hear your opening</button>}
-      {repeat?<button className={secondary} onClick={()=>repeat(result.config)}>Retry this exercise</button>:
-        <Link className={secondary} state={{repeatId:result.id,reviewRetry:true,customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}} to={repeatPracticePath(result.config)}>Retry this exercise</Link>}
+      {repeat?<button className={secondary} disabled={debriefVoice.playing} onClick={()=>beforeRetry(()=>repeat(result.config))}>Retry this exercise</button>:
+        <Link className={secondary} state={{repeatId:result.id,reviewRetry:true,customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}} to={repeatPracticePath(result.config)}
+          onClick={applyCorrection?e=>{e.preventDefault();beforeRetry(()=>navigate(repeatPracticePath(result.config),{state:{repeatId:result.id,reviewRetry:true,
+            customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}}))}:undefined}>Retry this exercise</Link>}
     </div>
     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">{!ignored&&weakest&&learnable(result)&&<Link className={button} to={`/studio/train?drill=${drill.id}`}>Try {drill.name}</Link>}<Link className={secondary} to="/studio/track">Open Track <Icon name="arrow" /></Link></div>
     </div>
@@ -312,11 +324,8 @@ function usePractice(track:Track) {
   const saveFor=useRef<number|null>(null)
   const durableDraft=useRef(false)
   const benchmarkMode=useRef(false)
+  const uninterrupted=useRef(false)
   const coachedLimitReached=useRef(false)
-  const timedFeedback=useRef<SpeechSynthesisUtterance|null>(null)
-  function stopTimedFeedback(){
-    if(timedFeedback.current){window.speechSynthesis?.cancel();timedFeedback.current=null}
-  }
   const plan=useRef<Plan|undefined>(undefined)
   const markers=useRef<number[]>([])
   const retryTurns=useRef<number[]>([])
@@ -351,7 +360,7 @@ function usePractice(track:Track) {
     transportAbort.current?.abort();transportAbort.current=null
   }
   function cleanup() {
-    stopTimedFeedback();backgroundAudio.current?.();backgroundAudio.current=undefined
+    backgroundAudio.current?.();backgroundAudio.current=undefined
     window.clearTimeout(autoTimer.current);clock.current.pause()
     stopRecorder();closeTransport();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
     if(audioContext.current && audioContext.current.state!=='closed')void audioContext.current.close().catch(()=>{})
@@ -415,7 +424,7 @@ function usePractice(track:Track) {
   useEffect(()=>{
     if(run?.status==='live'&&coachedLimitReached.current){void finish();return}
     const limit=run&&scenarioSeconds(run.config)
-    if(run?.status==='live'&&limit&&run.duration>=limit){void finish(true);return}
+    if(run?.status==='live'&&limit&&run.duration>=limit){void finish();return}
     if(run?.config.itemId==='one-minute-talk'&&run.config.context.includes('Book takeaway ·')&&run.duration>=60&&run.status==='live'){void finish();return}
     if(run?.config.benchmark&&run.duration>=120&&run.status==='live'){void finish();return}
     if(run?.duration===1200 && run.status==='live'){pause();setMessage('Session time limit reached. End and score this session.')}
@@ -466,7 +475,7 @@ function usePractice(track:Track) {
       onTurns:value=>{if(request===pending.current&&version===transportVersion.current){transcript.current=value;setTurns(value)}},
       onCoachDone:value=>{
         if(request!==pending.current||version!==transportVersion.current||track!=='train'||benchmarkMode.current||(plan.current&&plan.current.style!=='Guided'))return
-        if(exhaustedRetries(value))coachedLimitReached.current=true
+        if(!uninterrupted.current&&exhaustedRetries(value))coachedLimitReached.current=true
       },
       onError:error=>{if(request===pending.current&&version===transportVersion.current)setMessage(error.message)},
       onDisconnect:error=>disconnected(error,request,version),
@@ -493,10 +502,11 @@ function usePractice(track:Track) {
   const retryFrom=useRef<Result|null>(null)
   async function start(config:SessionConfig,brief?:string,exact=false,previous?:Result) {
     if(phase.current||recovering)return
-    stopTimedFeedback();coachedLimitReached.current=false
+    coachedLimitReached.current=false
     retryFrom.current=exact?(previous??result):null
     if(!exact&&!config.benchmark)config={...config,...sessionVariation(workspace.sessions,config.itemId,config.level)}
     mutedRef.current=false;setMuted(false)
+    uninterrupted.current=uninterruptedApplication(config)
     benchmarkMode.current=!!config.benchmark;plan.current=planOf(config);markers.current=[];retryTurns.current=[];selectSection(0)
     briefRef.current=brief
     if(brief){
@@ -588,21 +598,12 @@ function usePractice(track:Track) {
       void saveSession(saved.result).catch(()=>setMessage('Saved online. Offline copy unavailable.'))
       update(old=>({...old,sessions:[saved.result,...old.sessions.filter(s=>s.id!==saved.result.id)]}))
       clearCheckpoint(data.config);setResult(saved.result);setRun(null);setRecording(false);setMessage(displayCopy(saved.warning||''))
-      const coaching=saved.result.score.coaching
-      if(data.timedEnd&&voiceSettings.current.readAloud&&coaching&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
-        const text=[coaching.response?.note,coaching.suggestion,coaching.why,coaching.example].map(part=>coachingCopy(part)).filter(Boolean).join(' ')
-        if(!text)return
-        const feedback=new SpeechSynthesisUtterance(text+' Try the scenario again in your own words.')
-        feedback.lang={uk:'en-GB',au:'en-AU',us:'en-US'}[voiceSettings.current.accent]
-        feedback.onend=feedback.onerror=()=>{if(timedFeedback.current===feedback)timedFeedback.current=null}
-        timedFeedback.current=feedback;window.speechSynthesis.speak(feedback)
-      }
     }catch(e){if(request===pending.current){
       phase.current='save_failed';setRun(old=>old?{...old,status:'save_failed'}:old)
       setMessage((e instanceof Error?e.message:'Could not save session.')+' Retry to save the same attempt.'+(durableDraft.current?' Your draft is saved on this device.':' Keep this page open; local draft storage is unavailable.'))
     }}finally{if(saveFor.current===request)saveFor.current=null}
   }
-  async function finish(timedEnd=false) {
+  async function finish() {
     if(!run || !['live','paused','disconnected','reconnecting'].includes(phase.current||''))return
     window.clearTimeout(autoTimer.current);clock.current.pause();setPhase('finishing');releaseWake()
     const request=pending.current,active=stopRecorder(),id=sessionId.current
@@ -616,7 +617,7 @@ function usePractice(track:Track) {
     if(active){try{const b=await Promise.race([active.done,new Promise<Blob>(resolve=>setTimeout(()=>resolve(new Blob()),4000))]);if(b.size)audio=b}catch{}}
     if(request!==pending.current)return
     if(plan.current)activity={...activity,markers:markers.current,retryTurns:retryTurns.current}
-    const data:PendingSave={id,recordedAt:Date.now(),config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity,timedEnd,coachedFrom:retryFrom.current?.id}
+    const data:PendingSave={id,recordedAt:Date.now(),config:run.config,duration:clock.current.seconds,turns:actualTurns,audio,activity,coachedFrom:retryFrom.current?.id}
     pendingSave.current=data
     // Keep the audio Blob and transcript together until the server acknowledges
     // this exact session. Reloading after a failed save can now recover it.

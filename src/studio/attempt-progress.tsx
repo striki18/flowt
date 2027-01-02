@@ -3,7 +3,8 @@ import {Link} from 'react-router'
 import {coachingTakes,scenarioSeconds} from '../../supabase/functions/flowt-api/coaching-rounds'
 import {coachingCopy} from './assessment-display'
 import {excluded} from './comparison'
-import {takeRatings} from './track-progress'
+import {sessionComparison,takeRatings} from './track-progress'
+import {ComparisonGraph} from './track-graphs'
 import {cloud,getGeminiKey,type CoachingTakeReview,type Result} from './services'
 import {useStudio,secondary} from './layout'
 import {saveSession} from './practice-local'
@@ -51,30 +52,30 @@ export function AttemptProgress({result:original,sessions,fillers,showBest=false
   const best=shared.length&&scored.length?scored.reduce((leading,item)=>total(item)>total(leading)?item:leading).row:undefined
   let promptNumber=0
   let retries=0
+  const comparison=sessionComparison(result,sessions)
   return <section className="my-4 border-y border-border py-3 text-sm" aria-label="Attempt progress">
-    <h4 className="font-semibold">From first attempt to final</h4>
-    <p className="mt-1 text-muted">{rows.length} {rows.length===1?'take':'takes'} captured</p>
+    <h4 className="font-semibold">{rows.length>1?'First vs. final':'First attempt'}</h4>
+    <ComparisonGraph rows={comparison}/>
+    {rows.length>1&&last.take.note&&<p className="mt-2">{coachingCopy(last.take.note,fillers)}</p>}
+    <details className="mt-2">
+    <summary className="cursor-pointer text-muted">Attempt details · {rows.length} {rows.length===1?'take':'takes'}</summary>
     <ol className="mt-2 divide-y divide-border">
       {rows.map(({entry,round,take,index},i)=>{
         const newPrompt=round===0&&take.prompt>promptNumber
         if(newPrompt){promptNumber=take.prompt;retries=0}
         const label=i===0?'First attempt':newPrompt?'Next prompt':`Retry ${++retries}`
         const reviewed=take.note?coachingCopy(take.note,entry.id===result.id?fillers:undefined):''
-        const advice=coachingCopy(take.advice,entry.id===result.id?fillers:undefined)
-        const verdict=advice&&take.verdict
-        const status=verdict==='applied'?'Applied':verdict==='partly-applied'?'Partly applied':verdict==='needs-practice'?'Needs another try':''
         return <li key={entry.id+'-'+index} className="py-2">
-          <div className="flex items-baseline justify-between gap-3"><strong>{label}{i===rows.length-1&&i>0?' · Final':''}{best===rows[i]?' · Best retry':''}</strong>{status&&<span>{status}</span>}</div>
-          {advice&&<p className="text-muted">{advice}</p>}
+          <strong>{label}{i===rows.length-1&&i>0?' · Final':''}{best===rows[i]?' · Best retry':''}</strong>
           <p>{reviewed||'No reliable comparison for this take.'}</p>
           {reviewed&&take.quote&&<p className="text-muted">“{take.quote}”</p>}
           {entry.id!==result.id&&<Link className="inline-flex min-h-11 items-center underline" to={'/studio/track?section=history&session='+encodeURIComponent(entry.id)}>Open attempt</Link>}
         </li>
       })}
     </ol>
+    </details>
     {rows.some(({entry,take})=>entry.id===result.id&&(!take.note||!take.ratings?.length||take.cue!==undefined&&!take.verdict))&&!!getGeminiKey()&&
       <button className={secondary} disabled={busy} onClick={()=>void recover()}>{busy?'Reviewing takes…':'Review captured takes'}</button>}
-    {recovered?.id===result.id&&recovered.score.coaching&&<div className="mt-3 space-y-1"><strong>Try next</strong><p>{recovered.score.coaching.suggestion}</p>{recovered.score.coaching.why&&<p className="text-muted">{recovered.score.coaching.why}</p>}<p>“{recovered.score.coaching.example}”</p></div>}
     {message&&<p role="status" className="mt-2 text-muted">{message}</p>}
   </section>
 }

@@ -19,6 +19,13 @@ function confirmedPhoneFillers(row,m){
 }
 
 export function attemptMetrics(row,m){
+  if(row.score.coverage?.fillersVerified!==undefined){
+    const {coverage,analytics}=row.score
+    if(analytics?.source!=='recording-verified')return {}
+    const events=coverage.events
+    return {pace:analytics.elapsedPace,pauses:analytics.pauses?coverage.verifiedPauses?.filter(([a,b])=>b-a>=1800).length:undefined,
+      fills:coverage.fillersVerified&&Array.isArray(events)&&events.length===analytics.fillers?events.length:undefined}
+  }
   if(!m?.ok||m.reconstructed)return {}
   const words=m.words
   const pace=words?.aligned&&words.matched>=.8*Math.max(words.total,words.heard)&&
@@ -35,6 +42,12 @@ export function sameRetryPrompt(a,b,sameBrief=false){
 
 export function reviewMoment(row,m,localAudio=false){
   if(!row.recording&&!localAudio)return null
+  if(row.score.coverage?.fillersVerified!==undefined){
+    const event=row.score.coverage.events?.[0]
+    if(event&&Number.isFinite(event.second))return {at:event.second*1000,end:event.second*1000+400,label:'Filler'}
+    const gap=row.score.coverage.verifiedPauses?.find(([a,b])=>b-a>=1800)
+    return gap?{at:gap[0],end:gap[1],label:'Pause · '+((gap[1]-gap[0])/1000).toFixed(1)+' s'}:null
+  }
   const filler=m?.acoustic?.[0]
   if(filler){
     const confirmed=attemptMetrics(row,m).fills>0

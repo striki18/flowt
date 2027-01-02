@@ -1,7 +1,7 @@
 const scope=(()=>{try{const id=localStorage.getItem("flowt.profile");return id?"."+id:""}catch{return ""}})()
 import type { SessionConfig, Track, Turn, VoiceActivity } from './services'
 
-export type PendingSave = { id:string; config:SessionConfig; duration:number; turns:Turn[]; audio?:Blob; recordedAt?:number; audioExpired?:boolean; activity?:VoiceActivity; coachedFrom?:string; timedEnd?:boolean }
+export type PendingSave = { id:string; config:SessionConfig; duration:number; turns:Turn[]; audio?:Blob; recordedAt?:number; audioExpired?:boolean; activity?:VoiceActivity; coachedFrom?:string }
 const database='flowt-practice-drafts-v1'
 const store='pending'
 function open():Promise<IDBDatabase>{

@@ -1,4 +1,6 @@
 import {AttemptProgress} from './attempt-progress'
+import {debriefFor} from '../../supabase/functions/flowt-api/coaching-rounds'
+import {useDebriefVoice} from './debrief-voice'
 import {coachingCopy,confirmedFillerCount,goalVerdict} from './assessment-display'
 import {get as readPreference} from "./library-store"
 import {isNarrator} from "./voice-files"
@@ -58,6 +60,9 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
   const variation=review||title.startsWith('Replay · ')?'':recordingVariation(workspace.sessions,kind,title,level)
   const constraint=[baseConstraint,variation].filter(Boolean).join(' ')
   const [scored,score]=useState<Result|undefined>(initialScore)
+  const debrief=scored&&debriefFor(scored.config,scored.score,scored.transcript)
+  const feedbackVoice=useDebriefVoice(debrief?[debrief.suggestion,debrief.why,'For example: '+debrief.example].join(' '):'',
+    workspace.settings.accent,!!scored&&scored!==initialScore&&workspace.settings.readAloud&&!recording)
   const coachedAttempt=useRef(previousResult??initialScore)
   async function assessClip(row:Solo){
     if(!row.audio)return
@@ -158,11 +163,11 @@ export function SoloPractice({title:baseTitle,prompt:basePrompt,disabled=false,o
     <p className="mb-3 text-xs text-muted">Up to {seconds} seconds · Saved on this device</p>
     <div className="flex flex-wrap gap-2">
       {!impromptu&&(isNarrator(narrator)||'speechSynthesis' in window)&&<button className={secondary} disabled={recording||disabled} onClick={readPrompt}>Read prompt aloud</button>}
-      <button className={button} disabled={busy||(!recording&&disabled)} onClick={()=>{if(recording)recorder.current?.stop();else{promptStop.current?.();window.speechSynthesis?.cancel();void start()}}}>{recording?'Stop recording · '+elapsed+'s':'Record answer'}</button>
+      <button className={button} disabled={busy||(!recording&&(disabled||feedbackVoice.playing))} onClick={()=>{if(recording)recorder.current?.stop();else void feedbackVoice.beforeRetry(()=>{promptStop.current?.();window.speechSynthesis?.cancel();void start()},workspace.settings.readAloud)}}>{recording?'Stop recording · '+elapsed+'s':'Record answer'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {latest&&<div className="mt-4"><Clip row={latest}/>
-      {scored?<div className="mt-3 text-sm"><AttemptProgress result={scored} sessions={workspace.sessions}/><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p><a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
+      {scored?<div className="mt-3 text-sm"><AttemptProgress result={scored} sessions={workspace.sessions}/><p>{coachingCopy(scored.score.feedback,confirmedFillerCount(scored.score))}</p>{debrief&&<div className="my-2 space-y-1"><p>{debrief.suggestion}</p><p>{debrief.why}</p><p>“{debrief.example}”</p><button className={secondary} disabled={feedbackVoice.playing} onClick={()=>void feedbackVoice.play()}>{feedbackVoice.playing?'Playing feedback…':'Play feedback'}</button>{feedbackVoice.unavailable&&<p role="status">Audio unavailable. You can read the feedback above.</p>}</div>}<a className={secondary} href={'/studio/track?section=history&session='+scored.id}>View assessment</a></div>:getGeminiKey()&&latest.audio&&<button className={secondary} disabled={busy||recording} onClick={()=>void assessClip(latest)}>{references.length?'Compare with scored rounds & save to Track':'Send for scoring & save to Track'}</button>}
     </div>}
   </details>
 }

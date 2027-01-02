@@ -49,6 +49,7 @@ export function sameReviewConditions(a: Result, b: Result) {
     a.config.level === b.config.level &&
     a.score.rubricVersion === b.score.rubricVersion &&
     a.score.model === b.score.model &&
+    a.score.transcriptEvidence?.source === b.score.transcriptEvidence?.source &&
     !!a.score.audioAnalyzed === !!b.score.audioAnalyzed
 }
 

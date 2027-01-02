@@ -131,15 +131,18 @@ export function Interview({start,disabled,starPack=false}:{starPack?:boolean;sta
       <button className={secondary} disabled={busy} onClick={()=>{setManual(true);setQuick(false);setDetailsAdded(false);fail('');go(1)}}>Add experience manually</button>
       {error&&<p role="alert">{error}</p>}
     </div>}
-    {step===0&&<div className="settings-group interview-presets"><details>
-      <summary className="cursor-pointer font-medium">Sales and GTM hiring scenarios</summary>
-      <div className="flow-option-list">{saasRoles.map(item=><button key={item.id} className="flow-option" onClick={()=>{
+    {step===0&&<details className="group interview-presets">
+      <summary className={secondary+" relative w-full list-none [&::-webkit-details-marker]:hidden"}>
+        Sales n GTM hiring
+        <span aria-hidden="true" className="absolute right-4 text-lg leading-none group-open:rotate-90">›</span>
+      </summary>
+      <div className="settings-group mt-3"><div className="flow-option-list">{saasRoles.map(item=><button key={item.id} className="flow-option" onClick={()=>{
         setScenario(item);setCompany(item.company);setPosition(item.position);setRole("Hiring manager");
         setJob("Fictional SaaS interview. The hiring manager is the "+item.interviewer+". Product and customers: "+item.product+" Hiring responsibilities and evaluation: "+item.duties);
         setProfile("No résumé supplied. Ask for examples and use hypothetical scenarios when needed.");
         setSite("");skipFacts(true);consent(false);go(7)
-      }}><FlowOptionContent icon="case" title={item.position} detail={item.interviewer}/></button>)}</div>
-    </details></div>}
+      }}><FlowOptionContent icon="case" title={item.position} detail={item.interviewer}/></button>)}</div></div>
+    </details>}
     {step>0&&step<5&&<label key={step} className="block"><span className="kicker">{step} of 4</span><progress className="wizard-progress" max={4} value={step}/><span className="wizard-question">{questions[step-1]}</span>
       <textarea className={field} rows={5} maxLength={2500} value={answers[step-1]} onChange={e=>setAnswers(answers.map((a,i)=>i===step-1?e.target.value:a))}/></label>}
     {step===5&&<label>Review your background<textarea className={field} rows={9} value={profile} onChange={e=>setProfile(e.target.value)}/><span className="text-xs text-muted">Remove personal contact details. {profile.length} / 12000 characters</span></label>}

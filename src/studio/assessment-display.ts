@@ -5,6 +5,12 @@ import {fillerClaim} from './comparison'
 // Empty evidence is not enough for the web scorecard to claim a clean take.
 export function confirmedFillerCount(score:Assessment):number|undefined{
   const coverage=score.coverage
+  if(coverage?.fillersVerified!==undefined){
+    const events=coverage.events
+    if(coverage.fillersVerified&&score.audioAnalyzed&&Array.isArray(events)&&events.length===score.analytics?.fillers&&
+        events.every(e=>Number.isFinite(e.second)&&e.second>=0&&!!e.word))return events.length
+    return
+  }
   if(!score.audioAnalyzed||!coverage||coverage.uncertain||coverage.reviewTimes?.length)return
   const events=coverage.events
   if(!events?.length||events.length!==score.analytics?.fillers||

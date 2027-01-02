@@ -6,7 +6,7 @@ import type {Comparison,NewWord} from './track-progress'
 const format=(n:number)=>new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(n)
 
 export function ComparisonGraph({rows,daily=false}:{rows:Comparison[];daily?:boolean}){
- if(!rows.length)return <p>Paired measurements appear after a comparable retry.</p>
+ if(!rows.length)return null
  return <div className="track-comparison">
   <p className="track-keys"><span>First attempt</span><span>Final attempt</span></p>
   <ul className="track-chart" aria-label={daily?'Today’s skill comparison':'Session skill comparison'}>

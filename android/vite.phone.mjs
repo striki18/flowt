@@ -80,9 +80,9 @@ export default defineConfig(async env=>{
     swap('  const fillerCues=score.coverage?.events||[]','  const fillerCues=phoneFillerCues(result)')
     swap('confirmedFillerCount(previous.score)', 'phoneFillerCount(previous)')
     code=code.replaceAll('Confirmed fillers','Confirmed um / uh')
-    swap('    {score.breakdown&&<p', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom}/>\n    {score.breakdown&&<p')
+    swap('    {score.breakdown&&<p', '    <AttemptReview key={result.id} row={result} sessions={allRows} repeat={repeat} retryFrom={retryFrom} beforeRetry={beforeRetry} feedbackPlaying={debriefVoice.playing}/>\n    {score.breakdown&&<p')
     swap("score.audioAnalyzed?'Audio and transcript assessed'", "!trusted(result)?'Provisional feedback · excluded from verified progress':score.audioAnalyzed?'Audio and transcript assessed'")
-    swap('    {score.analytics&&<div', '    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>\n    {score.analytics&&(trusted(result)||score.analytics.source===\'recording-estimate\')&&<div')
+    swap('    {score.analytics&&<div', '    <PhoneEvidence key={result.id} row={result} recording={cloud.recording}/>\n    {score.analytics&&(trusted(result)||score.analytics.source===\'recording-estimate\'||score.analytics.source===\'recording-verified\')&&<div')
    }
    changed.add(file)
    return "import {AttemptReview,playMoment} from '../../android/attempt-review.jsx'\nimport {phoneFillerCount,verifiedPhoneFillerCount,phoneFillerCues,useChecks,capture,trusted,PhoneEvidence,checking,setLivePractice} from '../../android/phone-evidence.jsx'\n"+code

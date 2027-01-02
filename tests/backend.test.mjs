@@ -5,12 +5,13 @@ import ts from 'typescript'
 
 // All traffic is mocked. No real Gemini key, Supabase data or quota is used.
 const geminiKey='test-only-gemini-key-01234567890123456789'
-const env={SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
+const speechToken='test-only-speech-token-not-a-key'
+const env={FLOWT_SPEECH_URL:'https://speech.invalid/analyse',FLOWT_SPEECH_TOKEN:speechToken,SUPABASE_URL:'https://database.invalid',SUPABASE_SECRET_KEYS:JSON.stringify({default:'test-only-db-key'})}
 globalThis.Deno={env:{get:n=>env[n]},serve:()=>{}}
 const source=readFileSync(new URL('../supabase/functions/flowt-api/index.ts',import.meta.url),'utf8')
-const combined=readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/coaching-rounds.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/track-skills.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour|coaching-rounds|track-skills).ts'.*$/gm,'')
+const combined=readFileSync(new URL('../supabase/functions/flowt-api/saved-speech.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/behaviour.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/goals.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/assessment.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/coaching-rounds.ts',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../supabase/functions/flowt-api/track-skills.ts',import.meta.url),'utf8')+'\n'+source.replace(/^import .*?(assessment|goals|behaviour|coaching-rounds|track-skills|saved-speech).ts'.*$/gm,'')
 const js=ts.transpileModule(combined+"\nexport {liveSetup,rubric,locateQuote,agreesWithRecording,analytics}",{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
-const {locateQuote,agreesWithRecording,analytics,handle,reconcile,liveSetup,rubric,performanceEvidence,variation,scenarioSeconds,exhaustedRetries}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+const {locateQuote,agreesWithRecording,analytics,handle,reconcile,debriefFor,liveSetup,rubric,performanceEvidence,variation,scenarioSeconds,exhaustedRetries}= await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 const w='10000000-0000-4000-8000-000000000000', id='20000000-0000-4000-8000-000000000000'
 const config={track:'train',title:'One-minute talk',itemId:'one-minute-talk',other:'Coach',subtitle:'Public speaking',context:'Hook, two points and close',prompts:['Explain an everyday habit.'],level:'beginner'}
 const validTurn={speaker:'user',text:'I walk each morning because it helps me think clearly.'}
@@ -18,6 +19,7 @@ const goodSkill={name:'Structure',value:8,evidence:['I walk each morning'],issue
 const goodResponse=(skills=[goodSkill])=>({feedback:'State the benefit more specifically.',exercise:'Try a clear closing line.',quote:'I walk each morning',repeated:[],alternatives:['I go for a brisk walk'],skills})
 let researchFixture
 let audioRow
+let speechFixture
 let retryFixture
 let transientFailures=0
 let requests=[], finalization, inserted, modelResponse, quota=false, sessionStatus='in_progress', storedConfig=config
@@ -26,8 +28,15 @@ const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(input),method=init.method||'GET',body=typeof init.body==='string'?JSON.parse(init.body):undefined
   requests.push({url,method,body,headers:init.headers})
+  if(url.hostname==='speech.invalid'){
+    assert.equal(url.pathname,'/analyse')
+    assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+speechToken)
+    assert(!new Headers(init.headers).has('x-goog-api-key'))
+    if(speechFixture===false)return reply({},503)
+    return reply(speechFixture??speechWords(validTurn.text))
+  }
   if(url.hostname==='generativelanguage.googleapis.com'){
-    assert.equal(init.headers['x-goog-api-key'],geminiKey)
+    assert.equal(new Headers(init.headers).get('x-goog-api-key'),geminiKey)
     if(body.tools&&researchFixture)return reply({candidates:[researchFixture(body.tools[0])]})
     if(transientFailures>0){transientFailures--;return reply({error:'busy'},503)}
     if(quota)return reply({error:'rate-limit'},429)
@@ -67,7 +76,10 @@ globalThis.fetch=async(input,init={})=>{
   throw Error('unexpected mock route '+path)
 }
 const invoke=(data,key=geminiKey)=>handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'Content-Type':'application/json',...(key?{'x-flowt-gemini-key':key}:{})},body:JSON.stringify(data)}))
-const reset=()=>{retryFixture=undefined;requests=[];finalization=undefined;inserted=undefined;quota=false;sessionStatus='in_progress';storedConfig=config;modelResponse=goodResponse()}
+const speechWords=(text,startMs=0)=>({source:'cohere-transcribe-2-nano',durationMs:20000,
+  words:text.split(' ').map((word,i)=>({text:word,startMs:startMs+i*230,endMs:startMs+i*230+170})),
+  quietGaps:[],voiceSpans:[[0,5000]],fillers:[]})
+const reset=()=>{speechFixture=undefined;retryFixture=undefined;requests=[];finalization=undefined;inserted=undefined;quota=false;sessionStatus='in_progress';storedConfig=config;modelResponse=goodResponse()}
 const geminiCalls=()=>requests.filter(r=>r.url.hostname==='generativelanguage.googleapis.com')
 const finish=(turns=[validTurn],duration=15,extra={})=>invoke({action:'finish',id,duration,turns,...extra})
 test('personal no-login workspace loads without exposing server or Gemini secrets',async()=>{
@@ -229,15 +241,15 @@ test('only recording browser can remove audio, never a transcript or assessment'
   }
   audioRow.created_at=new Date(Date.now()-15*86400000).toISOString()
   assert.equal((await invoke({action:'recording',id})).status,410)
-  assert(!requests.some(r=>r.method==='DELETE'))
+  assert(!requests.some(r=>r.method==='DELETE'&&r.url.hostname==='database.invalid'))
   assert.equal((await invoke({action:'removeRecording',id,removalKey})).status,200)
-  const deleted=requests.filter(r=>r.method==='DELETE')
+  const deleted=requests.filter(r=>r.method==='DELETE'&&r.url.hostname==='database.invalid')
   assert.equal(deleted.length,2)
   assert.deepEqual(deleted[0].body.prefixes,[path])
   assert.equal(deleted[1].url.pathname,'/rest/v1/flowt_recordings')
   assert.equal(deleted[1].url.searchParams.get('id'),'eq.recording-1')
   assert.equal((await invoke({action:'removeRecording',id,removalKey})).status,200)
-  assert.equal(requests.filter(r=>r.method==='DELETE').length,2)
+  assert.equal(requests.filter(r=>r.method==='DELETE'&&r.url.hostname==='database.invalid').length,2)
 })
 
 test('all 12 business exercises start with their registered rubric',async()=>{
@@ -296,9 +308,15 @@ test('negotiation weighs task and delivery equally with evidence and saved audio
   storedConfig={...config,itemId:'negotiation-anchor',title:'Anchor an opening offer'}
   const names=['Anchoring','Articulation','Vocabulary','Fluency','Pace','Pauses','Vocal variety','Control','Clarity']
   const text='I propose seven thousand dollars for all four milestones including two rounds of testing and launch support.'
+  const second='Only if we reduce the scope of testing.'
+  speechFixture=speechWords(text)
+  speechFixture.words.slice(4).forEach(word=>{word.startMs+=400;word.endMs+=400})
+  speechFixture.words.push(...speechWords(second,10500).words)
+  speechFixture.quietGaps=[[860,1320]]
+  speechFixture.voiceSpans=[[0,860],[1320,5300],[10500,13000]]
   modelResponse=goodResponse(names.map((name,i)=>({...goodSkill,name,value:i?6:8,evidence:['I propose seven thousand']})))
   const form=new FormData()
-  form.set('payload',JSON.stringify({action:'finish',id,duration:35,turns:[{speaker:'user',text},{speaker:'coach',text:'Can you lower that?'},{speaker:'user',text:'Only if we reduce the scope of testing.'}]}))
+  form.set('payload',JSON.stringify({action:'finish',id,duration:35,turns:[{speaker:'user',text,startMs:0,endMs:8500},{speaker:'coach',text:'Can you lower that?',startMs:9000,endMs:10000},{speaker:'user',text:second,startMs:10500,endMs:19000}]}))
   form.set('audio',new Blob(['audio fixture'],{type:'audio/webm'}),'voice.webm')
   const response=await handle(new Request('https://example.invalid',{method:'POST',headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey},body:form}))
   const {result}=await response.json()
@@ -416,8 +434,8 @@ test('all three presentation modes retain the entire source at start, storage, r
   assert.equal((await invoke({action:'reconnect',id,accent:'uk',turns})).status,200)
   const {result}=await (await finish(turns,900)).json()
   assert.equal(result.config.context,c.context)
-  const calls=geminiCalls()
-  assert.equal(calls.length,4) // Start, reconnect, assessment and one missing-skill audit
+   const calls=geminiCalls().filter(r=>r.url.pathname.endsWith(':generateContent'))
+   assert.equal(calls.length,2) // Assessment and missing-skill review; live setup uses auth tokens.
   for(const request of calls){
    const text=request.body.bidiGenerateContentSetup?.systemInstruction.parts[0].text??request.body.contents[0].parts[0].text
    for(const page of pages)assert.ok(text.includes(page),style)
@@ -438,12 +456,15 @@ test('Experiment checks common dimensions and compares submitted Remix audio onl
   assert.equal(response.status,200)
   const {result}=await response.json()
   assert.equal(result.score.goals[0].label,remix?'Keep the central idea':'Set the scene')
-  const calls=geminiCalls()
-  assert.equal(calls[0].body.contents[0].parts.filter(p=>p.inlineData).length,1)
-  const parts=calls[2].body.contents[0].parts
+   const calls=geminiCalls().filter(r=>r.url.pathname.endsWith(':generateContent'))
+   assert.equal(calls[0].body.contents[0].parts.filter(p=>p.inlineData).length,1)
+   const parts=calls[1].body.contents[0].parts
   assert.equal(parts.filter(p=>p.inlineData).length,remix?2:1)
   if(remix)assert.ok(parts.some(p=>p.text==='Earlier delivery: Persuasive'))
-  const dimensions=calls[2].body.generationConfig.responseJsonSchema.properties.skills.items.properties.name.enum
+   const dimensions=calls[1].body.generationConfig.responseJsonSchema.properties.skills.items.properties.name.enum
+   assert.equal(result.score.transcriptEvidence?.text,validTurn.text)
+   assert.equal(result.score.transcriptEvidence?.source,'cohere-transcribe-2-nano')
+   assert.equal(requests.filter(r=>r.url.hostname==='speech.invalid').length,1)
   for(const key of ['Structure','Clarity','Vocabulary','Delivery','Articulation','Pace','Pauses','Fluency','Effectiveness'])assert.ok(dimensions.includes(key),key)
   assert.equal(dimensions.includes('Meaning preserved'),remix)
  }
@@ -467,11 +488,18 @@ test('audio audit uses recording timing, repairs learner captions and verifies f
   reset()
   storedConfig={...config,itemId:'state-point-first'}
   const turns=[{speaker:'coach',text:'I haven’t imported',startMs:0,endMs:1000}, {speaker:'user',text:'I haven’t imported. I walk each morning because it helps me think clearly, and I can plan my work before breakfast.',startMs:1500,endMs:17500}]
+  speechFixture=speechWords('I have an important meeting um I walk each morning because it helps me think clearly',1750)
+  speechFixture.words[5]={text:'um',startMs:2920,endMs:3110}
+  speechFixture.fillers=[{label:'um',startMs:2950,endMs:3080},{label:'um',startMs:300,endMs:420}]
+  speechFixture.words.unshift({text:'um',startMs:300,endMs:450})
+  speechFixture.words.slice(8).forEach(word=>{word.startMs+=400;word.endMs+=400})
+  speechFixture.quietGaps=[[3300,3760],[550,930]]
+  speechFixture.voiceSpans=[[0,500],[950,1160],[1750,3300],[3760,7000]]
   let calls=0
-  modelResponse=body=>++calls===1?{unclearAudio:false,verbatim:'I have an important meeting. I walk each morning',fillerEvents:[{role:'hesitation',second:2,word:'mm',anchor:'I walk each morning'}]}:calls===2?{
+  modelResponse=body=>++calls===1?{unclearAudio:false,verbatim:'I have an important meeting. I walk each morning',fillerEvents:[{role:'hesitation',second:.35,word:'uh',anchor:'I walk each morning'},{role:'hesitation',second:3,word:'um',anchor:'I walk each morning'}]}:calls===2?{
     ...goodResponse([goodSkill,{...goodSkill,name:'Control',issue:'Required repetition due to missed audio cues.'}]),
     captionRepairs:[0,1].map(turn=>({turn,original:'I haven’t imported',heard:'I have an important meeting'})),
-    fillerEvents:[{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{role:'hesitation',second:2,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
+    fillerEvents:[{role:'hesitation',second:3,word:'um',anchor:'I walk each morning'},{role:'hesitation',second:3,word:'um',anchor:'I walk each morning'},{second:8,word:'like',anchor:'not what was said'},{second:35,word:'uh',anchor:'I walk each morning'}]
   }:{skills:[{...goodSkill,name:'Pauses'},{...goodSkill,value:2},{...goodSkill,name:'Discovery'}]}
   const form=new FormData()
   const activity={speakingMs:5000,listeningMs:1200,pausesMs:[1600],timing:{activeMs:6000,elapsedMs:9800,pausesMs:[540,1070]}}
@@ -479,16 +507,17 @@ test('audio audit uses recording timing, repairs learner captions and verifies f
   form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
   const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
   const {result}=await res.json()
-  assert.equal(calls,3)
-  assert.equal(result.score.coverage.events[0].word,'mm')
+   assert.equal(calls,3)
+  assert.equal(result.score.coverage.events[0].word,'um')
   assert.ok(!JSON.stringify(geminiCalls()[0].body).includes('I walk each morning'))
   assert.equal(result.transcript[0].text,turns[0].text)
   assert.match(result.transcript[1].text,/important meeting/)
   assert.equal(result.score.analytics.fillers,1)
+  assert.equal(result.score.coverage.fillersVerified,true)
   const a=result.score.analytics
-  assert.equal(a.source,'recording-estimate')
-  assert.equal(a.elapsedPace,Math.round(a.words*60000/9800))
-  assert.equal(a.pauses.count,2)
+  assert.equal(a.source,'recording-verified')
+  assert.notEqual(a.elapsedPace,Math.round(a.words*60000/9800))
+  assert.equal(a.pauses.count,1)
   assert.deepEqual(result.score.skills.map(s=>[s.name,s.value]),[['Structure',8],['Pauses',8]])
   assert.ok(result.score.notAssessed.includes('Vocal variety'))
   assert.ok(!result.score.notAssessed.includes('Discovery'))
@@ -611,6 +640,9 @@ test('retry comparisons and reusable language survive session finalisation and r
  reset()
  const second={speaker:'user',text:'A morning walk helps me focus on one task.'}
  const turns=[{...validTurn,startMs:0,endMs:8500},{speaker:'coach',text:'Try again.',startMs:9000,endMs:10000},{...second,startMs:10500,endMs:19000}]
+ speechFixture=speechWords(validTurn.text)
+ speechFixture.words.push(...speechWords(second.text,10500).words)
+ speechFixture.voiceSpans.push([10500,13000])
  const language=[{turn:0,quote:'I walk each morning',kind:'phrase',target:'take a walk',hint:'Suggest going out on foot',use:false,intent:'describe'}]
  let calls=0
  modelResponse=()=>++calls===1?{fillerEvents:[],unclearAudio:false,verbatim:validTurn.text+' '+second.text}:{
@@ -753,14 +785,17 @@ test('an existing recording can recover take comparisons and a reason without re
   await finish([{speaker:'user',text:first},{speaker:'coach',text:advice+' Try again.'},{speaker:'user',text:retry}],34)
   const oldScore=finalization.p_score.overall
   modelResponse={coachingTakes:[
-    {index:0,turn:0,quote:first,note:'Started with the routine.',advice:'',verdict:'observed'},
-    {index:1,turn:2,quote:retry,note:'Named the benefit clearly.',advice,verdict:'applied'}
+    {index:0,turn:0,quote:first,note:'Started with the routine.',advice:'',verdict:'observed',
+      ratings:[{skill:'Sentence flow',value:5,turn:0,quote:first}]},
+    {index:1,turn:2,quote:retry,note:'Named the benefit clearly.',advice,verdict:'applied',
+      ratings:[{skill:'Sentence flow',value:8,turn:2,quote:retry},{skill:'Pace',value:9,turn:2,quote:retry}]}
   ],coaching:{suggestion:'Open with the benefit.',why:'The listener immediately hears why it matters.',example:retry,quote:retry}}
   const res=await invoke({action:'reviewAttempts',id})
   assert.equal(res.status,200)
   const score=(await res.json()).result.score
   assert.equal(score.overall,oldScore)
   assert.equal(score.coachingTakes[1].verdict,'applied')
+  assert.deepEqual(score.coachingTakes.map(t=>t.ratings.map(r=>[r.skill,r.value])),[[['Sentence flow',5]],[['Sentence flow',8]]])
   assert.equal(score.coaching.why,'The listener immediately hears why it matters.')
 })
 test('paired Track ratings use the right learner take and exclude transcript-only audio claims',async()=>{
@@ -777,4 +812,73 @@ test('paired Track ratings use the right learner take and exclude transcript-onl
   assert.equal(saved.status,200)
   const score=(await saved.json()).result.score
   assert.deepEqual(score.coachingTakes.map(t=>t.ratings.map(r=>[r.skill,r.value])),[[['Sentence flow',5]],[['Sentence flow',8]]])
+})
+
+test('a trailing coach caption outside the recording does not block verified learner audio',async()=>{
+  reset()
+  const take=speechWords(validTurn.text+' um I can prepare for the day.')
+  const filler=take.words.find(w=>w.text==='um')
+  take.fillers=[{label:'um',startMs:filler.startMs+20,endMs:filler.endMs-20}]
+  take.quietGaps=[[860,1320]]
+  take.words.slice(4).forEach(word=>{word.startMs+=400;word.endMs+=400})
+  take.fillers=take.fillers.map(event=>({...event,startMs:event.startMs+400,endMs:event.endMs+400}))
+  take.voiceSpans=[[0,860],[1320,7000]]
+  speechFixture=take
+  modelResponse=body=>Object.hasOwn(body.generationConfig.responseJsonSchema.properties,'unclearAudio')
+    ?{unclearAudio:false,verbatim:validTurn.text,fillerEvents:[]}
+    :{...goodResponse([{...goodSkill,name:'Structure'}]),fillerEvents:[]}
+  for(const [tail,expected] of [[20033,true],[19500,false]]){
+    sessionStatus='in_progress'
+    const form=new FormData()
+    const turns=[{...validTurn,startMs:0,endMs:9500},{speaker:'coach',text:'Thanks.',startMs:tail,endMs:tail}]
+    form.set('payload',JSON.stringify({action:'finish',id,turns,duration:21}))
+    form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'recording.webm')
+    const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
+    assert.equal(res.status,200)
+    const {result}=await res.json()
+    assert.equal(!!result.score.transcriptEvidence,expected)
+    assert.equal(result.score.analytics.pauses?.count,expected?1:undefined)
+    assert.equal(result.score.coverage.events.length,expected?1:0)
+    assert.equal(result.score.coverage.fillersVerified,expected)
+  }
+})
+
+test('unavailable saved-audio worker cannot certify pauses, fills, or retention in Apply',async()=>{
+  reset()
+  speechFixture=false
+  storedConfig={...config,track:'flow',itemId:'sales-call',mode:'opener'}
+  modelResponse=goodResponse([{...goodSkill,name:'Clarity'},{...goodSkill,name:'Pace'},
+    {...goodSkill,name:'Pauses'},{...goodSkill,name:'Fluency',issue:'Very few fillers.'}])
+  const form=new FormData()
+  form.set('payload',JSON.stringify({action:'finish',id,turns:[validTurn],duration:15,
+    activity:{speakingMs:7000,listeningMs:0,pausesMs:[800],timing:{activeMs:7000,elapsedMs:9000,pausesMs:[800]}}}))
+  form.set('audio',new Blob(['fixture'],{type:'audio/webm'}),'test.webm')
+  const res=await handle(new Request('https://example.invalid',{method:'POST',body:form,headers:{'x-flowt-guest':w,'x-flowt-gemini-key':geminiKey}}))
+  assert.equal(res.status,200)
+  const {result}=await res.json()
+  assert.equal(result.score.coverage.eligible,false)
+  assert.equal(result.score.coverage.fillersVerified,false)
+  assert.equal(result.score.analytics.pauses,undefined)
+  assert.equal(result.score.analytics.elapsedPace,undefined)
+  assert.equal(result.score.transcriptEvidence,undefined)
+  assert.deepEqual(result.score.skills.map(s=>s.name),['Clarity'])
+  assert(!geminiCalls().some(r=>r.url.pathname.includes('/upload')||r.url.pathname.endsWith('/interactions')))
+})
+
+test('Apply saves a complete correction when the review omits one, including legacy retries',async()=>{
+  reset()
+  const call={...config,track:'flow',itemId:'founder',other:'Rohan',mode:'call',scenarioId:'busy-morning',scenarioVersion:'flowt-scenario-v2'}
+  storedConfig=call
+  const goal={index:2,turn:0,status:'developing',quote:'I walk each morning',note:'Offer a specific next step.',coachQuote:''}
+  modelResponse={...goodResponse([{...goodSkill,name:'Discovery'}]),goals:[goal]}
+  const r=await (await finish()).json()
+  const coaching=r.result.score.coaching
+  assert.match(coaching.suggestion,/next step/i)
+  assert.match(coaching.why,/agree/i)
+  assert.match(coaching.example,/Tuesday/i)
+  assert.equal(coaching.quote,goal.quote)
+  assert.deepEqual(finalization.p_score.coaching,coaching)
+  assert.deepEqual(debriefFor(call,{...r.result.score,coaching:undefined},r.result.transcript),coaching)
+  assert.equal(debriefFor(call,{},[{speaker:'coach',text:'Hello.'}]),undefined)
+  assert.equal(debriefFor(config,{},[validTurn]),undefined)
 })

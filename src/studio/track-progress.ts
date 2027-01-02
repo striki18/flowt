@@ -1,5 +1,6 @@
 import {trackSkills,audioTrackSkills,type TrackSkill} from '../../supabase/functions/flowt-api/track-skills'
 import {excluded,validScoredAttempt} from './comparison'
+import {coachingCopy,confirmedFillerCount} from './assessment-display'
 import type {Result} from './services'
 
 type Metric = TrackSkill | 'Speaking rate' | 'Pauses per minute'
@@ -41,8 +42,8 @@ function finalRatings(row:Result){
 function sameRubric(a:Result,b:Result){
  return a.score.model===b.score.model&&a.score.rubricVersion===b.score.rubricVersion&&!!a.score.model&&!!a.score.rubricVersion
 }
-function paired(row:Result,byId:Map<string,Result>):Comparison[]{
- if(!eligible(row))return []
+function attemptPair(row:Result,byId:Map<string,Result>){
+ if(!eligible(row))return
  const takes=row.score.coachingTakes??[]
  const finalTake=takes.at(-1)
  const firstTake=finalTake&&takes.find(t=>t.prompt===finalTake.prompt)
@@ -57,7 +58,13 @@ function paired(row:Result,byId:Map<string,Result>):Comparison[]{
      id=previous.score.coachedFrom
    }
  }
- if(!start&&(!firstTake||!finalTake||firstTake===finalTake))return []
+ if(!start&&(!firstTake||!finalTake||firstTake===finalTake))return
+ return {start,firstTake,finalTake}
+}
+function paired(row:Result,byId:Map<string,Result>):Comparison[]{
+ const pair=attemptPair(row,byId)
+ if(!pair)return []
+ const {start,firstTake,finalTake}=pair
  const startTake=start?.score.coachingTakes?.[0]
  const before=start?(startTake?takeRatings(start,startTake):[]):firstTake?takeRatings(row,firstTake):[]
  const after=start?finalRatings(row):finalTake?takeRatings(row,finalTake):[]
@@ -66,13 +73,36 @@ function paired(row:Result,byId:Map<string,Result>):Comparison[]{
    return match?[{skill,first:value,final:match.value,count:1}]:[]
  })
  const a=start?.score.analytics,b=row.score.analytics
- if(start&&goodAudio(start)&&goodAudio(row)&&a?.source==='recording-estimate'&&b?.source==='recording-estimate'){
+ if(start&&goodAudio(start)&&goodAudio(row)&&a?.source===b?.source&&!!b&&(a?.source==='recording-estimate'||a?.source==='recording-verified')){
    if(measured(a.elapsedPace)&&measured(b.elapsedPace))result.push({skill:'Speaking rate',first:a.elapsedPace,final:b.elapsedPace,count:1})
    if(measured(a.pauses?.perMinute)&&measured(b.pauses?.perMinute))result.push({skill:'Pauses per minute',first:a.pauses.perMinute,final:b.pauses.perMinute,count:1})
  }
  return result
 }
+function retryFeedback(row:Result,byId:Map<string,Result>){
+ const pair=attemptPair(row,byId)
+ if(!pair)return
+ const final=pair.finalTake
+ if(!final?.verdict||!final.quote||!anchored(row,final.quote,final.first,final.last))return
+ const fillers=confirmedFillerCount(row.score)
+ const note=coachingCopy(final.note,fillers)
+ if(!note||!coachingCopy(final.advice,fillers))return
+ const firstRow=pair.start??row
+ const first=pair.start?.score.coachingTakes?.[0]??pair.firstTake
+ const before=first?.quote&&anchored(firstRow,first.quote,first.first,first.last)
+   ?coachingCopy(first.note,confirmedFillerCount(firstRow.score)):''
+ const takes=(row.score.coachingTakes??[]).filter(take=>take.prompt===final.prompt)
+ const steps=takes.flatMap((take,index)=>{
+   if(take===first||take===final||!take.quote||!anchored(row,take.quote,take.first,take.last))return []
+   const observation=coachingCopy(take.note,fillers)
+   return observation?[{attempt:index+(pair.start?2:1),observation}]:[]
+ })
+ return {before,note,steps}
+}
 export type NewWord={key:string;term:string;meaning:string;quote:string;at:number;source:string}
+export function sessionComparison(row:Result,sessions:Result[]){
+ return paired(row,new Map(sessions.map(session=>[session.id,session])))
+}
 export function trackProgress(sessions:Result[],now=new Date()){
  const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime()
  const weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime()
@@ -83,10 +113,13 @@ export function trackProgress(sessions:Result[],now=new Date()){
  const latest=[...sorted].reverse().find(row=>!row.config.benchmark&&!excluded(row.id))
  const totals=new Map<Metric,Comparison>()
  let pairedSessions=0
+ const coachedToday=[]
  for(const row of today){
    if(parents.has(row.id))continue
    const comparison=paired(row,byId)
    if(comparison.length)pairedSessions++
+   const feedback=retryFeedback(row,byId)
+   if(feedback)coachedToday.push({row,...feedback})
    for(const value of comparison){
      const old=totals.get(value.skill)
      totals.set(value.skill,old?{...old,first:old.first+value.first,final:old.final+value.final,count:old.count+1}:value)
@@ -113,6 +146,7 @@ export function trackProgress(sessions:Result[],now=new Date()){
      previous.push(row)
    }
  }
- return {latest,latestPair:latest?paired(latest,byId):[],today:today.length,pairedSessions,
+ return {latest,latestPair:latest?paired(latest,byId):[],latestFeedback:latest?retryFeedback(latest,byId):undefined,
+   today:today.length,pairedSessions,coachedToday:coachedToday.reverse(),
    daily:[...totals.values()].map(row=>({...row,first:row.first/row.count,final:row.final/row.count})),gaps,words:words.reverse()}
 }

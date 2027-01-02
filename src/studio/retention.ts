@@ -29,6 +29,7 @@ function distinctTask(a:Result,b:Result){
     (a.config.itemId!==b.config.itemId||a.config.scenarioId!==b.config.scenarioId)&&
     a.config.mode===b.config.mode&&a.config.scenarioVersion===b.config.scenarioVersion&&
     a.score.model===b.score.model&&a.score.rubricVersion===b.score.rubricVersion&&
+    a.score.transcriptEvidence?.source===b.score.transcriptEvidence?.source&&
     !!a.score.audioAnalyzed===!!b.score.audioAnalyzed
 }
 export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
@@ -40,7 +41,7 @@ export function buildReviewPlans(sessions:Result[],now=Date.now()):ReviewPlan[]{
     if(seen.has(r.id))continue
     seen.add(r.id)
     for(const skill of r.score.skills.filter(s=>evidenceSkill(r,s))){
-      const key=JSON.stringify([r.config.track,r.config.itemId,r.config.mode,r.config.scenarioId,r.config.level,skill.name,targetOf(r.config)])+(['presentation','custom-conversation','remix','solo'].includes(r.config.itemId)?JSON.stringify([r.config.title,r.config.context]):'')
+      const key=JSON.stringify([r.config.track,r.config.itemId,r.config.mode,r.config.scenarioId,r.config.level,skill.name,targetOf(r.config),...(r.score.transcriptEvidence?.source?[r.score.transcriptEvidence.source]:[])])+(['presentation','custom-conversation','remix','solo'].includes(r.config.itemId)?JSON.stringify([r.config.title,r.config.context]):'')
       // Cross-task observations never advance the original schedule.
       if(skill.value>=target&&!targetOf(r.config)){
         for(const other of plans.values()){
@@ -212,7 +213,7 @@ export function goalReviews(sessions:Result[],now=Date.now()){
     for(const goal of row.score.goals||[]){
       if(goal.status==='unobserved'||!goal.quote||!goal.note||normalize(goal.quote).length<3||fillerClaim.test([goal.label,goal.note].join(' ')))continue
       if(!row.transcript.some(t=>t.speaker==='user'&&normalize(t.text).includes(normalize(goal.quote!))))continue
-      const key=JSON.stringify([c.track,c.itemId,targetOf(c),c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed])
+      const key=JSON.stringify([c.track,c.itemId,targetOf(c),c.level,c.mode,c.scenarioId,c.scenarioVersion,['presentation','custom-conversation','remix','solo'].includes(c.itemId)?[c.title,c.context]:'',goal.label,row.score.rubricVersion,row.score.model,!!row.score.audioAnalyzed,...(row.score.transcriptEvidence?.source?[row.score.transcriptEvidence.source]:[])])
       const plan=plans.get(key)
       const phrase=c.itemId==='natural-phrasing'&&!!targetOf(c)
       const targetWord=phrase?'':targetOf(c)

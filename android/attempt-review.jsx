@@ -1,5 +1,5 @@
 import React from 'react'
-import {Link} from 'react-router'
+import {Link,useNavigate} from 'react-router'
 import {repeatPracticePath} from '../src/studio/retention'
 import {excluded} from '../src/studio/comparison'
 import {read,checking,useChecks} from './phone-evidence.jsx'
@@ -24,7 +24,8 @@ export function playMoment(audio,start,end){
   void audio.play().catch(()=>{})
 }
 
-export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
+export function AttemptReview({row,sessions,repeat,replay,retryFrom,beforeRetry,feedbackPlaying}){
+  const navigate=useNavigate()
   useChecks()
   const measured=read(row)
   const moment=reviewMoment(row,measured,Boolean(replay))
@@ -52,9 +53,14 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
     {moment?<button className={action+' mt-2'} onClick={play}>Hear {time(moment.at)} · {moment.label}</button>:
       <p className="mt-2 text-muted" role="status">{checking(row)?'Checking your recording…':'No verified replay point yet.'}</p>}
     {moment?.correction&&<p className="my-2">{moment.correction}</p>}
-    {repeat?<button className={action+' bg-primary text-white'} onClick={()=>repeat(row.config)}>Retry this exercise</button>:
+    {repeat?<button className={action+' bg-primary text-white'} disabled={feedbackPlaying} onClick={()=>{
+      const start=()=>repeat(row.config)
+      if(beforeRetry)beforeRetry(start);else start()
+    }}>Retry this exercise</button>:
       <Link className={action} to={repeatPracticePath(row.config)}
-        state={{repeatId:row.id,reviewRetry:true,customConfig:row.config.itemId==='custom-conversation'?row.config:undefined}}>Retry this exercise</Link>}
+        state={{repeatId:row.id,reviewRetry:true,customConfig:row.config.itemId==='custom-conversation'?row.config:undefined}}
+        onClick={beforeRetry?event=>{event.preventDefault();beforeRetry(()=>navigate(repeatPracticePath(row.config),{state:{repeatId:row.id,reviewRetry:true,
+          customConfig:row.config.itemId==='custom-conversation'?row.config:undefined}}))}:undefined}>Retry this exercise</Link>}
     <details className="mt-2"><summary className="cursor-pointer py-2">Speech measurements</summary>
     <table className="w-full text-left">
       <thead><tr><th scope="col" className="sr-only">Measurement</th>{previous&&<th scope="col">Previous</th>}<th scope="col">This try</th></tr></thead>
@@ -64,9 +70,9 @@ export function AttemptReview({row,sessions,repeat,replay,retryFrom}){
       </tr>)}</tbody>
     </table>
     {reviewed!==undefined&&<p className="mt-1 text-xs text-muted">The two server audio reviews found {reviewed} {reviewed===1?'filler':'fillers'}. The phone hasn’t confirmed the count for progress.</p>}
-    {now.fills>0&&measured?.words&&!measured.words.consistent&&
+    {row.score.coverage?.fillersVerified===undefined&&now.fills>0&&measured?.words&&!measured.words.consistent&&
       <p className="mt-1 text-xs text-muted">Both audio checks agree. The on-device transcript disagrees, so this count is excluded from adaptive practice.</p>}
-    {now.fills>0&&!measured?.words&&
+    {row.score.coverage?.fillersVerified===undefined&&now.fills>0&&!measured?.words&&
       <p className="mt-1 text-xs text-muted">Both audio checks agree. The on-device transcript check is unavailable, so this count is excluded from adaptive practice.</p>}
     <p className="mt-1 text-xs text-muted">A dash means the recording did not verify that measurement.</p>
     </details>
