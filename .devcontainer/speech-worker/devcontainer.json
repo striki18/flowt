@@ -1,0 +1,10 @@
+{
+  "name": "Flowt speech worker",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Flowt speech worker", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "bash scripts/speech-evidence/codespace.sh install",
+  "postStartCommand": "bash scripts/speech-evidence/codespace.sh start"
+}
