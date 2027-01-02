@@ -30,7 +30,7 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
    window.addEventListener('focus',refresh)
    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}
  },[])
- const {latest,latestPair,daily,pairedSessions,today:todayCount,gaps,words}=useMemo(()=>trackProgress(spoken,new Date()),[spoken,day])
+ const {latest,latestPair,latestFeedback,daily,pairedSessions,coachedToday,today:todayCount,gaps,words}=useMemo(()=>trackProgress(spoken,new Date()),[spoken,day])
  const today=new Date()
  const monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7))
  const counts=new Map<string,number>()
@@ -51,12 +51,26 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
        {latest?<><Link className="track-session-link" to={sessionLink(latest)}>{latest.config.title} ›</Link>
          <p>{stamp(latest)} · {latest.config.track==='train'?'Drills':'Scenarios'}</p>
          <ComparisonGraph rows={latestPair}/>
-       </>:<p>Your completed sessions will appear here.</p>}
+         {latestFeedback&&<div className="space-y-1 text-sm">
+           {latestFeedback.before&&<p><strong>First attempt</strong> · {latestFeedback.before}</p>}
+           {latestFeedback.steps.map(({attempt,observation})=><p key={attempt}><strong>Attempt {attempt}</strong> · {observation}</p>)}
+           <p><strong>Final attempt</strong> · {latestFeedback.note}</p>
+         </div>}
+         {!latestPair.length&&<p className="text-xs text-muted">Skill comparison unavailable for this session.</p>}
+       </>:<p className="text-xs text-muted">Finish what you started to see your progress.</p>}
      </section>
      <section className="settings-group track-section">
        <h2>Today so far</h2>
-       <p>{todayCount} {todayCount===1?'session':'sessions'} · {pairedSessions} with paired measurements</p>
+       {todayCount>0&&<p>{todayCount} {todayCount===1?'session':'sessions'}{pairedSessions>0&&<> · {pairedSessions} first-to-final {pairedSessions===1?'comparison':'comparisons'}</>}</p>}
        <ComparisonGraph rows={daily} daily/>
+       {coachedToday.length>0&&<ul className="space-y-2 text-sm" aria-label="Today’s retry feedback">
+         {coachedToday.map(({row,before,note})=><li key={row.id}>
+           <Link className="font-medium underline" to={sessionLink(row)}>{row.config.title}</Link>
+           {before&&<p><strong>First</strong> · {before}</p>}
+           <p><strong>Final</strong> · {note}</p>
+         </li>)}
+       </ul>}
+       {!daily.length&&!coachedToday.length&&<p className="text-xs text-muted">{todayCount?'No comparable skill ratings or retry feedback today.':'Finish what you started to see your progress.'}</p>}
      </section>
      <section className="settings-group track-section">
        <h2>Gaps</h2>

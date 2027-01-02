@@ -111,7 +111,6 @@
 .studio-main .interview-detail-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-block:.75rem;padding-inline:12px;background:var(--color-card);border:1px solid var(--color-border);border-radius:12px}
 .studio-main .interview-text-action{min-height:44px;color:var(--color-primary)}
 .studio-main .interview-presets{margin-top:.75rem}
-.studio-main .interview-presets .flow-option-list{padding-inline:0}
 .studio-main .interview-personas{margin-top:1rem}
 .studio-main .interview-personas legend{font-size:.875rem;font-weight:600;margin-bottom:.5rem}
 .studio-main .interview-consent{display:flex;gap:.55rem;align-items:flex-start;margin-block:1rem;font-size:.875rem}

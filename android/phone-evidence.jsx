@@ -141,21 +141,14 @@ export function PhoneEvidence({row,recording}){
   if(!m?.words&&!m?.micFillers)return <>{summary}{retry}{m&&<p>Speech unverified · excluded from adaptive practice.</p>}</>
 
   return <>{summary}<details className="mt-3 text-sm"><summary className="cursor-pointer py-3">Phone check{m.ok?' · '+m.pauseCount+' pauses':''}{attemptMetrics(row,m).pace!=null?' · ≈ '+m.pace+' words/min':''}</summary>
-    {m.acoustic?<div className="my-2">
-      <strong>Filler candidates</strong>
-      <p>Times are from the start of the recording. Candidates may include ordinary speech. Only sounds within your turns are listed.</p>
-      <div className="flex flex-wrap gap-x-3">{m.acoustic.map(({at,label})=>
-        <button key={at} disabled={!row.recording} className="min-h-11 underline" onClick={()=>seek(at)}>{label} · {stamp(at)}.{Math.floor(at/100)%10}</button>)}</div>
-    </div>:retry}
+    {!m.acoustic&&retry}
     {m.ok&&!m.words?<p>{checking(row)?"Checking transcript…":<>Transcript check unavailable. {retry}</>}</p>:m.words?<p>{m.words.matched} of {m.words.total} transcript words matched on device. {trusted(row)?'':'Inconclusive · excluded from adaptive practice.'}</p>:null}
-    {m.words?.review.length>0&&<><p>Possible hesitations · unscored</p>{m.words.review.map(t=><button key={t} className="min-h-11 px-2 underline" disabled={!row.recording} onClick={()=>seek(t)}>{stamp(t)}</button>)}</>}
     {m.ok?<>
     {attemptMetrics(row,m).pace==null&&<p>Pace unverified. The recording and transcript do not agree closely enough.</p>}
     <p>Pauses of 0.36 seconds or longer, within learner turns. {m.reconstructed?'Speaker timing is incomplete. Excluded from adaptive practice.':''}</p>
     <p className="my-2">{(m.active/1000).toFixed(1)}s active · {m.repeats} adjacent repeats{m.span!=null?' · Pitch range '+m.span+' semitones':''}</p>
     {m.gaps.length>0&&<><strong>Longest pauses</strong><div className="flex flex-wrap gap-2">{m.gaps.slice(0,3).map(g=><button key={g.at} className="min-h-11 underline" disabled={!row.recording} onClick={()=>seek(g.at)}>{stamp(g.at)} · {(g.length/1000).toFixed(1)}s</button>)}</div></>}
     </>:<p>Pauses and pace are unverified for this recording.</p>}
-    {!m.acoustic&&row.recording&&m.sounds.length>0&&<><p>Isolated sounds · unclassified</p><div className="flex gap-3 flex-wrap">{m.sounds.slice(0,8).map(t=><button key={t} className="min-h-11 underline" onClick={()=>seek(t)}>{stamp(t)}</button>)}</div></>}
   </details></>
 }
 
