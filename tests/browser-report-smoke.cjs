@@ -82,6 +82,19 @@ async function check(browser,name,directory){
     await page.getByRole('link',{name:'Session history',exact:true}).click()
     await page.getByRole('button',{name:/Fixture sales call/}).first().click()
     const card=page.getByRole('region',{name:'Session scorecard'})
+    const layout=await card.evaluate(node=>{
+      const tabs=node.querySelector('.report-tabs')
+      const label=[...tabs.querySelectorAll('button')].at(-1)
+      const canvas=node.querySelector('.report-strip')
+      const theme=getComputedStyle(node)
+      return {padding:theme.paddingInlineStart,wrap:getComputedStyle(label).whiteSpace,
+        width:canvas.clientWidth,slideWidth:canvas.querySelector('.report-slide').clientWidth,
+        labelFits:label.scrollWidth<=label.clientWidth}
+    })
+    assert.equal(layout.padding,'0px')
+    assert.equal(layout.wrap,'nowrap')
+    assert.ok(layout.labelFits)
+    assert.ok(Math.abs(layout.width-layout.slideWidth)<=2)
     await card.getByRole('heading',{name:'What worked',exact:true}).waitFor()
     await card.getByRole('heading',{name:'What needs improvement',exact:true}).waitFor()
     await card.getByRole('button',{name:'Drill',exact:true}).click()

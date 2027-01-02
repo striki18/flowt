@@ -17,6 +17,8 @@ export function ReportSlides({label,slides}:{label:string;slides:{label:string;c
      {slides.map((slide,index)=><section className="report-slide" id={id+index} key={slide.label}
        aria-label={slide.label} inert={index!==active}>{slide.content}</section>)}
    </div>
+   <div className="report-dots" aria-hidden="true">{slides.map((slide,index)=>
+     <span key={slide.label} data-current={index===active}/>)}</div>
  </div>
 }
 

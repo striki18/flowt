@@ -172,7 +172,6 @@ export function TrackPage() {
     </div>
   </>
   return <>
-    <PageTitle label="Track" title="Track" />
     <Growth sessions={sessions} spoken={spoken}/>
   </>
 }

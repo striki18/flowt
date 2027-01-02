@@ -104,8 +104,8 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
    return {key,count,intensity:date>today||!count?0:count<=2?1:count<=4?2:count<=7?3:4}
  })
  const sessionLink=(row:Result)=>url+'history&session='+encodeURIComponent(row.id)
- return <div className="report-stack">
-   <p className="text-sm text-muted">Communication progress · Last 30 days</p>
+ return <div className="report-stack track-dashboard">
+   <div className="track-title"><div><h1>Track</h1><p>Communication progress</p></div><span className="track-period">Last 30 days</span></div>
    <ReportSlides label="Track charts" slides={[
      {label:'Speaking trends',content:<><h3>Verified fillers</h3><p className="text-xs text-muted">Per 100 learner words · comparable first takes</p>
        {cohort?<><p className="mt-2 text-sm font-semibold">{points[0].value} → {points.at(-1)?.value}</p><ReportLine points={points.map(({value},i)=>({label:'Take '+(i+1),value}))} label="Verified filler rate"/>
@@ -123,7 +123,7 @@ export function Growth({sessions,spoken}:Rows&{spoken:Result[]}){
          <div className="track-heatmap mt-2">{cells.map(({key,count,intensity})=>count?<Link className="track-cell" data-level={intensity} key={key} aria-label={key+' · '+count+' sessions'} to={url+'history&day='+key}/>:<span className="track-cell" data-level={0} key={key} title={key}/>)}</div>
          <div className="track-legend">Less {Array.from({length:5},(_,level)=><span key={level} className="track-cell" data-level={level}/>)} More</div></details></>}
    ]}/>
-   <div className="settings-group">
+   <div className="settings-group track-insight">
      <details className="p-3 text-sm"><summary className="cursor-pointer font-medium">Strengths</summary>
        {strengths.length?strengths.map(item=><p className="mt-2" key={item.name}>{item.name} · {item.met} sessions{item.metExample&&<> · <Link className="underline" to={sessionLink(item.metExample)}>See evidence</Link></>}</p>):<p className="mt-2 text-muted">Repeated strengths appear as you practise.</p>}</details>
      <details className="border-t border-border p-3 text-sm"><summary className="cursor-pointer font-medium">Gaps</summary>

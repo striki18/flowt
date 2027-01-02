@@ -180,14 +180,16 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
   const cue=developing[0]?.goal.label||review.rows.find(row=>taskGoal?.test(row.goal.label))?.goal.label||
     (result.config.track==='train'?result.config.prompts[0]:review.rows.map(row=>row.goal.label).join(' · '))
   const goal=text(cue)||displayCopy(result.config.title)
-  const did=text(teachingSkill?.issue)||text(developing[0]?.goal.note)||text(strengths[0]?.goal.note)||text(score.feedback)
+  const observedGoal=review.rows.find(row=>row.goal.label===cue&&row.verdict!=='Unverified')
+  const did=text(observedGoal?.goal.note)||text(teachingSkill?.evidence?.find(quote=>anchor(quote)))||text(score.feedback)
   const suggestion=text(coaching?.suggestion)||text(teachingSkill?.correction)||text(score.exercise)
   const why=text(coaching?.why)||text(teachingSkill?.impact)
   const example=text(coaching?.example)
   const toSay=[goal&&'The goal was: '+goal,did,suggestion,why,example&&'For example: '+example].filter(Boolean).join('. ')
   const currentDrill=drills.find(entry=>entry.id===result.config.itemId)
   const sibling=currentDrill&&drills.find(entry=>entry.category===currentDrill.category&&entry.id!==currentDrill.id&&entry.id!=='benchmark-speaking')
-  const next=!ignored&&weakest&&learnable(result)&&drill.id!==result.config.itemId?drill:sibling
+  const discovery=teachingSkill?.name==='Discovery'&&drills.find(entry=>entry.id==='show-your-thinking')
+  const next=!ignored&&weakest&&learnable(result)&&drill.id!==result.config.itemId?drill:sibling||discovery
   const nextDrill=next?'/studio/train?drill='+encodeURIComponent(next.id):'/studio/train'
   const recorded=audioVerified&&score.analytics?.source==='recording-estimate'?score.analytics:undefined
   const pace=phoneMetrics?phoneMetrics.pace:recorded?.elapsedPace
@@ -238,12 +240,17 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
     </li>
   }
   const improvement=concerns
-  return <section className="result-card report-stack rounded-2xl border border-border bg-card p-4" aria-label="Session scorecard">
+  return <section className="result-card report-stack report-scorecard" aria-label="Session scorecard">
+    <header className="report-title">
+      <h2>{result.config.track==='flow'&&result.config.mode?'Call review':'Session review'}</h2>
+      <p>{displayCopy(result.config.title)}</p>
+    </header>
     <ReportSlides label="Scorecard slides" slides={[
       {label:'Summary',content:<div className="score-summary">
-        <small>{result.config.benchmark?'Speaking check':'Session review'}</small>
-        <h3 className="mb-2">{displayCopy(result.config.title)}</h3>
-        {coachVisible&&<p className="text-sm">{strengths.length?strengths.map(row=>displayCopy(row.goal.label)).join(' · '):score.status==='failed'?'Assessment unavailable.':'No goals confirmed for this take.'}</p>}
+        <div className="report-summary-top"><strong>{strengths.length&&coachVisible?'Goals reviewed':'Session outcome'}</strong><span>{first||pair.length?'Retry':'First take'}</span></div>
+        {coachVisible&&<><h3>{strengths.length?displayCopy(strengths[0].goal.label):score.status==='failed'?'Assessment unavailable':'No goals confirmed for this take'}</h3>
+          {strengths[0]?.goal.note&&<p>{text(strengths[0].goal.note)}</p>}
+          {strengths.length>1&&<ul>{strengths.slice(1,3).map(({goal})=><li key={goal.label}>✓ {displayCopy(goal.label)}</li>)}</ul>}</>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           {next&&<span className="text-xs">{next.name}</span>}
           {!retryDisabled&&<Link className="inline-flex min-h-11 items-center rounded-lg bg-card px-3 py-2 text-sm font-semibold text-foreground" to={nextDrill}>Next drill</Link>}
@@ -268,32 +275,32 @@ export function Scorecard({ result, repeat, showBest, retryDisabled=false }: { r
     </section>}
     {coachVisible&&<>
       <section className="report-sheet report-coach">
-        <h3>AI feedback</h3>
+        <h3>{suggestion&&suggestion.length<=72?suggestion:'AI feedback'}</h3>
         <dl>
           <dt>Goal</dt><dd>{goal}</dd>
           <dt>What you did</dt><dd>{did||'No supported observation for this take.'}</dd>
-          {suggestion&&<><dt>Try next</dt><dd>{suggestion}{why&&<span className="mt-1 block text-muted">{why}</span>}</dd></>}
-          {example&&<><dt>Example</dt><dd>“{example}”</dd></>}
+          {suggestion&&<><dt>Try next</dt><dd>{suggestion}</dd></>}
           {applied&&<><dt>On retry</dt><dd>{applied}</dd></>}
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {(androidRead||typeof window!=='undefined'&&'speechSynthesis' in window)&&(did||suggestion)&&<button className={secondary} type="button" onClick={speak}>{playing?'Stop feedback':'Play feedback'}</button>}
+          {(androidRead||typeof window!=='undefined'&&'speechSynthesis' in window)&&(did||suggestion)&&<button className="report-play" type="button" onClick={speak}>{playing?'Stop feedback':'▷ Play feedback'}</button>}
           {retryDisabled?<button disabled className="ml-auto min-h-11 px-2 text-muted opacity-60">Retry</button>:
             repeat?<button className="ml-auto min-h-11 px-2 text-muted underline" onClick={()=>repeat(result.config,result)}>Retry</button>:
             <Link className="ml-auto inline-flex min-h-11 items-center px-2 text-muted underline" state={{repeatId:result.id,reviewRetry:true,customConfig:result.config.itemId==='custom-conversation'?result.config:undefined}} to={repeatPracticePath(result.config)}>Retry</Link>}
         </div>
         {speechError&&<p role="status" className="mt-2 text-sm">{speechError}</p>}
       </section>
-      <section className="report-sheet"><h3>What worked</h3>
+      <section className="report-findings"><h3><span aria-hidden="true">✓</span> What worked</h3>
         {strengths.length?<ul>{strengths.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}</ul>:<p className="mt-1 text-muted">No supported strengths in this take yet.</p>}
       </section>
-      <section className="report-sheet"><h3>What needs improvement</h3>
+      <section className="report-findings"><h3><span aria-hidden="true">◇</span> What needs improvement</h3>
         {developing.length||improvement.length?<ul>{developing.slice(0,3).map(({goal})=>observation(goal.label,goal.note,goal.quote))}
           {improvement.filter(skill=>!developing.some(row=>row.goal.label===skill.name)).slice(0,Math.max(0,3-developing.length))
             .map(skill=>observation(skill.name,[text(skill.issue),text(skill.correction)].filter(Boolean).join(' '),skill.evidence?.find(quote=>anchor(quote))))}</ul>:
           <p className="mt-1 text-muted">No specific gap supported by the available evidence.</p>}
       </section>
       <details className="report-sheet"><summary className="cursor-pointer font-medium">Assessment details</summary>
+        {(why||example)&&<div className="my-2 space-y-1">{why&&<p>{why}</p>}{example&&<p><strong>Example</strong> · “{example}”</p>}</div>}
         <SectionReview result={result} repeat={repeat}/>
         {!ignored&&learnable(result)&&(weakest||developing.length>0)&&<Replay key={result.id} result={result}/>}
         <AttemptProgress result={result} sessions={sessions} fillers={verifiedFillers} showBest={showBest}/>
