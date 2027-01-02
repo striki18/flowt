@@ -5,5 +5,5 @@
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  "postCreateCommand": "bash scripts/speech-evidence/codespace.sh install && bash scripts/speech-evidence/codespace.sh start"
+  "postCreateCommand": "bash scripts/speech-evidence/codespace.sh install"
 }

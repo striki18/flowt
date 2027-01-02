@@ -1,19 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-(
-    launcher=/workspaces/flowt/scripts/speech-evidence/codespace.sh
-    for ((attempt = 0; attempt < 60; attempt++)); do
-        if [[ -r "$launcher" && -x "${launcher%/*}/.venv/bin/python" && -s "${launcher%/*}/assets/filler.onnx" ]]; then
-            if [[ "$(id -u)" == 0 ]]; then
-                runuser -u vscode -- bash "$launcher" start
-            else
-                bash "$launcher" start
-            fi
-            break
+launcher=/workspaces/flowt/scripts/speech-evidence/codespace.sh
+while true; do
+    if [[ -r "$launcher" && -x "${launcher%/*}/.venv/bin/python" && -s "${launcher%/*}/assets/filler.onnx" &&
+          -r /workspaces/.flowt-speech/relay-token && -r /workspaces/.flowt-speech/relay-url ]]; then
+        if [[ "$(id -u)" == 0 ]]; then
+            runuser -u vscode -- bash "$launcher" relay || true
+        else
+            bash "$launcher" relay || true
         fi
-        sleep 2
-    done
-) &
-
-exec "$@"
+    fi
+    sleep 3
+done
