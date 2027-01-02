@@ -64,7 +64,11 @@ export function workerControl(env: (name: string) => string, request = fetch) {
       if (state === 'ShuttingDown') return respond({ state: 'stopping' })
       if (['Queued', 'Provisioning', 'Starting', 'Rebuilding', 'Updating'].includes(state)) return respond({ state: 'starting' })
       if (state !== 'Available') return respond({ state: 'unavailable' })
-      const health = await request('https://' + name + '-8080.app.github.dev/healthz', {
+      const healthUrl = new URL(env('FLOWT_WORKER_HEALTH_URL') || 'https://' + name + '-8080.app.github.dev/healthz')
+      if (healthUrl.protocol !== 'https:' || healthUrl.username || healthUrl.password) {
+        return respond({ error: 'Worker health URL must use HTTPS.' }, 503)
+      }
+      const health = await request(healthUrl.href, {
         signal: AbortSignal.timeout(5000),
         redirect: 'manual',
       }).catch(() => undefined)

@@ -49,3 +49,16 @@ test('worker is ready only after its HTTPS health check, and can stop on request
   assert.deepEqual(await (await handle(req('status'))).json(), { state: 'ready' })
   assert.deepEqual(await (await handle(req('stop'))).json(), { state: 'stopping' })
 })
+
+test('a stable HTTPS health address can replace the development port', async () => {
+  const config = { ...settings, FLOWT_WORKER_HEALTH_URL: 'https://speech.example.test/healthz' }
+  const handle = workerControl(name => config[name], async (url, options) => {
+    if (url.startsWith('https://api.github.com/')) return Response.json({ state: 'Available' })
+    assert.equal(url, config.FLOWT_WORKER_HEALTH_URL)
+    assert.equal(options.headers, undefined)
+    return new Response(null, { status: 200 })
+  })
+  assert.deepEqual(await (await handle(req('status'))).json(), { state: 'ready' })
+  config.FLOWT_WORKER_HEALTH_URL = 'http://speech.example.test/healthz'
+  assert.equal((await handle(req('status'))).status, 503)
+})

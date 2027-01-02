@@ -30,6 +30,8 @@ Use the `.devcontainer/speech-worker/devcontainer.json` configuration with a two
 
 For a development smoke test, port 8080 can be forwarded through the Codespaces HTTPS proxy. The `/analyse` route requires the worker token on every request. GitHub resets a public forwarded port to private on restart. The Flowt backend needs a stable authenticated route before this setup can be enabled for unattended use. Test both authorised and unauthorised requests before sending any personal recording.
 
+When a stable route is available, set `FLOWT_WORKER_HEALTH_URL` to its HTTPS `/healthz` address in the control function. Configure the assessment service with the matching HTTPS `/analyse` address.
+
 For the settings controls, set `FLOWT_CODESPACE_NAME` to the one private Codespace managed by the backend. Configure `FLOWT_CODESPACE_TOKEN` with a separate fine-grained GitHub token limited to the Flowt repository and the permissions needed to read and start or stop a Codespace. Set `FLOWT_WORKER_CONTROL_KEY` to a separate randomly generated key on the backend. Build the private client with `VITE_FLOWT_WORKER_CONTROL_URL` pointing to the `flowt-worker-control` Edge Function. The panel is opened at `/studio/settings?worker=1`. It stores the entered control key for the browser session. The GitHub token stays on the backend.
 
 If verification fails, dialogue with readable learner captions can still receive content feedback. Unverified filler and pause claims cannot affect grades or build retention targets. Recorded-only sessions can retry when the worker is available. Existing saved attempts retain their original evidence.
